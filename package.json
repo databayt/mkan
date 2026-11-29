@@ -187,7 +187,10 @@
     "backfill:zones": "tsx scripts/backfill-zone-keys.ts",
     "listings:gate": "tsx scripts/crm/listings-gate.ts",
     "tt:web": "tsx scripts/crm/tiktok-post.ts web",
-    "crm:airbnb-match": "tsx scripts/crm/airbnb-match.ts"
+    "crm:airbnb-match": "tsx scripts/crm/airbnb-match.ts",
+    "pricing:dataset": "tsx scripts/pricing/dataset.ts",
+    "pricing:train": "uv run --with scikit-learn --with numpy --with pandas python scripts/pricing/train.py",
+    "pricing:report": "tsx scripts/pricing/report.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.137.0",
