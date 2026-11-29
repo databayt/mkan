@@ -50,7 +50,13 @@ vi.mock("@/components/agent/whatsapp", () => ({
   },
   postSlackCard: async (t: string) => void cards.push(t),
 }));
-vi.mock("@/components/agent/broker", () => ({ applyAnswer: vi.fn(async () => {}), appendTaskEvent: async () => {}, homeLink: () => "https://www.tiktok.com/@kigali.homes/video/1" }));
+let ranked: string[] = ["+250720000011", "+250720000022", "+250720000033", "+250720000044"];
+vi.mock("@/components/agent/broker", () => ({
+  applyAnswer: vi.fn(async () => {}),
+  appendTaskEvent: async () => {},
+  homeLink: () => "https://www.tiktok.com/@kigali.homes/video/1",
+  brokersFor: async (ids: number[]) => new Map(ids.map((id) => [id, ranked.map((phoneNumber, i) => ({ listingId: id, userId: `u${i + 1}`, user: { phoneNumber } }))])),
+}));
 vi.mock("@/components/agent/broker-sends", () => ({ gateForTask: async () => gate }));
 vi.mock("@/components/agent/availability", () => ({ askAvailabilityFor: (t: string, l: number) => askAvailabilityFor(t, l) }));
 vi.mock("@/components/agent/deal", () => ({
@@ -60,7 +66,7 @@ vi.mock("@/components/agent/deal", () => ({
 }));
 vi.mock("@/components/agent/deal-intro", () => ({ termsAskKey: (p: string) => `terms-ask:${p.replace(/\D/g, "")}` }));
 
-const { settleViewingTime } = await import("@/components/agent/viewing-loop");
+const { settleViewingTime, viewingSweep } = await import("@/components/agent/viewing-loop");
 
 const kigali = (s: string) => new Date(`${s}:00+02:00`);
 const now = kigali("2026-11-16T10:00"); // Monday
@@ -273,5 +279,96 @@ describe("the broker names a time first", () => {
     waiting = [{ taskId: "t1", listingId: 7 }];
     expect(await named({ text: "yes it is available" })).toBeNull();
     expect(await named({ text: "how much is their budget?" })).toBeNull();
+  });
+});
+
+
+// ── 2026-11-29: the wait after a yes ─────────────────────────────────────────────────────────────
+
+describe("a counter-time from the tenant (…927: \"None How about 14;00\")", () => {
+  it("is read, held to Mkan's 09:00-18:00 Mon-Sat, and put to the broker with the home's own /k link", async () => {
+    const { readViewingTime } = await import("@/components/agent/deal-pure");
+    const when = readViewingTime("None How about 14;00", now) as { at: Date };
+    expect(when.at.toISOString()).toBe(kigali("2026-11-16T14:00").toISOString());
+    const r = await tenantTime("2026-11-17T14:00");
+    expect(r).toMatchObject({ outcome: "asked-broker", reply: expect.stringMatching(/^Got it: Tue 17 Nov, 14:00\./) });
+    expect(sent[0]!.body).toContain("Tue 17 Nov, 14:00");
+    expect(sent[0]!.body).toContain("https://www.mkan.sd/en/k/K7");
+    expect(sent[0]!.body).not.toContain("tiktok.com");
+    expect(r!.reply).not.toMatch(/went wrong/);
+  });
+
+  it("a time after 18:00 or on a Sunday is not refused: the nearest one that works goes back, no error text", async () => {
+    const late = await tenantTime("2026-11-17T19:00");
+    expect(late?.outcome).toBe("rep-busy");
+    expect(late?.reply).not.toMatch(/went wrong|""/);
+    expect(sent).toHaveLength(0);
+  });
+});
+
+describe("the tenant picked a slot: the broker gets one line", () => {
+  it("a yes older than 12 h doubles as a freshness check: 'Still free? Our tenant comes …' with the same /k link", async () => {
+    yesRow = { brokerUserId: "u1", respondedAt: new Date(now.getTime() - 20 * 3_600_000), broker: { phoneNumber: "+250720000011" } } as never;
+    await tenantTime("2026-11-20T09:00");
+    const body = sent[0]!.body;
+    expect(body).toMatch(/Still free\? Our tenant comes Fri 20 Nov, 09:00\. 1 = yes, or send another time\./);
+    expect(body).toContain("/en/k/K7");
+  });
+
+  it("a yes from this morning does not ask it", async () => {
+    yesRow = { brokerUserId: "u1", respondedAt: new Date(now.getTime() - 3_600_000), broker: { phoneNumber: "+250720000011" } } as never;
+    await tenantTime("2026-11-20T09:00");
+    expect(sent[0]!.body).not.toMatch(/Still free/);
+    expect(sent[0]!.body).toMatch(/Our tenant comes Fri 20 Nov, 09:00/);
+  });
+});
+
+describe("a silent broker: nudge, then the home's next broker", () => {
+  const ask0 = async () => {
+    await tenantTime("2026-11-17T10:00");
+    sent.length = 0;
+  };
+
+  it("2 daytime hours: one nudge with the same time and link, and the tenant hears it in one line", async () => {
+    await ask0();
+    const at = new Date(now.getTime() + 2.2 * 3_600_000);
+    expect(await viewingSweep(at)).toBe(1);
+    const nudge = sent.find((m) => m.label === "auto-viewing-chase:7")!;
+    expect(nudge.to).toBe("+250720000011");
+    expect(nudge.body).toContain("Tue 17 Nov, 10:00");
+    expect(nudge.body).toContain("https://www.mkan.sd/en/k/K7");
+    expect(sent.find((m) => m.kind === "TENANT_ALERT")!.body).toMatch(/nudged the broker/);
+  });
+
+  it("2 more: the next broker is asked the same time (Still free?), the tenant hears it, and their 1 books it", async () => {
+    await ask0();
+    await viewingSweep(new Date(now.getTime() + 2.2 * 3_600_000));
+    sent.length = 0;
+    expect(await viewingSweep(new Date(now.getTime() + 4.3 * 3_600_000))).toBe(1);
+    const next = sent.find((m) => m.label === "auto-viewing-next:7")!;
+    expect(next.to).toBe("+250720000022");
+    expect(next.body).toMatch(/Still free\? Our tenant comes Tue 17 Nov, 10:00/);
+    expect(next.body).toContain("/en/k/K7");
+    expect(sent.find((m) => m.kind === "TENANT_ALERT")!.body).toMatch(/asked another broker of the same home/);
+    // The ask moved: the first broker has none, the next one waits.
+    expect(state.get("viewing-time:250720000011") ?? []).toHaveLength(0);
+    expect((state.get("viewing-time:250720000022") as { tried: string[] }[])[0]!.tried).toEqual(["250720000011", "250720000022"]);
+    const yes = await settleViewingTime({ by: "broker", phone: "250720000022", text: "1", at: new Date(now.getTime() + 5 * 3_600_000) });
+    expect(yes?.outcome).toBe("booked");
+  });
+
+  it("at most three brokers in all, then the tenant is told", async () => {
+    await ask0();
+    const hop = async (at: string) => {
+      sent.length = 0;
+      await viewingSweep(kigali(at));
+    };
+    await hop("2026-11-16T12:15"); await hop("2026-11-16T14:30"); // nudge, next broker 2
+    await hop("2026-11-16T16:50"); await hop("2026-11-16T18:50"); // nudge, next broker 3
+    expect(state.get("viewing-time:250720000033")).toBeTruthy();
+    await hop("2026-11-17T09:00"); await hop("2026-11-17T11:10"); // nudge, nobody left
+    expect(sent.some((m) => m.label === "auto-viewing-next:7")).toBe(false);
+    expect(sent.some((m) => m.kind === "TENANT_ALERT" && /hasn't confirmed/.test(m.body))).toBe(true);
+    expect(state.get("viewing-time:250720000044")).toBeUndefined();
   });
 });

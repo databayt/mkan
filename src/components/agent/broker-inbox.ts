@@ -38,6 +38,8 @@ import { readViewingTime, viewingLabel } from "./deal-pure";
 import { brokerViewingReply, noteMeetingPlace, type ViewingReply } from "./viewing-loop";
 import { readState, writeState } from "./wa-state";
 import { BRIEF_OFFER_KIND, brokerOfferLine, isBriefLabel, readsAsOffer, type BriefOfferPayload } from "./brief-pure";
+import { readLooseOffer } from "./offer-capture-pure";
+import { captureOffer, offerReplyText, offerToOpenTenants } from "./offer-capture";
 import { sendMessages } from "./whatsapp";
 
 /** An ask is still being answered this long after it went out. */
@@ -45,7 +47,8 @@ const ASK_WINDOW_MS = 72 * 3_600_000;
 const REQUEST_WINDOW_MS = 48 * 3_600_000;
 
 export type InboxAction =
-  | { kind: "home"; listingId: number; matched: boolean }
+  /** A home the broker sent (or offered in words): a lead. `reply` is the answer to send them (two viewing times), when there is one. */
+  | { kind: "home"; listingId: number; matched: boolean; reply?: { text: string; outboundId: string } | null }
   /** Send `text` now; `outboundId` is its row (already SENT) — mark it FAILED if the send fails. */
   | { kind: "reply"; text: string; why: "question" | "photos-need-price" | "about-me" | "greeting" | "answered" | "clarify"; outboundId: string; /** What Claude read, for the FYI card. */ read?: string }
   /**
@@ -258,7 +261,34 @@ export async function handleBrokerReply(input: { brokerId: string; phone: string
   // Where to meet, said after the booking: kept on the visit and sent on; the message is still read for the rest.
   const placed = photoUrls.length === 0 ? await noteMeetingPlace(brokerId, text, at).catch(() => null) : null;
   const action = await readReply(input, last, newestAsk, quotedOwn);
-  return action.kind === "none" && placed != null ? { kind: "viewing", listingId: placed, outcome: "place", reply: await replyTo(phone, "auto-viewing-place", "Thank you, noted.", brokerId) } : action;
+  if (action.kind === "none" && placed != null) return { kind: "viewing", listingId: placed, outcome: "place", reply: await replyTo(phone, "auto-viewing-place", "Thank you, noted.", brokerId) };
+  // Nothing above placed it: a home offered in words is still a home (2026-11-29), whatever it came after.
+  if (action.kind === "none") {
+    const liveAsk = last?.kind === "BROKER_REQUEST" && !!last.sentAt && at.getTime() - last.sentAt.getTime() <= REQUEST_WINDOW_MS;
+    const offered = await offerOnItsOwn(input, liveAsk).catch((err) => {
+      console.warn(`[agent] broker offer not kept: ${(err as Error).message}`);
+      return null;
+    });
+    if (offered) return offered;
+  }
+  return action;
+}
+
+/**
+ * A reply no ask place took that offers a home — a rent beside a place or a size, or with photos: kept as a lead,
+ * offered to the open tenants it fits, and answered with two viewing times (offer-capture.ts). Said again, it is the
+ * same lead (keepOtherHome) and the broker is thanked once. Null when it offers nothing.
+ */
+async function offerOnItsOwn(input: { brokerId: string; phone: string; text: string; photoUrls: string[]; at: Date }, liveAsk: boolean): Promise<InboxAction | null> {
+  const { brokerId, phone, text, photoUrls, at } = input;
+  const o = readLooseOffer(text, photoUrls.length, { liveAsk });
+  if (!o) return null;
+  const kept = await captureOffer(brokerId, o, photoUrls, at);
+  if (!kept.ok) return null;
+  const label = `auto-offer:${kept.listingId}`;
+  const said = await db.outboundMessage.count({ where: { to: { in: phoneVariants(phone) }, label } });
+  const reply = said > 0 ? null : await replyTo(phone, label, await offerReplyText(`${brokerId}:${kept.listingId}`, await replyLanguage(brokerId, text), { tenants: kept.tenants, area: o.area }, at), brokerId);
+  return { kind: "home", listingId: kept.listingId, matched: kept.tenants > 0, reply };
 }
 
 /** The rest of a broker's reply: Mkan's terms, an intro's follow-up, a no-home ask, "is this available?". */
@@ -350,8 +380,16 @@ async function handTime(requestIds: string[], listingId: number, at: Date, phone
 }
 
 /** What a broker offered while the asked home is gone or beside it: kept as an event on the asking chats and as a lead. */
-async function keepOffered(read: Read, voice: Voice, other: { area: string | null; bedrooms: number | null; rent: number | null; furnished: boolean | null; text: string }, phone: string, home: number) {
+async function keepOffered(read: Read, voice: Voice, other: { area: string | null; bedrooms: number | null; rent: number | null; furnished: boolean | null; text: string }, phone: string, home: number): Promise<{ ok: true; listingId: number; tenants?: number } | { ok: false } | null> {
   await recordOtherHome(read.ask.brokerRequestIds, home, { text: other.text, price: other.rent, bedrooms: other.bedrooms, place: other.area, furnished: other.furnished }, phone).catch((err) => console.warn(`[agent] broker's other home not kept: ${(err as Error).message}`));
+  // Offered at once to every open tenant it fits (offer-capture.ts), not only the ones who asked about the taken home.
+  const lead = other.rent != null ? { area: other.area, bedrooms: other.bedrooms, rent: other.rent, furnished: other.furnished, text: other.text } : null;
+  if (lead) {
+    return captureOffer(voice.brokerId, lead, [], voice.now).catch((err) => {
+      console.warn(`[agent] broker's other home lead: ${(err as Error).message}`);
+      return null;
+    });
+  }
   return keepOtherHome(voice.brokerId, { area: other.area, bedrooms: other.bedrooms, rent: other.rent, furnished: other.furnished, note: other.text }).catch((err) => {
     console.warn(`[agent] broker's other home lead: ${(err as Error).message}`);
     return null;
@@ -391,7 +429,13 @@ async function answerAvailabilityAsk(read: Read, phone: string, text: string, ha
     if (answer === "RENTED" && isNews) await recordTypedAnswer(ask.brokerRequestIds, home, "RENTED", phone);
     const kept = await keepOffered(read, voice, offered, phone, home);
     const complete = kept?.ok === true;
-    const body = complete ? otherHomeKeptMessage(seed, lang, answer === "RENTED") : takenOtherAckMessage(seed, lang);
+    // Complete: "Great, we have a tenant for that. Can we come <time> or <time>?" (the old thanks dropped the offer).
+    const tenants = (kept?.ok && kept.tenants) || 0;
+    const body = complete
+      ? answer === "RENTED"
+        ? await offerReplyText(seed, lang, { tenants, area: offered.area }, voice.now)
+        : otherHomeKeptMessage(seed, lang, false)
+      : takenOtherAckMessage(seed, lang);
     const reply = await say("auto-ack", body);
     if (answer === "RENTED") return { kind: "availability", listingId: home, answer: "RENTED", applied: isNews, reply, otherHome: { listingId: kept?.ok ? kept.listingId : null } };
     return reply ? { kind: "reply", ...reply, why: "answered", read: fyi } : { kind: "none" };
@@ -510,8 +554,14 @@ async function answerDemandAsk(brokerId: string, text: string, photoUrls: string
         photoUrls,
       }, { quiet: brief });
       if (res.ok) {
-        if (brief) await offerToTenant(ask, { place, bedrooms: r.bedrooms ?? wanted.bedrooms ?? null, priceMonth: price, link: null, text }).catch((err) => console.warn(`[agent] brief offer: ${(err as Error).message}`));
-        return { kind: "home", listingId: res.listingId, matched: res.matched };
+        const bedrooms = r.bedrooms ?? wanted.bedrooms ?? null;
+        if (brief) await offerToTenant(ask, { place, bedrooms, priceMonth: price, link: null, text }).catch((err) => console.warn(`[agent] brief offer: ${(err as Error).message}`));
+        // Every other open tenant it fits hears of it too, and the broker gets two times to come (offer-capture.ts).
+        const others = await offerToOpenTenants(res.listingId, { area: place, bedrooms, rent: price }, at, ask.tenantRequestId).catch(() => 0);
+        const label = `auto-offer:${res.listingId}`;
+        const lang = await replyLanguage(brokerId, text);
+        const reply = await replyTo(ask.broker.phones[0]!, label, await offerReplyText(ask.id, lang, { tenants: others + (res.matched ? 1 : 0), area: place }, at), brokerId).catch(() => null);
+        return { kind: "home", listingId: res.listingId, matched: res.matched || others > 0, reply };
       }
       return { kind: "none" };
     }

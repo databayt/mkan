@@ -30,9 +30,17 @@ export const MIN_LEAD_MS = 2 * HOUR_MS;
 export const REP_GAP_MS = 90 * 60_000;
 /** A time ask is still being answered this long after it went out. */
 export const VIEWING_ASK_TTL_MS = 48 * HOUR_MS;
-/** Daytime hours (08:00–20:00 Kigali) of silence before the one chase, and before the tenant is told. */
-export const CHASE_AWAKE_HOURS = 3;
+/**
+ * Daytime hours (08:00–20:00 Kigali) of silence before the one nudge (2026-11-29: was 3), the total before the home's
+ * next broker is asked (2 more hours), and before a tenant with nobody left to ask is told it is still open.
+ */
+export const CHASE_AWAKE_HOURS = 2;
+export const NEXT_BROKER_AWAKE_HOURS = 4;
 export const TELL_TENANT_AWAKE_HOURS = 10;
+/** A time ask goes to at most this many brokers of one home. */
+export const MAX_TIME_BROKERS = 3;
+/** A broker's yes older than this is re-checked by the time ask: "Still free?". */
+export const STALE_YES_MS = 12 * HOUR_MS;
 
 /** The time ask waiting on one broker (WaState `viewing-time:<number>` holds a list of these). */
 export type ViewingTimeAsk = {
@@ -48,6 +56,10 @@ export type ViewingTimeAsk = {
   stage: "time" | "when" | "tenant";
   chasedAt?: string;
   tenantToldAt?: string;
+  /** Phone keys of the brokers this time has been put to, in order (the first is the broker whose yes started it). */
+  tried?: string[];
+  /** The next broker was asked at this time. */
+  handedOnAt?: string;
 };
 export const viewingTimeKey = (phone: string) => `viewing-time:${phone.replace(/\D/g, "")}`;
 
@@ -185,20 +197,24 @@ const hi = (name: string | null | undefined, word: string) => {
 };
 const isFrench = (lang: string | null | undefined) => (lang ?? "").toUpperCase() === "FR";
 
-/** "Can you do {time}?" — the home named by the broker's own ad, as every ask to them is. */
-export function viewingTimeAskMessage(v: { name?: string | null; lang?: string | null; title: string; link?: string | null; en: string; rw: string; fr?: string; rep: string }): string {
+/**
+ * The tenant picked a time: one line to the broker with that exact time and the same /k link the first ask carried
+ * (2026-11-29). `stale`: their yes is over STALE_YES_MS old, so it doubles as "is it still free?".
+ */
+export function viewingTimeAskMessage(v: { name?: string | null; lang?: string | null; title: string; link?: string | null; en: string; rw: string; fr?: string; rep: string; stale?: boolean }): string {
   const home = v.link ? `${v.title}\n${v.link}` : v.title;
   if (isFrench(v.lang))
-    return `${hi(v.name, "Bonjour")}, ici Mkan. Notre locataire souhaiterait visiter cette maison le ${v.fr ?? v.en} :\n${home}\nEst-ce possible ? Répondez 1 = oui, ou proposez un autre jour et une autre heure. ${v.rep} de Mkan l'accompagnera.`;
-  const rw = `${hi(v.name, "Muraho")}, ni Mkan. Umukiriya wacu arifuza gusura iyi nzu ${v.rw}:\n${home}\nBirashoboka? Subiza 1 = yego, cyangwa wohereze undi munsi n'isaha. ${v.rep} wo muri Mkan azazana na we.`;
-  const en = `${hi(v.name, "Hi")}, Mkan here. Our tenant would like to see this home on ${v.en}. Does that work for you? Reply 1 = yes, or send another day and time. ${v.rep} from Mkan will come with them.`;
+    return `${hi(v.name, "Bonjour")}, ici Mkan. ${v.stale ? "Toujours libre ? " : ""}Notre locataire viendrait le ${v.fr ?? v.en} :\n${home}\n1 = oui, ou envoyez un autre moment. ${v.rep} de Mkan l'accompagnera.`;
+  const rw = `${hi(v.name, "Muraho")}, ni Mkan. ${v.stale ? "Iracyahari? " : ""}Umukiriya wacu araza ${v.rw}:\n${home}\n1 = yego, cyangwa wohereze ikindi gihe. ${v.rep} wo muri Mkan azazana na we.`;
+  const en = `${hi(v.name, "Hi")}, Mkan here. ${v.stale ? "Still free? " : ""}Our tenant comes ${v.en}. 1 = yes, or send another time. ${v.rep} from Mkan will come with them.`;
   return `${rw}\n\n${en}`;
 }
 
-/** The one chase: the same question, short. */
-export function viewingChaseMessage(v: { name?: string | null; lang?: string | null; en: string; rw: string; fr?: string }): string {
-  if (isFrench(v.lang)) return `${hi(v.name, "Bonjour")}, petit rappel de Mkan : la visite le ${v.fr ?? v.en}, c'est possible ? Répondez 1 = oui, ou proposez un autre moment.`;
-  return `${hi(v.name, "Muraho")}, ni Mkan nanone: gusura ${v.rw} birashoboka? Subiza 1 = yego, cyangwa wohereze ikindi gihe.\n\n${hi(v.name, "Hi")}, a quick reminder from Mkan: can you do the viewing on ${v.en}? Reply 1 = yes, or send another time.`;
+/** The one nudge: the same time and the same link, short. */
+export function viewingChaseMessage(v: { name?: string | null; lang?: string | null; en: string; rw: string; fr?: string; link?: string | null }): string {
+  const link = v.link ? `\n${v.link}` : "";
+  if (isFrench(v.lang)) return `${hi(v.name, "Bonjour")}, petit rappel de Mkan : la visite le ${v.fr ?? v.en}, c'est possible ?${link}\nRépondez 1 = oui, ou proposez un autre moment.`;
+  return `${hi(v.name, "Muraho")}, ni Mkan nanone: gusura ${v.rw} birashoboka?${link}\nSubiza 1 = yego, cyangwa wohereze ikindi gihe.\n\n${hi(v.name, "Hi")}, a quick reminder from Mkan: can you do the viewing on ${v.en}?${link}\nReply 1 = yes, or send another time.`;
 }
 
 // ── where to meet ────────────────────────────────────────────────────────────────────────────────
@@ -233,6 +249,13 @@ export function meetingSpot(place: string | null | undefined, loc: PlaceFacts, l
 
 // ── the booking, to the broker and to Mkan's person ──────────────────────────────────────────────
 
+/** The money the tenant asks about and no ad states: asked of the broker in the confirmation they already get (2026-11-29). */
+const TERMS_Q = {
+  en: " Could you also tell us: months of rent up front, deposit, commission, water and electricity?",
+  rw: " Mutubwire kandi: amezi yo kwishyura mbere, ingwate, komisiyo, amazi n'amashanyarazi?",
+  fr: " Pouvez-vous aussi nous dire : mois d'avance, caution, commission, eau et électricité ?",
+};
+
 /**
  * Their yes: it is booked — in the broker's language (EN / FR / RW, Broker.preferredLanguage), with the time,
  * where Mkan's person will be (the pin or area of the home when they did not name a spot) and who comes.
@@ -242,14 +265,14 @@ export function meetingSpot(place: string | null | undefined, loc: PlaceFacts, l
 export function viewingBookedBrokerMessage(v: { en: string; fr?: string; rep: string; askPlace: boolean; lang?: string | null; rw?: string; spot?: MeetingSpot }): string {
   const spot = v.spot ?? null;
   const spotEn = !v.askPlace && !spot ? "" : spot?.kind === "place" ? ` Meeting at: ${spot.text}.` : spot?.kind === "pin" ? ` We'll come to the home's pin: ${spot.text}. Tell us if another spot is better.` : spot?.kind === "area" ? ` We'll come to ${spot.text}: where exactly should they meet you?` : " Where should they meet you?";
-  const en = `Confirmed, thank you: ${v.en}. ${v.rep} from Mkan will be there with the tenant.${v.askPlace || spot?.kind === "place" ? spotEn : ""} Murakoze!`;
+  const en = `Confirmed, thank you: ${v.en}. ${v.rep} from Mkan will be there with the tenant.${v.askPlace || spot?.kind === "place" ? spotEn : ""}${TERMS_Q.en} Murakoze!`;
   if (isFrench(v.lang)) {
     const spotFr = !v.askPlace && !spot ? "" : spot?.kind === "place" ? ` Rendez-vous : ${spot.text}.` : spot?.kind === "pin" ? ` Nous viendrons à l'emplacement du logement : ${spot.text}. Dites-nous si un autre endroit vous arrange mieux.` : spot?.kind === "area" ? ` Nous viendrons à ${spot.text} : où exactement doivent-ils vous retrouver ?` : " Où doivent-ils vous retrouver ?";
-    return `Confirmé : ${v.fr ?? v.en}. ${v.rep} de Mkan sera là avec le locataire.${v.askPlace || spot?.kind === "place" ? spotFr : ""} Merci !`;
+    return `Confirmé : ${v.fr ?? v.en}. ${v.rep} de Mkan sera là avec le locataire.${v.askPlace || spot?.kind === "place" ? spotFr : ""}${TERMS_Q.fr} Merci !`;
   }
   if ((v.lang ?? "").toUpperCase() === "RW") {
     const spotRw = !v.askPlace && !spot ? "" : spot?.kind === "place" ? ` Duhurira: ${spot.text}.` : spot?.kind === "pin" ? ` Tuzaza kuri iyi nzu: ${spot.text}. Mutubwire niba hari ahandi heza.` : spot?.kind === "area" ? ` Tuzaza ${spot.text}: ni hehe neza bagomba kubahurira?` : " Bagomba kubahurira he?";
-    return `Byemejwe, murakoze: ${v.rw ?? v.en}. ${v.rep} wo muri Mkan azaba ahari hamwe n'umukiriya.${v.askPlace || spot?.kind === "place" ? spotRw : ""} Murakoze!\n\n${en}`;
+    return `Byemejwe, murakoze: ${v.rw ?? v.en}. ${v.rep} wo muri Mkan azaba ahari hamwe n'umukiriya.${v.askPlace || spot?.kind === "place" ? spotRw : ""}${TERMS_Q.rw} Murakoze!\n\n${en}`;
   }
   return en;
 }
@@ -333,15 +356,40 @@ export function bookingNowMessage(lang: DealLang, label: string): string {
   return `Great, ${label}. I'm booking it now and will send you the confirmation.`;
 }
 
-/** After a daytime of silence the ask is the tenant's news; a day older it is dropped. */
-export const sweepPlan = (i: { askedAt: Date; chased: boolean; tenantTold: boolean; awakeMs: number; ageMs: number; inWindow: boolean; stage: ViewingTimeAsk["stage"] }): "chase" | "tell-tenant" | "drop" | "wait" => {
+/** The broker was nudged: the tenant hears it in one short line. */
+export function viewingNudgedTenantMessage(lang: DealLang, title: string): string {
+  if (lang === "ar") return `ذكّرت وسيط «${title}» بموعدك. سأراسلك هنا فور رده.`;
+  if (lang === "rw") return `Nibukije komisiyoneri wa "${title}" igihe wahisemo. Nzakwandikira hano akimara gusubiza.`;
+  return `I've nudged the broker of "${title}" about your time. I'll message you here as soon as they answer.`;
+}
+
+/** The first broker stayed silent: the home's next broker was asked. */
+export function viewingNextBrokerTenantMessage(lang: DealLang, title: string): string {
+  if (lang === "ar") return `لم يرد الوسيط الأول على موعد «${title}»، فسألت وسيطاً آخر للمنزل نفسه. سأراسلك هنا.`;
+  if (lang === "rw") return `Komisiyoneri wa mbere ntiyasubije ku gihe cya "${title}", nabajije undi ufite iyi nzu. Nzakwandikira hano.`;
+  return `The first broker hasn't answered about your time for "${title}", so I've asked another broker of the same home. I'll message you here.`;
+}
+
+/**
+ * After 2 daytime hours of silence the one nudge; 2 more and the home's next broker is asked (up to MAX_TIME_BROKERS);
+ * with nobody left, or after TELL_TENANT_AWAKE_HOURS, the tenant hears it is still open; a day older it is dropped.
+ */
+export const sweepPlan = (i: { askedAt: Date; chased: boolean; tenantTold: boolean; handedOn?: boolean; awakeMs: number; ageMs: number; inWindow: boolean; stage: ViewingTimeAsk["stage"] }): "chase" | "next-broker" | "tell-tenant" | "drop" | "wait" => {
   if (i.ageMs >= VIEWING_ASK_TTL_MS) return "drop";
   // Waiting on the tenant's yes to the broker's time: theirs to answer, nothing to chase.
   if (i.stage === "tenant" || !i.inWindow) return "wait";
   if (!i.chased && i.awakeMs >= CHASE_AWAKE_HOURS * HOUR_MS) return "chase";
+  if (i.chased && !i.handedOn && i.awakeMs >= NEXT_BROKER_AWAKE_HOURS * HOUR_MS) return "next-broker";
   if (i.chased && !i.tenantTold && i.awakeMs >= TELL_TENANT_AWAKE_HOURS * HOUR_MS) return "tell-tenant";
   return "wait";
 };
+
+/** The next broker of a home to put a time to: not one already tried, at most MAX_TIME_BROKERS in all. */
+export function nextBrokerFor<T extends { phone: string }>(candidates: readonly T[], tried: readonly string[]): T | null {
+  if (tried.length >= MAX_TIME_BROKERS) return null;
+  const done = new Set(tried.map((p) => p.replace(/\D/g, "")));
+  return candidates.find((c) => !done.has(c.phone.replace(/\D/g, ""))) ?? null;
+}
 
 // ── when the home is not yet confirmed, or cannot be settled ─────────────────────────────────────
 

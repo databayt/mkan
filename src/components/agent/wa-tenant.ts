@@ -18,6 +18,7 @@ import { testPhones } from "./broker-sends";
 import { addToList, CLAIM_STALE_MS, claimMessage, holdReply, lidOfPhone, MAX_ANSWER_TRIES, mutateState, readClaims, readState, releaseMessage, removeFromList, settleMessage, writeState } from "./wa-state";
 import { handleTenantWhatsApp, silenceTenant } from "./whatsapp-chat";
 import { sameHomesText, type WaLang } from "./whatsapp-format";
+import { pickHomeMedia } from "./wa-media-pure";
 import { postSlackCard } from "./whatsapp";
 
 const SENT_KEEP = 2000;
@@ -318,6 +319,8 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
       const followKey = `tfollow:${m.phone}`;
       const askFollow = !personal && showsAHome(body) && !(await readState<{ at?: string }>(followKey, {})).at;
       let plugged = askFollow;
+      // A "same homes" line shows nothing new: no photo goes with it.
+      let sameAsBefore = false;
       let reply = askFollow ? `${body}\n\n${followLine(await chatLocale(m.phone, m.text))}` : body;
       // The same words twice in a row read as a machine: an "Okay" after a status line got that line again
       // (11-07 and 11-12, three times in one chat). Said once; the second message needs no answer.
@@ -340,6 +343,7 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
         }
         reply = alt;
         plugged = false;
+        sameAsBefore = true;
       }
       await holdReply(m.msgId, reply, claim.tries);
       // Marked with the held reply: a failed send is re-sent with the line already in it.
@@ -350,7 +354,8 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
       await settle();
       // The homes' own photos, as native media with a short caption (MKAN_WA_MEDIA, on unless set off). The
       // list above already carries every link, so a photo that fails to send costs nothing.
-      if (media.length && mediaEnabled() && !personal) await sendHomePhotos(m.phone, media);
+      // Top home first, a second only when the tenant asked to see them; a send that fails costs nothing (sendHomePhotos).
+      if (media.length && mediaEnabled() && !personal && !sameAsBefore) await sendHomePhotos(m.phone, pickHomeMedia(media, m.text));
       log(`tenant +${m.phone} answered${late ? " late" : ""}${plugged ? " + TikTok follow line" : ""} (${reply.length} chars)`);
       return "sent";
     } catch (err) {

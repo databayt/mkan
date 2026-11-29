@@ -95,7 +95,7 @@ describe("the tenant names a time", () => {
     expect(reply).toBe("Got it: Tue 17 Nov, 10:00. I'm confirming it with the broker now, and I'll message you here as soon as they answer.");
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: "BROKER_REQUEST", to: "+250720000011", label: "auto-viewing-ask:7" });
-    expect(sent[0]!.body).toContain("Reply 1 = yes, or send another day and time");
+    expect(sent[0]!.body).toContain("1 = yes, or send another time");
     // The tenant's number never goes to the broker.
     expect(sent[0]!.body).not.toContain("250720000019");
     expect(pending()).toMatchObject([{ taskId: "t1", listingId: 7, stage: "time", at: kigali("2026-11-17T10:00").toISOString() }]);
@@ -186,7 +186,7 @@ describe("the broker answers", () => {
     await asked();
     const r = await brokerViewingReply(BROKER, "Yego", later);
     expect(bookViewing.mock.calls[0]![0]).toMatchObject({ share: null });
-    expect(r!.reply).not.toMatch(/commission/);
+    expect(r!.reply).not.toMatch(/\d+% of your commission/);
     expect(state.has(`terms-ask:${BROKER}`)).toBe(false);
   });
 
@@ -256,21 +256,20 @@ describe("the broker answers", () => {
 });
 
 describe("a broker who stays silent", () => {
-  it("is chased once after three daytime hours; later the tenant is told; then the ask is dropped", async () => {
+  it("is nudged once after two daytime hours; later the tenant is told; then the ask is dropped", async () => {
     await proposeViewingAuto(ask, kigali("2026-11-18T10:00"), TENANT, "en", now);
     sent.length = 0;
-    expect(await viewingSweep(new Date(now.getTime() + 2 * 3_600_000))).toBe(0);
-    expect(await viewingSweep(new Date(now.getTime() + 3.2 * 3_600_000))).toBe(1);
+    expect(await viewingSweep(new Date(now.getTime() + 1.5 * 3_600_000))).toBe(0);
+    expect(await viewingSweep(new Date(now.getTime() + 2.2 * 3_600_000))).toBe(1);
     expect(sent[0]).toMatchObject({ kind: "BROKER_REQUEST", label: "auto-viewing-chase:7" });
     expect(pending()[0]!.chasedAt).toBeTruthy();
-    // No second chase.
-    expect(await viewingSweep(new Date(now.getTime() + 5 * 3_600_000))).toBe(0);
+    // No second chase. Four daytime hours in, with no other broker of the home to ask, the tenant is told.
     sent.length = 0;
-    // Tuesday 11:00: ten daytime hours after the ask.
-    expect(await viewingSweep(kigali("2026-11-17T11:00"))).toBe(1);
+    expect(await viewingSweep(new Date(now.getTime() + 5 * 3_600_000))).toBe(1);
     expect(sent[0]).toMatchObject({ kind: "TENANT_ALERT", to: TENANT });
     expect(sent[0]!.body).toMatch(/hasn't confirmed the time.*Want me to check another home meanwhile\?/);
-    expect(cards.at(-1)).toMatch(/call the broker if you want this one/);
+    expect(cards.at(-1)).toMatch(/no other broker is left/);
+    expect(await viewingSweep(kigali("2026-11-17T11:00"))).toBe(0);
     await viewingSweep(kigali("2026-11-18T11:00"));
     expect(pending()).toHaveLength(0);
   });

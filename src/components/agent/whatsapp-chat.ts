@@ -27,8 +27,9 @@ import { loadTask, STUCK_AFTER_MS } from "./task-view";
 import type { AgentMessage, AgentTaskView } from "./types";
 import { busyText, checkText, formatWhatsApp, homeMedia, isFresh, readPick, readRef, retryPlan, takenIn, waLang, wantsViewing, type CheckOutcome, type HomeMedia, type WaDict, type WaLang } from "./whatsapp-format";
 import { askAroundText, botText, firstMessageKind, isBareYes, isThanks, lastAgent, MAX_HOMES, personAfterHello, asksForHome, readHomeRef, refSourceOf, shownHomes, thanksText, asksToTalk, talkText, whichOneText, withoutShareMarker, type RefSource } from "./whatsapp-format";
-import { afterHomesKind, chatText, helloText, unsureText, videoNotFoundText, visitText } from "./whatsapp-format";
-import { homeForTikTokLink } from "./tiktok-link";
+import { afterHomesKind, chatText, helloText, unsureText, visitText } from "./whatsapp-format";
+import { hintsFromWords, resolveTikTokAd } from "./ad-match";
+import { notWithUsText } from "./ad-match-pure";
 import { acceptOffered, offerSlots } from "./viewing-loop";
 import { tiktokLink, withoutTikTokLink } from "./tiktok-link-pure";
 import { EMPTY_REQUIREMENTS } from "./requirements";
@@ -299,13 +300,21 @@ export async function handleTenantWhatsApp(input: {
   // A TikTok link names a home as a code does (tiktok-link.ts): Mkan's own post of it, or the broker's video.
   // 11-07: a viewer pasted one with "You posted this on ur TikTok" and got a generic search.
   const hasLink = homeRef == null && !!tiktokLink(rest);
-  const linkedHome = hasLink ? await homeForTikTokLink(rest).catch(() => null) : null;
+  // By the post's id first, then by its account with the rent, size or area said beside it (ad-match.ts): a pasted ad
+  // of another account that Mkan scraped is that home's pin (2026-11-29).
+  const ad = hasLink ? await resolveTikTokAd(rest).catch(() => null) : null;
+  const linkedHome = ad?.home ?? null;
   const refHome = homeRef ? await homeForRef(homeRef) : linkedHome ? await homeForRef(linkedHome) : null;
-  // A link to no home Mkan knows, with nothing said beside it: ask for the code on the video, or the search.
-  if (hasLink && !refHome && !withoutTikTokLink(rest)) {
+  // A link to no home Mkan knows: never "no code". It says the ad isn't ours yet, shows homes like it (the turn below,
+  // with that line in front) and offers to ask that broker; with no area to search, it asks for the area and budget.
+  const beside = hasLink && !refHome ? withoutTikTokLink(rest) : "";
+  const notOursArea = hasLink && !refHome ? (hintsFromWords(beside).area ?? ad?.area ?? null) : null;
+  if (hasLink && !refHome && !beside && !notOursArea) {
     if (current) await stampSeen(current.id, input.msgId, 0);
-    return { reply: videoNotFoundText(lang), taskId: current?.id ?? null };
+    return { reply: notWithUsText(lang), taskId: current?.id ?? null };
   }
+  const adLead = hasLink && !refHome ? notWithUsText(lang, notOursArea) : null;
+  const withLead = <T extends WaResult>(res: T): T => (adLead && "reply" in res && res.reply ? { ...res, reply: `${adLead}\n\n${res.reply}` } : res);
   if (refHome) current = null;
   const refSource: RefSource | null = refHome ? (linkedHome ? "tiktok" : refSourceOf(restMarked, ref)) : null;
   if (refHome) await db.agentProfile.updateMany({ where: { id: profile.id, firstRef: null, firstSource: refSource }, data: { firstRef: refHome.id } }).catch(() => {});
@@ -314,7 +323,7 @@ export async function handleTenantWhatsApp(input: {
   // A ref's prefilled words are ours, not the tenant's: the web chat's own words run instead.
   let text = ref && !refHome ? "" : rest;
   // The turn reads words, not a URL: what was said beside the link, else the home's own code.
-  if (hasLink) text = withoutTikTokLink(text) || (linkedHome ? `K${linkedHome}` : text);
+  if (hasLink) text = withoutTikTokLink(text) || (linkedHome ? `K${linkedHome}` : notOursArea ? `homes in ${notOursArea}` : text);
   // The conversational driver (driver.ts, MKAN_DRIVER=on): one Claude turn holds the chat. A web hand-off, a first
   // message that is not about a home and a driver that cannot run fall through to the Phase 1 path below, unchanged.
   const strangerLike = !current && !ref && !refHome && firstMessageKind(text) === "other";
@@ -335,7 +344,7 @@ export async function handleTenantWhatsApp(input: {
     if (res.kind === "busy") return { reply: null, why: "busy" };
     if (res.kind === "reply") {
       if (refHome) await db.agentTask.updateMany({ where: { id: res.taskId, refListingId: null }, data: { refListingId: refHome.id, refSource } }).catch(() => {});
-      return { reply: res.reply, taskId: res.taskId, media: res.media };
+      return withLead({ reply: res.reply, taskId: res.taskId, media: res.media });
     }
     console.log(`[wa] driver fell back to the pipeline: ${res.why}`);
     if (talkOn) return answerTalk();
@@ -485,7 +494,7 @@ export async function handleTenantWhatsApp(input: {
   // The chat a home code opened, and where the code came from: the first-share funnel's join to the post.
   if (refHome) await db.agentTask.updateMany({ where: { id: taskId, refListingId: null }, data: { refListingId: refHome.id, refSource } }).catch(() => {});
 
-  return answerWithTurn({ taskId, viewer, msgId: input.msgId, digits, d, lang, refHome, rest });
+  return withLead(await answerWithTurn({ taskId, viewer, msgId: input.msgId, digits, d, lang, refHome, rest }));
 }
 
 /**

@@ -26,6 +26,7 @@ import "server-only";
  * AGENT_MEDIA_MODEL (default claude-haiku-5-5). Never logged: phone numbers, bytes, transcripts.
  */
 import { mediaBytes } from "@/lib/whatsapp/evolution";
+import { matchAdHints } from "./ad-match";
 import { canSpend, claudeClient, noteFailure, recordSpend } from "./claude";
 import { detectLang, type Lang } from "./language";
 import {
@@ -435,5 +436,12 @@ export async function mediaAsText(msg: MediaMessage, opts: UnderstandOptions = {
   const r = await understandMedia(msg, opts).catch(() => null);
   let line = mediaTurnText(kind, r, captionOf(msg));
   if (r?.kCode && !line.includes(r.kCode)) line += ` ${r.kCode}`;
+  // A screenshot of another account's ad (2026-11-29): its account and rent/size/area name our listing, which then
+  // reads as that home's code; an ad that is none of ours says so, so the turn never stops at "no code".
+  if (r && !r.kCode && r.listingHints?.brokerHandle) {
+    const ad = await matchAdHints(r.listingHints).catch(() => null);
+    if (ad?.home) line += ` K${ad.home}`;
+    else if (ad?.note) line += ` ${ad.note}`;
+  }
   return line;
 }

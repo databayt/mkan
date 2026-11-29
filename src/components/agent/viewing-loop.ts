@@ -53,7 +53,8 @@ import "server-only";
 import { db } from "@/lib/db";
 import { scrubTitle } from "@/lib/redact";
 import { ALERT_LABEL, firstSendableAt, inSendWindow, phoneKey } from "../../../scripts/wa/outbox-pure";
-import { applyAnswer, appendTaskEvent, homeLink } from "./broker";
+import { applyAnswer, appendTaskEvent } from "./broker";
+import { askLinkFor } from "./home-path";
 import { takenAckMessage, viewingRep } from "./broker-message";
 import { awakeMs } from "./broker-rank";
 import { gateForTask } from "./broker-sends";
@@ -69,6 +70,7 @@ import {
   counterOfferMessage,
   homeGoneMessage,
   meetingSpot,
+  nextBrokerFor,
   nextSlot,
   noBrokerMessage,
   noSlotMessage,
@@ -82,9 +84,12 @@ import {
   repBusyMessage,
   repHours,
   slotVerdict,
+  STALE_YES_MS,
   sweepPlan,
   type SlotOpts,
   VIEWING_ASK_TTL_MS,
+  viewingNextBrokerTenantMessage,
+  viewingNudgedTenantMessage,
   viewingBookedBrokerMessage,
   viewingChaseMessage,
   viewingCounterAckMessage,
@@ -141,31 +146,45 @@ async function placeOf(listingId: number): Promise<PlaceFacts> {
   }
 }
 
+/** What the line needs to write to one broker of a home: where, how, in what language, and what Mkan has agreed with them. */
+type BrokerCard = { phone: string; brokerId: string | null; name: string | null; lang: string | null; agreement: ReturnType<typeof agreementOf>; link: string; title: string; yesAt: Date | null };
+
+const BROKER_SELECT = {
+  listing: { select: { id: true, sourceUrl: true, isPublished: true, code: true, sourceListingId: true, title: true } },
+  broker: { select: { id: true, name: true, contactName: true, preferredLanguage: true, sharePct: true, shareFlatRwf: true, optOut: true, relationship: true } },
+} as const;
+
 /** The broker who said this home is free: where to write to them, how, and what Mkan has agreed with them. */
-async function yesBrokerOf(listingId: number) {
+async function yesBrokerOf(listingId: number): Promise<BrokerCard | null> {
   const yes = await db.brokerRequest.findFirst({
     where: { listingId, status: "AVAILABLE", respondedAt: { not: null } },
     orderBy: { respondedAt: "desc" },
-    select: { brokerUserId: true, broker: { select: { phoneNumber: true } } },
+    select: { brokerUserId: true, respondedAt: true, broker: { select: { phoneNumber: true } } },
   });
   if (!yes?.broker.phoneNumber) return null;
-  const link = await db.listingBroker.findFirst({
-    where: { listingId, userId: yes.brokerUserId },
-    select: {
-      sourceUrl: true,
-      listing: { select: { id: true, sourceUrl: true, isPublished: true, code: true, sourceListingId: true, title: true } },
-      broker: { select: { id: true, name: true, contactName: true, preferredLanguage: true, sharePct: true, shareFlatRwf: true, optOut: true, relationship: true } },
-    },
-  });
+  const link = await db.listingBroker.findFirst({ where: { listingId, userId: yes.brokerUserId }, select: BROKER_SELECT });
   if (link?.broker?.optOut || link?.broker?.relationship === "DO_NOT_CONTACT") return null;
+  return cardOf(listingId, plus(yes.broker.phoneNumber), link, yes.respondedAt);
+}
+
+/** The broker behind a phone number for this home (a hand-on broker said no yes first); the yes broker when none matches. */
+async function brokerFor(listingId: number, phone: string): Promise<BrokerCard | null> {
+  const link = await db.listingBroker.findFirst({ where: { listingId, user: { phoneNumber: { in: variants(phone) } } }, select: BROKER_SELECT }).catch(() => null);
+  if (link?.broker && !link.broker.optOut) return cardOf(listingId, plus(phone), link, null);
+  return yesBrokerOf(listingId);
+}
+
+function cardOf(listingId: number, phone: string, link: { listing: { title: string | null }; broker: { id: string; contactName: string | null; preferredLanguage: string | null; sharePct: unknown; shareFlatRwf: number | null } | null } | null, yesAt: Date | null): BrokerCard {
   return {
-    phone: plus(yes.broker.phoneNumber),
+    phone,
     brokerId: link?.broker?.id ?? null,
     name: link?.broker?.contactName ?? null,
     lang: link?.broker?.preferredLanguage ?? null,
     agreement: agreementOf(link?.broker ?? null),
-    link: link ? homeLink(link.sourceUrl, link.listing) : null,
+    // Mkan's own /k page for the home, the link the first ask carried — never the broker's TikTok ad (2026-11-29).
+    link: askLinkFor(listingId),
     title: scrubTitle(link?.listing.title) || `K${listingId}`,
+    yesAt,
   };
 }
 
@@ -281,9 +300,9 @@ async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Dea
 
   const iso = at.toISOString();
   const pending = await pendingFor(broker.phone, now);
-  await savePending(broker.phone, withAsk(pending, { taskId: ask.taskId, listingId: ask.listingId, tenant: plus(tenant), lang, at: iso, askedAt: now.toISOString(), stage: "time" }));
+  await savePending(broker.phone, withAsk(pending, { taskId: ask.taskId, listingId: ask.listingId, tenant: plus(tenant), lang, at: iso, askedAt: now.toISOString(), stage: "time", tried: [phoneKey(broker.phone)] }));
   await sendMessages(
-    [{ kind: "BROKER_REQUEST", to: broker.phone, body: viewingTimeAskMessage({ name: broker.name, lang: broker.lang, title: broker.title, link: broker.link, ...labels(at), rep }), label: brokerLabel("ask", ask.listingId), brokerId: broker.brokerId }],
+    [{ kind: "BROKER_REQUEST", to: broker.phone, body: viewingTimeAskMessage({ name: broker.name, lang: broker.lang, title: broker.title, link: broker.link, ...labels(at), rep, stale: !broker.yesAt || now.getTime() - broker.yesAt.getTime() > STALE_YES_MS }), label: brokerLabel("ask", ask.listingId), brokerId: broker.brokerId }],
     `Viewing time → broker (home #${ask.listingId})`,
   );
   await setTenantAsk(tenant, { taskId: ask.taskId, listingId: ask.listingId, proposedAt: iso, offered: undefined, offeredBy: undefined, wanted: undefined });
@@ -308,7 +327,7 @@ export async function proposeViewingAuto(ask: ViewingAsk, at: Date, tenant: stri
 
 /** Book it, tell Mkan's person, and write what the broker is told. */
 async function book(ask: ViewingTimeAsk, at: Date, brokerPhone: string, place: string | null): Promise<{ text: string; visitId: number; dealId: string }> {
-  const [broker, loc] = await Promise.all([yesBrokerOf(ask.listingId), placeOf(ask.listingId)]);
+  const [broker, loc] = await Promise.all([brokerFor(ask.listingId, brokerPhone), placeOf(ask.listingId)]);
   const rep = viewingRep();
   const booked = await bookViewing({
     taskId: ask.taskId,
@@ -507,13 +526,38 @@ export async function noteMeetingPlace(brokerId: string, text: string, at: Date)
 }
 
 /**
- * Hourly: a broker silent on a time ask for CHASE_AWAKE_HOURS of daytime gets the one chase; after
- * TELL_TENANT_AWAKE_HOURS the tenant hears it is still open and is offered another home; an ask older
- * than VIEWING_ASK_TTL_MS is dropped. Returns what it sent.
+ * The home's next broker, asked the same time (2026-11-29): not one already tried, in the order the line asks brokers
+ * everywhere (broker.ts brokersFor — answer rate, outbox rest, opt-outs), at most MAX_TIME_BROKERS in all. Their
+ * 1 books it like the first broker's would. Returns the ask now waiting on them, or null when nobody is left.
+ */
+async function handOnTime(ask: ViewingTimeAsk, fromPhone: string, now: Date): Promise<{ phone: string; ask: ViewingTimeAsk } | null> {
+  const tried = ask.tried?.length ? ask.tried : [phoneKey(fromPhone)];
+  const gate = await gateForTask(ask.taskId).catch(() => null);
+  if (!gate?.ok) return null;
+  const ranked = ((await import("./broker").then((m) => m.brokersFor([ask.listingId], now)).catch(() => null))?.get(ask.listingId) ?? []).filter((l) => l.user.phoneNumber).map((l) => ({ phone: plus(l.user.phoneNumber!) }));
+  const next = nextBrokerFor(ranked, tried);
+  if (!next) return null;
+  const person = await db.broker.findFirst({ where: { phones: { hasSome: variants(next.phone) } }, select: { id: true, contactName: true, preferredLanguage: true, optOut: true } }).catch(() => null);
+  if (person?.optOut) return null;
+  const at = new Date(ask.at);
+  const title = await titleIn(ask.taskId, ask.listingId);
+  await sendMessages(
+    [{ kind: "BROKER_REQUEST", to: next.phone, body: viewingTimeAskMessage({ name: person?.contactName, lang: person?.preferredLanguage, title, link: askLinkFor(ask.listingId), ...labels(at), rep: viewingRep(), stale: true }), label: brokerLabel("next", ask.listingId), brokerId: person?.id ?? null }],
+    `Viewing time → next broker (home #${ask.listingId})`,
+  );
+  return { phone: next.phone, ask: { ...ask, stage: "time", askedAt: now.toISOString(), chasedAt: undefined, tenantToldAt: undefined, handedOnAt: now.toISOString(), tried: [...tried, phoneKey(next.phone)] } };
+}
+
+/**
+ * Hourly: a broker silent on a time ask for CHASE_AWAKE_HOURS (2) of daytime gets the one nudge, with the same time
+ * and the same /k link; 2 more and the home's next broker is asked (up to 3 in all); with nobody left the tenant
+ * hears it is still open and is offered another home. The tenant hears the nudge and the hand-on in one short line
+ * each. An ask older than VIEWING_ASK_TTL_MS is dropped. Returns what it sent.
  */
 export async function viewingSweep(now = new Date()): Promise<number> {
   const rows = await db.waState.findMany({ where: { key: { startsWith: "viewing-time:" } }, select: { key: true, value: true } });
   let n = 0;
+  const moved = new Map<string, ViewingTimeAsk[]>();
   for (const row of rows) {
     const phone = row.key.slice("viewing-time:".length);
     const list = (Array.isArray(row.value) ? row.value : []) as unknown as ViewingTimeAsk[];
@@ -521,22 +565,36 @@ export async function viewingSweep(now = new Date()): Promise<number> {
     for (const ask of list) {
       if (!ask?.askedAt) continue;
       const asked = new Date(ask.askedAt);
-      const plan = sweepPlan({ askedAt: asked, chased: !!ask.chasedAt, tenantTold: !!ask.tenantToldAt, awakeMs: awakeMs(asked, now), ageMs: now.getTime() - asked.getTime(), inWindow: inSendWindow(now), stage: ask.stage });
+      let plan = sweepPlan({ askedAt: asked, chased: !!ask.chasedAt, tenantTold: !!ask.tenantToldAt, handedOn: !!ask.tenantToldAt, awakeMs: awakeMs(asked, now), ageMs: now.getTime() - asked.getTime(), inWindow: inSendWindow(now), stage: ask.stage });
       if (plan === "drop") continue;
       if (plan === "chase") {
         const broker = await db.broker.findFirst({ where: { phones: { hasSome: variants(phone) } }, select: { id: true, contactName: true, preferredLanguage: true, optOut: true } }).catch(() => null);
         if (!broker?.optOut) {
-          const body = ask.stage === "when" ? viewingWhenBrokerMessage() : viewingChaseMessage({ name: broker?.contactName, lang: broker?.preferredLanguage, ...labels(new Date(ask.at)) });
+          const body = ask.stage === "when" ? viewingWhenBrokerMessage() : viewingChaseMessage({ name: broker?.contactName, lang: broker?.preferredLanguage, link: askLinkFor(ask.listingId), ...labels(new Date(ask.at)) });
           await sendMessages([{ kind: "BROKER_REQUEST", to: plus(phone), body, label: brokerLabel("chase", ask.listingId), brokerId: broker?.id ?? null }], `Viewing time chase → broker (home #${ask.listingId})`);
+          const title = await titleIn(ask.taskId, ask.listingId);
+          await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: viewingNudgedTenantMessage(ask.lang, title), label: ALERT_LABEL.brokerAnswer }], `Viewing nudge → tenant (home #${ask.listingId})`).catch(() => {});
           n += 1;
         }
         next.push({ ...ask, chasedAt: now.toISOString() });
         continue;
       }
-      if (plan === "tell-tenant") {
+      if (plan === "next-broker") {
+        const handed = ask.stage === "time" ? await handOnTime(ask, phone, now).catch((err) => { console.warn(`[viewing] next broker: ${(err as Error).message}`); return null; }) : null;
+        if (handed) {
+          const title = await titleIn(ask.taskId, ask.listingId);
+          await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: viewingNextBrokerTenantMessage(ask.lang, title), label: ALERT_LABEL.brokerAnswer }], `Viewing handed on → tenant (home #${ask.listingId})`).catch(() => {});
+          moved.set(handed.phone, [...(moved.get(handed.phone) ?? []), handed.ask]);
+          n += 1;
+          continue; // the ask now waits on the next broker
+        }
+        // Nobody left to ask (3 tried, none with a number, or sends gated): the tenant is told now.
+        plan = "tell-tenant";
+      }
+      if (plan === "tell-tenant" && !ask.tenantToldAt) {
         const title = await titleIn(ask.taskId, ask.listingId);
         await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: viewingWaitMessage(ask.lang, title), label: ALERT_LABEL.brokerAnswer }], `Viewing time still open → tenant (home #${ask.listingId})`);
-        await postSlackCard(`⌛ The broker (…${phoneKey(phone).slice(-3)}) has not confirmed a viewing time for *${title}* (K${ask.listingId}) after a chase. The tenant was told and offered another home — call the broker if you want this one.`).catch(() => {});
+        await postSlackCard(`⌛ The broker (…${phoneKey(phone).slice(-3)}) has not confirmed a viewing time for *${title}* (K${ask.listingId}) after a nudge and no other broker is left. The tenant was told and offered another home.`).catch(() => {});
         next.push({ ...ask, tenantToldAt: now.toISOString() });
         n += 1;
         continue;
@@ -544,6 +602,11 @@ export async function viewingSweep(now = new Date()): Promise<number> {
       next.push(ask);
     }
     if (next.length !== list.length || next.some((a, i) => a !== list[i])) await savePending(phone, next);
+  }
+  for (const [phone, asks] of moved) {
+    let list = await pendingFor(phone, now);
+    for (const a of asks) list = withAsk(list, a);
+    await savePending(phone, list);
   }
   return n;
 }

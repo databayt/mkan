@@ -28,7 +28,7 @@ import { answerStats, dueForNext, MAX_BROKERS_PER_HOME, nudgeDue, rankBrokers, S
 import { availabilityMessage, brokerAnswerMessage, brokerNumber, needLines, needSummary, noReplyMessage, nudgeMessage, takenNextMessage, tenantStatedBudget, viewingRep, type BrokerHomeLine, type BrokerVoice } from "./broker-message";
 import { storedLang } from "./broker-read-pure";
 import { detectLang } from "./language";
-import { homePath } from "./home-path";
+import { askLinkFor } from "./home-path";
 import { brokerSendMode, testPhones } from "./broker-sends";
 import { CONFIRMATION_TTL_DAYS } from "./rank";
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements, type Requirements } from "./requirements";
@@ -151,7 +151,7 @@ export async function askBodyNow(seed: string, requestIds: string[], to?: string
   for (const q of open) {
     if (seen.has(q.listingId)) continue;
     seen.add(q.listingId);
-    homes.push({ title: q.listing.title ?? "", link: `${publicAppUrl()}${homePath("en", q.listingId)}`, code: q.listing.code });
+    homes.push({ title: q.listing.title ?? "", link: askLinkFor(q.listingId), code: q.listing.code });
   }
   const broker = ads.find((a) => a.broker)?.broker ?? null;
   const wanted = mergeRequirements(EMPTY_REQUIREMENTS, coerceRequirements((open[0]?.need as { requirements?: unknown } | null)?.requirements));
@@ -196,7 +196,7 @@ const phoneVariants = (phones: string[]) => [...new Set(phones.map(phoneKey).fil
  * Mkan stands with them, how recently they were active. A broker the outbox
  * would hold today goes behind the rest, one who never answers goes last.
  */
-async function brokersFor(listingIds: number[], now = new Date()): Promise<Map<number, BrokerLink[]>> {
+export async function brokersFor(listingIds: number[], now = new Date()): Promise<Map<number, BrokerLink[]>> {
   const links = await db.listingBroker.findMany({
     where: {
       listingId: { in: listingIds },
@@ -821,8 +821,9 @@ export async function nudgeUnanswered(now = new Date()): Promise<number> {
     });
     const person = ads.find((a) => a.broker)?.broker ?? null;
     if (person?.optOut) continue;
-    const links = rows.map((r) => homeLink(ads.find((a) => a.listingId === r.listingId)?.sourceUrl, r.listing)).filter((l): l is string => !!l);
-    if (links.length === 0) continue;
+    // The ask's own link: Mkan's /k page for the home, never the broker's TikTok ad (2026-11-29: brokers asked
+    // "why do you keep sending different links").
+    const links = [...new Set(rows.map((r) => askLinkFor(r.listingId)))];
     // Recorded first: a failed send is not retried, the nudge is never sent twice.
     const stamp = now.toISOString();
     await Promise.all(rows.map((r) => db.brokerRequest.update({ where: { id: r.id }, data: { need: json({ ...((r.need as object | null) ?? {}), nudgedAt: stamp }) } })));

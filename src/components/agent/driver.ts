@@ -26,9 +26,9 @@ import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availab
 import { canSpend, claudeClient, DRIVER_MODEL, noteFailure, recordSpend } from "./claude";
 import { openDemand, optInDemand } from "./demand";
 import { proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
-import { readViewingTime, viewingLabel } from "./deal-pure";
+import { moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
 import { converse } from "./driver-loop";
-import { brokerCheckOf, composeReply, confirmedFirst, DRIVER_SYSTEM, driverEnabled, guardDriverText, guardNumbers, hasRealBrief, mergeHumanLines, pickHumanTurns, PREVERIFY, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
+import { brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, DRIVER_SYSTEM, driverEnabled, guardDriverText, guardNumbers, hasRealBrief, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, PREVERIFY, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { findChatMessages } from "@/lib/whatsapp/evolution";
 import { messageText } from "../../../scripts/wa/outbox-pure";
@@ -180,6 +180,12 @@ interface Turn {
   offered: { id: number; labels: string[]; at: string[] } | null;
   lastOffered: { id: number; at: string[] } | null;
   booked: string | null;
+  /** What book_viewing told the tenant (proposeViewing's reply): said even when the model fails after the tool ran. */
+  bookedText: string | null;
+  /** The last thing Mkan said in this chat was "nothing at your price" (DriverNote.noMatch). */
+  priorNoMatch: boolean;
+  /** This turn's search found nothing within the budget. */
+  noMatch: boolean;
   saved: boolean;
   events: [EventKind, StepStatus, Record<string, unknown>][];
 }
@@ -286,14 +292,33 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
   const pinned = t.pin ? near.find((s) => s.id === t.pin) : undefined;
   const rest = confirmedFirst(near.filter((s) => s.id !== t.pin));
   const ordered = pinned ? [pinned, ...rest] : rest;
-  t.pool = new Map(ordered.slice(0, 5).map((s) => [s.id, s]));
+  // Nothing at the price: the closest one or two above it, and how far above (lowBudgetPlan). Offered only from the
+  // second "nothing at your price" on — the first is one honest line and one question (2026-11-29: …342 got seven).
+  const nothing = ordered.length === 0;
+  let aboveItems = items;
+  if (nothing && limit && t.priorNoMatch) {
+    // The search stops at 10% over the budget: for the closest-above offer it looks further.
+    const wide: Requirements = { ...query, maxPrice: Math.round(t.requirements.maxPrice! * 1.6) };
+    const found = await searchKigali(wide, { excludeIds }).catch(() => null);
+    if (found) aboveItems = (await toShortlist(rankCandidates(found.candidates, wide, 6, new Date(), t.pin ?? undefined).ranked, t.lang, wide.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title));
+  }
+  const over = nothing && limit ? closestOverBudget(aboveItems, t.requirements.maxPrice!) : [];
+  const plan = nothing ? lowBudgetPlan(t.priorNoMatch, over.length) : "none";
+  if (nothing) t.noMatch = true;
+  t.pool = new Map((plan === "offer-closest" ? over.map((o) => o.item) : ordered.slice(0, 5)).map((s) => [s.id, s]));
   // The best few are asked before any is shown (inside the broker caps): the tenant is told it is being checked.
   // Only a real brief (an area or a budget) earns a broker's time; small talk never does.
   if (t.pool.size && hasRealBrief(t.requirements)) await verifyTop(t, [...t.pool.values()].filter((s) => s.availability !== "rented")).catch((err) => console.warn(`[driver] ${t.taskId} pre-verify: ${(err as Error).message}`));
   // Fewer than two homes a broker confirmed: one batched brief to the brokers likeliest to have one (brief.ts).
   const confirmed = [...t.pool.values()].filter((s) => s.availability === "confirmed" || t.verified.get(s.id)?.outcome === "confirmed").length;
+  let briefAsked = false;
   if (briefDue(confirmed, hasRealBrief(t.requirements))) {
-    await import("./brief").then((m) => m.queueDemandBrief(t.taskId)).catch((err) => console.warn(`[driver] ${t.taskId} brief: ${(err as Error).message}`));
+    const res = await import("./brief").then((m) => m.queueDemandBrief(t.taskId)).catch((err) => {
+      console.warn(`[driver] ${t.taskId} brief: ${(err as Error).message}`);
+      return null;
+    });
+    // "We've asked brokers" is said only when a brief is out (sent now, or sent in the last day).
+    briefAsked = !!res && (res.sent > 0 || res.why === "already");
   }
   t.events.push(["search_done", "done", { tool: "search_homes", candidates: candidates.length, returned: t.pool.size, relaxed: relaxedKeys }]);
   let saved = false;
@@ -311,7 +336,13 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
     candidates: candidateFacts([...t.pool.values()], t),
     ...(t.verified.size ? { brokers_asked_now: t.verified.size, say_briefly: "the candidates marked asking_now are being checked with their brokers: say so in one short line; the answer reaches the tenant here" } : {}),
     ...(relaxedKeys.length ? { widened: relaxedKeys, note: "These fit only after widening those details: say so plainly." } : {}),
-    ...(t.pool.size === 0 ? { note: "Nothing within the budget matches. Say so honestly and ask which detail they can relax (area, size or budget).", ...(saved ? { saved_search: "the search is saved: new matching homes are sent to this chat automatically" } : {}) } : {}),
+    ...(nothing
+      ? {
+          note: lowBudgetNote(plan, briefAsked),
+          ...(plan === "offer-closest" ? { closest_over_budget: over.map((o) => ({ id: o.item.id, title: o.item.title, rent: `${short(o.item.cost.headline)} a month`, over_budget_by: `${short(o.by)} a month` })) } : {}),
+          ...(saved ? { saved_search: "the search is saved: new matching homes are sent to this chat automatically" } : {}),
+        }
+      : {}),
   };
 }
 
@@ -360,6 +391,8 @@ function answerTool(t: Turn, input: Record<string, unknown>) {
     terms_the_ad_states: f.terms,
     has: f.has,
     the_ad_does_not_say: f.askBroker,
+    // Advance months, deposit, commission, water and electricity: answered with the Kigali norm, stated as a norm.
+    money: moneyNorms(item.cost),
     confirmed_free_by_broker: f.confirmed,
     photos: "the photos were sent with the list; the viewing shows everything",
   };
@@ -491,8 +524,9 @@ async function bookTool(t: Turn, input: Record<string, unknown>) {
   const message = await proposeViewing({ ...ask, taskId: t.taskId, listingId: item.id }, at, phone, t.lang);
   const label = viewingLabel(at, t.lang);
   t.booked = label;
+  t.bookedText = message;
   t.events.push(["viewing_proposed", "waiting_person", { tool: "book_viewing", listingId: item.id, at: at.toISOString() }]);
-  return { status: "requested: the broker is asked to confirm this time and the tenant hears here", time: label, home_number: input.home_number, tenant_message: message };
+  return { status: "the line took the time and answered the tenant (tenant_message): say that, in their language; if it names another time, that is the nearest Mkan can do", time: label, home_number: input.home_number, tenant_message: message };
 }
 
 async function updateTool(t: Turn, input: Record<string, unknown>) {
@@ -507,7 +541,9 @@ function degraded(t: Turn, lang: WaLang): { text: string; homes: boolean } {
   const parts: string[] = [];
   const c = t.checks[0];
   if (c) parts.push(checkText(lang, c.outcome === "busy" ? "retry" : c.outcome, c.title));
-  if (t.offered?.labels.length) {
+  // A time the tenant named was taken (book_viewing ran): the line's own answer to it, never silence or an error.
+  if (t.bookedText) parts.push(t.bookedText);
+  else if (t.offered?.labels.length) {
     parts.push(lang === "ar" ? `هل يناسبك ${t.offered.labels[0]} أم ${t.offered.labels[1] ?? t.offered.labels[0]}؟` : lang === "rw" ? `${t.offered.labels[0]} cyangwa ${t.offered.labels[1] ?? t.offered.labels[0]}, ni uwuhe ukubereye?` : `Does ${t.offered.labels[0]}${t.offered.labels[1] ? ` or ${t.offered.labels[1]}` : ""} suit you for a viewing? Someone from Mkan meets you at the house.`);
   }
   return { text: parts.join("\n\n"), homes: !!t.justShown };
@@ -603,6 +639,9 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       offered: null,
       lastOffered: lastOffered?.offered ?? null,
       booked: null,
+      bookedText: null,
+      priorNoMatch: (before.findLast((m) => m.role === "agent") as (DriverNote & { role: string }) | undefined)?.noMatch === true,
+      noMatch: false,
       saved: false,
       events: [],
     };
@@ -658,6 +697,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
         budgetKnown: budgetKnown || !!t.requirements.maxPrice,
         replyLanguage: state.replyLanguage,
         said,
+        noChangeAsk: t.priorNoMatch,
       });
     await appendTaskEvents(taskId, [["requirements_extracted", "done", { reader: "driver", requirements: t.requirements }]]).catch(() => {});
 
@@ -708,7 +748,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
 
     const block = t.justShown ? homeLines(t.justShown, lang, publicAppUrl()).join("\n\n") : null;
     const reply = composeReply(text, block, raw);
-    const note: DriverNote = { said: reply, driver: true, ...(t.justShown ? { shownIds: t.justShown.map((s) => s.id) } : {}), ...(t.offered ? { offered: { id: t.offered.id, at: t.offered.at } } : {}) };
+    const note: DriverNote = { said: reply, driver: true, ...(t.noMatch ? { noMatch: true as const } : {}), ...(t.justShown ? { shownIds: t.justShown.map((s) => s.id) } : {}), ...(t.offered ? { offered: { id: t.offered.id, at: t.offered.at } } : {}) };
     const agentMessage: AgentMessage = t.justShown
       ? { role: "agent", kind: "shortlist", count: t.justShown.length, text, at: new Date().toISOString(), ...note }
       : { role: "agent", kind: "answer", topic: "other", text: reply, at: new Date().toISOString(), ...note };

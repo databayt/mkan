@@ -138,6 +138,46 @@ export function dealSheetMessage(f: DealFacts, lang: DealLang): string {
     .join("\n");
 }
 
+/**
+ * The deal sheet's closing line when the line already has two times for the tenant (2026-11-29: a yes used to end
+ * "tell me a day and time", the tenant answered a day later or never, 0 of 7 booked). The first time is the one a
+ * bare "yes" takes (viewing-loop.ts acceptInner); anything else they type is read as a time.
+ */
+export function dealSlotsAskLine(lang: DealLang, labels: readonly string[], rep: string): string {
+  const [a, b] = labels;
+  if (!a) return "";
+  if (lang === "ar") return b ? `أي موعد يناسبك: ${a} أم ${b}؟ أرسل «نعم» للأول، أو اكتب الوقت الذي تفضله. يأتي معك ${rep} من مكان.` : `هل يناسبك ${a}؟ أرسل «نعم»، أو اكتب الوقت الذي تفضله. يأتي معك ${rep} من مكان.`;
+  if (lang === "rw") return b ? `Ni uwuhe ukubereye: ${a} cyangwa ${b}? Subiza yego niba ari icya mbere, cyangwa wandike igihe ushaka. ${rep} wo muri Mkan azazana nawe.` : `${a} byakubera byiza? Subiza yego, cyangwa wandike igihe ushaka. ${rep} wo muri Mkan azazana nawe.`;
+  return b ? `Which suits you: ${a} or ${b}? Reply yes for the first, or type the time you prefer. ${rep} from Mkan comes with you.` : `Does ${a} suit you? Reply yes, or type the time you prefer. ${rep} from Mkan comes with you.`;
+}
+
+/**
+ * What the tenant is told when they ask about money the ad does not state (advance months, deposit, commission,
+ * water, electricity): the Kigali norm, stated as a norm, with the broker confirming it (2026-11-29: "the ad doesn't
+ * say, confirm at the viewing" read as evasive). Lines for the model to say in the tenant's language; every figure is
+ * the cost estimate's own (cost.ts KIGALI_LONG_TERMS), never invented.
+ */
+export function moneyNorms(cost: CostEstimate | null): { advance: string; deposit: string; commission: string; water: string; electricity: string; say: string } | null {
+  if (!cost || cost.period !== "month") return null;
+  const advance = line(cost, "rentInAdvance");
+  const deposit = line(cost, "deposit");
+  const commission = line(cost, "commission");
+  const util = (key: "water" | "electricity") => {
+    const st = line(cost, key)?.status ?? "unknown";
+    return st === "included" ? "included in the rent (the ad says so)" : st === "separate" ? "paid by the tenant on top of the rent (the ad says so)" : "the ad does not say; in Kigali it is usually the tenant's own meter or a share, and the broker confirms";
+  };
+  const tag = (l: CostLine | undefined) => (l?.source === "typical" ? "usual in Kigali, the broker confirms" : "from the ad");
+  const pct = commission ? (commission.qtyHigh != null ? `${commission.qty}–${commission.qtyHigh}%` : `${commission.qty}%`) : null;
+  return {
+    advance: advance ? `${months(advance.qty, "en")} of rent up front (${tag(advance)})` : "not known",
+    deposit: deposit ? `${months(deposit.qty, "en")} deposit (${tag(deposit)})` : "not known",
+    commission: pct ? `the broker's commission is ${pct} of one month's rent (${tag(commission)})` : "no broker commission",
+    water: util("water"),
+    electricity: util("electricity"),
+    say: "State the figure as the usual Kigali norm and say the broker confirms it at the viewing. Never answer 'the ad does not say' to a money question.",
+  };
+}
+
 const DAY_MS = 86_400_000;
 /** Kigali wall-clock parts of a UTC instant. */
 const kigali = (d: Date) => {
@@ -205,7 +245,7 @@ export function readViewingTime(text: string, now: Date): ViewingTime | null {
   let hour: number | null = null;
   let minute = 0;
   const saa = t.match(/\bsaa\s+(\d{1,2}|[a-z]+)\b/);
-  const clock = t.match(/\b(\d{1,2})(?:[:.h](\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)?(?![\d,])/);
+  const clock = t.match(/\b(\d{1,2})(?:[:.h;](\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)?(?![\d,])/);
   if (saa) {
     const n = Number(saa[1]) || SAA[saa[1]!] || 0;
     if (n >= 1 && n <= 12) hour = n + 6;

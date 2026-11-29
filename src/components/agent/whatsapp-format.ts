@@ -714,9 +714,11 @@ export function checkText(lang: WaLang, outcome: CheckOutcome, title: string, li
     return `"${title}" is listed by its owner on Mkan. You can see it and send your request on its page${at}\nWant me to check another home with its broker? Send its number.`;
   }
   if (outcome === "retry") {
-    if (lang === "ar") return `عذراً، حدث خطأ عندي أثناء التحقق من «${title}». أرسل رقمه مرة أخرى بعد دقيقة.`;
-    if (lang === "rw") return `Mbabarira, habaye ikibazo iwanjye ndimo kugenzura "${title}". Ongera wohereze nimero yayo mu munota umwe.`;
-    return `Sorry, something went wrong on my side while checking "${title}". Please send its number again in a minute.`;
+    // No title (the turn failed after its tools ran, driver.ts): never `checking ""` — name the home or leave the quote out.
+    const t = title.trim();
+    if (lang === "ar") return t ? `عذراً، حدث خطأ عندي أثناء التحقق من «${t}». أرسل رقمه مرة أخرى بعد دقيقة.` : `عذراً، حدث خطأ عندي. أرسل رسالتك مرة أخرى بعد دقيقة.`;
+    if (lang === "rw") return t ? `Mbabarira, habaye ikibazo iwanjye ndimo kugenzura "${t}". Ongera wohereze nimero yayo mu munota umwe.` : `Mbabarira, habaye ikibazo iwanjye. Ongera wandike nyuma y'umunota umwe.`;
+    return t ? `Sorry, something went wrong on my side while checking "${t}". Please send its number again in a minute.` : `Sorry, something went wrong on my side. Please send your message again in a minute.`;
   }
   if (outcome === "confirmed") {
     if (lang === "ar") return `خبر جيد: «${title}» ما زال متاحاً. متى تستطيع أن تأتي لرؤيته؟ أرسل اليوم والوقت، مثل «غداً 10 صباحاً».`;

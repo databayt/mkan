@@ -182,7 +182,7 @@ const waAllowed = (path, instance) =>
   path === "/instance/create" ||
   path === "/instance/fetchInstances" ||
   new RegExp(
-    `^/(?:instance/(?:connectionState|connect)|message/sendText|chat/(?:findMessages|getBase64FromMediaMessage|sendPresence)|webhook/set)/${instance}$`,
+    `^/(?:instance/(?:connectionState|connect)|message/(?:sendText|sendMedia)|chat/(?:findMessages|getBase64FromMediaMessage|sendPresence)|webhook/set)/${instance}$`,
   ).test(path)
 
 async function whatsappBridge(request, url, env) {

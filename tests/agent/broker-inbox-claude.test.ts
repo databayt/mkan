@@ -91,7 +91,8 @@ describe("the broker side acts on what Claude reads", () => {
     expect(h.keepOtherHome).toHaveBeenCalledWith("b1", expect.objectContaining({ area: "Gikondo", bedrooms: 2, rent: 200_000 }));
     expect(h.appendTaskEvent).toHaveBeenCalledWith("t1", "broker_replied", "done", expect.objectContaining({ offered: expect.objectContaining({ place: "Gikondo" }) }));
     expect(a).toMatchObject({ kind: "availability", answer: "RENTED", otherHome: { listingId: 9001 } });
-    expect(h.created[0]!.body).toMatch(/other/i);
+    // 2026-11-29: not "thanks" but a tenant and two times to come.
+    expect(h.created[0]!.body).toMatch(/Can we come|Which day can we come/);
   });
 
   it("the rules alone still keep the other home when Claude is off", async () => {

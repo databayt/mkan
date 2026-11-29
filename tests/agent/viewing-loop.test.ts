@@ -9,6 +9,7 @@ import {
   bookingNowMessage,
   brokerCannotMessage,
   CHASE_AWAKE_HOURS,
+  NEXT_BROKER_AWAKE_HOURS,
   counterOfferMessage,
   MIN_LEAD_MS,
   nextSlot,
@@ -140,7 +141,7 @@ describe("the words", () => {
     expect(t).toContain("\n\nHi Eric, Mkan here.");
     expect(t).toContain("https://www.tiktok.com/@kigali.homes/video/7693392839253806344");
     expect(t).toContain("Tue 17 Nov, 10:00");
-    expect(t).toContain("Reply 1 = yes, or send another day and time");
+    expect(t).toContain("1 = yes, or send another time");
     expect(t).toContain("Osman from Mkan will come with them");
     // Never the tenant's number, and no agency name used as a first name.
     expect(t.replace(/https?:\/\/\S+/g, "")).not.toMatch(/\+?\d{9,}/);
@@ -195,13 +196,14 @@ describe("a silent broker", () => {
   const h = 3_600_000;
   const base = { askedAt: now, chased: false, tenantTold: false, awakeMs: 0, ageMs: 0, inWindow: true, stage: "time" as const };
 
-  it("gets one chase after three daytime hours, then the tenant is told, then the ask is dropped", () => {
+  it("gets one nudge after two daytime hours, then the next broker, then the tenant is told, then the ask is dropped", () => {
     expect(sweepPlan({ ...base, awakeMs: (CHASE_AWAKE_HOURS - 1) * h, ageMs: 2 * h })).toBe("wait");
     expect(sweepPlan({ ...base, awakeMs: CHASE_AWAKE_HOURS * h, ageMs: 3 * h })).toBe("chase");
     expect(sweepPlan({ ...base, chased: true, awakeMs: (CHASE_AWAKE_HOURS + 1) * h, ageMs: 4 * h })).toBe("wait");
-    expect(sweepPlan({ ...base, chased: true, awakeMs: TELL_TENANT_AWAKE_HOURS * h, ageMs: 22 * h })).toBe("tell-tenant");
-    expect(sweepPlan({ ...base, chased: true, tenantTold: true, awakeMs: 20 * h, ageMs: 30 * h })).toBe("wait");
-    expect(sweepPlan({ ...base, chased: true, tenantTold: true, awakeMs: 30 * h, ageMs: VIEWING_ASK_TTL_MS })).toBe("drop");
+    expect(sweepPlan({ ...base, chased: true, awakeMs: NEXT_BROKER_AWAKE_HOURS * h, ageMs: 6 * h })).toBe("next-broker");
+    expect(sweepPlan({ ...base, chased: true, handedOn: true, awakeMs: TELL_TENANT_AWAKE_HOURS * h, ageMs: 22 * h })).toBe("tell-tenant");
+    expect(sweepPlan({ ...base, chased: true, tenantTold: true, handedOn: true, awakeMs: 20 * h, ageMs: 30 * h })).toBe("wait");
+    expect(sweepPlan({ ...base, chased: true, tenantTold: true, handedOn: true, awakeMs: 30 * h, ageMs: VIEWING_ASK_TTL_MS })).toBe("drop");
   });
 
   it("is never chased at night, nor for a time that is with the tenant", () => {

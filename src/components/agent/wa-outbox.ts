@@ -496,6 +496,8 @@ async function replies(dry: boolean, log: Log, sendsOff: boolean): Promise<numbe
     });
     if (action.kind === "home") {
       delete pending[broker.id];
+      // The answer to an offered home: a tenant waits, and two times to come (broker-offer.ts).
+      if (action.reply) await sendReply(g.phone, action.reply, broker.name, log, sendsOff);
       await postSlackCard(
         `🏠 *${broker.name}* (+${g.phone}) sent a home on WhatsApp → lead #${action.listingId}${photoUrls.length ? ` with ${photoUrls.length} photo(s)` : ""}${action.matched ? ", now in the tenant's chat" : ""}.\n> ${heard.replace(/\n/g, "\n> ").slice(0, 600)}`,
       );

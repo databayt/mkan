@@ -43,6 +43,7 @@ import {
   confirmedTermsLine,
   dealCommand,
   dealSheetMessage,
+  dealSlotsAskLine,
   expectedShare,
   invoiceDraft,
   rwf,
@@ -94,6 +95,8 @@ export type ViewingAsk = {
   offeredBy?: "broker" | "mkan";
   /** A time the tenant named before any broker confirmed the home: asked of the broker the moment they say yes (prepareDealSheet). */
   wanted?: string;
+  /** The two times the line offered with the broker's yes (labels, in the tenant's language): shown again by the chat. */
+  slots?: string[];
 };
 
 const langOf = (l: string): DealLang => (l === "ar" || l === "rw" ? l : "en");
@@ -157,10 +160,15 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
     lang,
   );
   const kept = await readViewingAsk(to);
-  await openViewingAsk(to, task.id, listingId);
+  const slotTimes = kept && kept.taskId === task.id && kept.listingId === listingId && kept.wanted ? [] : await import("./viewing-loop").then((m) => m.offerSlots()).catch(() => [] as Date[]);
+  const slotLabels = slotTimes.map((d) => viewingLabel(d, lang));
+  // The yes lands with two real times in the same minute (2026-11-29): the first is on the table for a bare "yes"
+  // (viewing-loop acceptInner), a time the tenant types is read as theirs. Never "tell me a day and time".
+  await openViewingAsk(to, task.id, listingId, slotTimes.length ? { offered: slotTimes[0]!.toISOString(), offeredBy: "mkan", slots: slotLabels } : undefined);
   // The tenant already named a time (before this yes): the sheet drops its "when can you come?", and the line asks
   // the broker for that time now, so the one message tells them both things (viewing-loop.ts settleViewingTime).
   const wanted = kept && kept.taskId === task.id && kept.listingId === listingId && kept.wanted ? new Date(kept.wanted) : null;
+  if (!wanted && slotLabels.length) return { to, body: `${stripTimeAsk(body)}\n${dealSlotsAskLine(lang, slotLabels, viewingRep())}` };
   if (wanted && wanted.getTime() > Date.now()) {
     const settled = await import("./viewing-loop")
       .then((m) => m.settleViewingTime({ by: "tenant", tenant: to, ask: { taskId: task.id, listingId, at: new Date().toISOString() }, lang, at: wanted, skipAvailability: true }))
@@ -171,8 +179,8 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
 }
 
 /** Open the 72 h "when can you come?" window for this number and home: its next day-and-time is the viewing. */
-export async function openViewingAsk(to: string, taskId: string, listingId: number): Promise<void> {
-  const value = { taskId, listingId, at: new Date().toISOString() } satisfies ViewingAsk;
+export async function openViewingAsk(to: string, taskId: string, listingId: number, extra?: Partial<ViewingAsk>): Promise<void> {
+  const value = { ...extra, taskId, listingId, at: new Date().toISOString() } satisfies ViewingAsk;
   await db.waState.upsert({ where: { key: askKey(to) }, create: { key: askKey(to), value }, update: { value } });
 }
 

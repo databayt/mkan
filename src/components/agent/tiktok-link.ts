@@ -12,7 +12,7 @@ const HOPS = 3;
 const TIMEOUT_MS = 3_000;
 
 /** Follow a share link to the post's own URL. Null when it leaves TikTok, never lands on a post, or is slow. */
-async function expand(link: string): Promise<string | null> {
+export async function expandTikTokLink(link: string): Promise<string | null> {
   let url = link;
   const until = Date.now() + TIMEOUT_MS;
   for (let hop = 0; hop < HOPS; hop++) {
@@ -34,7 +34,7 @@ async function expand(link: string): Promise<string | null> {
 export async function homeForTikTokLink(text: string): Promise<number | null> {
   const link = tiktokLink(text);
   if (!link) return null;
-  const id = videoIdOf((await expand(link)) ?? "");
+  const id = videoIdOf((await expandTikTokLink(link)) ?? "");
   return id ? homeForVideoId(id) : null;
 }
 

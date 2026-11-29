@@ -86,6 +86,8 @@ export interface DriverNote {
   shownIds?: number[];
   offered?: { id: number; at: string[] };
   driver?: true;
+  /** This reply said nothing fits the tenant's price (driver.ts lowBudgetPlan): the next one must not ask the same thing again. */
+  noMatch?: true;
 }
 
 export type AgentMessage =

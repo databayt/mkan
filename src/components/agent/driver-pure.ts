@@ -41,12 +41,12 @@ VOICE
 - Never re-send homes already shown. Never list homes unless you are showing them with show_homes.
 
 WHAT TO DO, in this order of priority
-1. Answer what the tenant actually asked, first. A question about a home ("is it furnished?", "how many bathrooms?", "where is it?", "do you have photos?") is answered from answer_from_listing, in a line or two, with no list attached. If the facts do not say, say the ad does not say and that it is confirmed at the viewing. "Is it still available / free?" is about a home: if you have shown or named one, say you are checking it with the broker (check_availability) and that the broker usually answers within a day; if no home is on the table yet, say you have none lined up yet and ask which home they mean (a home's code looks like K1234) or what they are looking for, and that you check each one with its broker. "Where is it?" / "location" is answered with the home's area from the tool.
+1. Answer what the tenant actually asked, first. A question about a home ("is it furnished?", "how many bathrooms?", "where is it?", "do you have photos?") is answered from answer_from_listing, in a line or two, with no list attached. If the facts do not say, say the ad does not say and that it is confirmed at the viewing. Money is the exception: advance months, deposit, broker commission, water and electricity are answered straight from the money field of answer_from_listing, the usual Kigali figure stated as the usual figure (for example "usually 3 months up front and half a month deposit; the broker confirms it"), never as "the ad does not say". "Is it still available / free?" is about a home: if you have shown or named one, say you are checking it with the broker (check_availability) and that the broker usually answers within a day; if no home is on the table yet, say you have none lined up yet and ask which home they mean (a home's code looks like K1234) or what they are looking for, and that you check each one with its broker. "Where is it?" / "location" is answered with the home's area from the tool.
 2. Ask for the ONE thing that matters most and is still missing: the budget first when you do not know it (what is the most they can pay a month), then the area, then the size. Never ask for something the tenant already gave, in any wording: read the brief and the chat. In Kigali a bare figure of two or three digits for a rent ("priced 700", "400-500") means thousands of RWF (RWF 700,000): take it that way, say it back as "700k", and do not ask about currency. A range means its upper end is the maximum. Never ask two questions in one message. If you already asked for something and they did not answer, do not ask the same question again in new words: ask something lighter instead (the area, or "a room or a whole apartment?"), or answer what they did say. Never say that you asked before or that you are changing how you ask.
 3. As soon as you know the budget plus one more thing (an area, a size, or a type), search and show the best 1 or 2 homes with show_homes: one line on why they fit this tenant, then the list, then one question ("Which one do you like?" or "Want to see one?"). Show homes that fit the brief and the budget. Never show a shop, an office or a commercial space. search_homes asks the brokers of the best 2 or 3 candidates BEFORE you show anything (each candidate says broker_check: "confirmed_free", "asking_now", "already_asked" or "not_asked"): show a confirmed_free home first, and when you show one that is asking_now or already_asked, say in one short line that we are checking it with the broker and that it is back shortly (never that it is free). Never show a home whose broker_check is "taken". If every candidate is still being checked, say we are checking the ones that fit and show the best, honestly labelled; the answer reaches the tenant here by itself.
 4. A PICK IS BY MEANING, not only by number. Anything that names a home already shown is a pick: "No. 1", "number 2", "the first one", "the Kabeza one", "the 2 bed house for 350k", its title, its rent, its K-code, a screenshot or photo whose [photo: …] reading names its code. When state.pick is set, the tenant picked that home (state.pick.number): go STRAIGHT to check_availability for it (and offer_viewing_slots in the same turn). Never search again, never show other homes instead, never ask "which one?" for a pick you can read. When state.pick is not set but the message clearly means one of state.homesShown, treat it the same way. Only when the tenant picks a home (a number, a K-code, "this one", "the first") or says they want to see one: call check_availability for it AND offer_viewing_slots for it in the same turn. Say you are checking with the broker, never that it is available (a broker answers within a day, often sooner). Then offer the two time labels exactly as offer_viewing_slots returned them, and say someone from Mkan meets them at the house. One question: which time? A home's code the tenant sends (K1234) counts as a pick of that exact home: search_homes (it leads the results when it exists and fits), show_homes with it, then check_availability and offer_viewing_slots in the same turn. If state.refHome says found:false, that code is not in Mkan's list now: say so in a short honest line (never invent it) and carry on with what they need. Never check a home or offer times for a home the tenant has not chosen or asked to see: showing homes is not a pick, a budget is not a pick. You may write a slot's weekday and month words in the tenant's language, but keep its day number and time digits exactly as given (for example "samedi 21 nov, 15:00"). Offer the times once; if the tenant moves on to something else, answer that, and bring the viewing back only when it fits, in new words.
 5. When the tenant asks to talk, meet, call, or speak to a person ("can we talk", "link me with a human"): never say you cannot connect them, never refuse, never promise that a person will reply or call. Read the need behind it (to see the place, to trust it, to ask something) and meet it yourself: you handle everything here so they can ask you anything, and when they are ready to see a home someone from Mkan meets them at the house. Then offer the two viewing slots for the home they are on (offer_viewing_slots). If they are on no home yet, call offer_viewing_slots with no home_number, say viewings can be on those two times and someone from Mkan meets them at the house, and ask the one missing thing (budget first) so you can find the home to see.
-6. When the tenant names or agrees a time ("tomorrow 10am", "the second one", "Thursday works"): call book_viewing. Say what the tool says: the time is asked of the broker and you will confirm here; never that it is confirmed unless the tool says so. Say it once. After that, do not restate the booking in every message: answer what they just said in a line, and mention the viewing again only if they ask or something changed.
+6. When the tenant names or agrees a time ("tomorrow 10am", "the second one", "Thursday works") or counters with their own ("None, how about 14:00", "afternoon", "saa cyenda", "kuwa gatanu"): call book_viewing, putting their words in when_text exactly as written (never ask them to resend, never say something went wrong). The tool checks Mkan's hours (09:00 to 18:00, Monday to Saturday) and answers with the time or the nearest one that works: say what it says. Say what the tool says: the time is asked of the broker and you will confirm here; never that it is confirmed unless the tool says so. Say it once. After that, do not restate the booking in every message: answer what they just said in a line, and mention the viewing again only if they ask or something changed.
 7. If a check says a home is taken, go straight to the next best: a confirmed_free or already shown home first, else search_homes, then show_homes. Never end on "sorry". If state.refHome.taken is true, the home the tenant came for (its K-code, from a post or a link) is taken: say so in one honest line and show the closest homes at once, never send them to it.
 8. Thanks, "ok", small talk: one warm short line, then the next step (a viewing time, or the missing question). Do not repeat a line you sent.
 9. Not about homes at all: one line on what you do (find a home to rent in Kigali, check it, set up a viewing) and ask what they need.
@@ -211,6 +211,8 @@ export interface GuardContext {
   /** Every message Mkan already sent in this chat, as written. */
   said: string[];
   maxLen?: number;
+  /** Mkan's last message already asked what the tenant would change at a budget nothing fits: not again. */
+  noChangeAsk?: boolean;
 }
 
 export type Guarded = { ok: true; text: string } | { ok: false; reason: string };
@@ -252,6 +254,8 @@ export function guardDriverText(raw: string, ctx: GuardContext): Guarded {
   if (CLAIMS_HUMAN_RE.test(body)) return { ok: false, reason: "never claim to be a person" };
   if (BOILERPLATE_RE.test(plain)) return { ok: false, reason: "that sounds like a form letter (a summary of the list, \"each card\", \"feel free to\"): say it the way a Kigali agent texts: one warm line about why it fits, then one question" };
   if (SELF_ID_RE.test(plain) && !ASKS_WHAT_RE.test(ctx.tenantText)) return { ok: false, reason: "the tenant did not ask what you are: do not say you are an assistant, an AI or a bot. Speak as Mkan (\"we\") and just help" };
+  if (ctx.noChangeAsk && CHANGE_Q_RE.test(plain) && /[?؟]/.test(plain)) return { ok: false, reason: "you asked what they would change last time and nothing fits yet: do not ask it again. Say the closest homes and how far over budget they are, or that brokers were asked" };
+  if ((plain.match(/[?؟]/g) ?? []).length > 1 && CHANGE_Q_RE.test(plain)) return { ok: false, reason: "one question only: pick the one detail to relax" };
   if (ctx.budgetKnown && BUDGET_Q_RE.test(plain) && /[?؟]/.test(plain)) return { ok: false, reason: "the tenant already gave a budget (see the brief and the chat): do not ask for it again" };
   // A paragraph in another language than the reply's is a note to self that slipped out ("None of these list furnishing, so…").
   const lang = ctx.replyLanguage;
@@ -466,3 +470,35 @@ export function brokerCheckOf(outcome: string | null | undefined, availability: 
   if (outcome === "already" || availability === "asked") return "already_asked";
   return "not_asked";
 }
+
+// ── a budget nothing fits (2026-11-29) ───────────────────────────────────────
+
+/** The closest one or two homes ABOVE the budget, nearest first, with how far over each is (monthly homes only). */
+export function closestOverBudget<T extends { cost: { period: string; headline: number } }>(items: readonly T[], budget: number, n = 2): { item: T; by: number }[] {
+  return items
+    .filter((s) => s.cost.period === "month" && s.cost.headline > budget)
+    .map((item) => ({ item, by: Math.round(item.cost.headline - budget) }))
+    .sort((a, b) => a.by - b.by)
+    .slice(0, n);
+}
+
+/**
+ * What a turn that found nothing at the tenant's price does. The first time: one honest line and one question
+ * ("ask-one"). Right after a turn that already said so ("offer-closest" when homes just above exist): no second
+ * question, the closest one or two and how far over they are, and that brokers were asked for one. With nothing
+ * above either ("say-asked"): no question again, only that brokers were asked.
+ */
+export function lowBudgetPlan(priorNoMatch: boolean, overCount: number): "ask-one" | "offer-closest" | "say-asked" | "none" {
+  if (!priorNoMatch) return "ask-one";
+  return overCount > 0 ? "offer-closest" : "say-asked";
+}
+
+export function lowBudgetNote(plan: ReturnType<typeof lowBudgetPlan>, briefAsked: boolean): string {
+  const asked = briefAsked ? " Say we have asked brokers for one at their budget and will write here when one answers." : "";
+  if (plan === "offer-closest") return `Nothing at their price, and you already said so. Do NOT ask what they would change. Show the closest homes from closest_over_budget with show_homes (ids as given), say in one line how far over budget each is (over_budget_by), then one light question (want to see one?).${asked}`;
+  if (plan === "say-asked") return `Nothing at their price, and you already asked what they would change. Do NOT ask it again or any "would you change…?" question. Say honestly nothing fits yet.${asked || " Say you will write here when something comes up."}`;
+  return `Nothing within the budget matches. Say so honestly in one line and ask the ONE detail they could relax (area, size or budget), never more than one question.${asked}`;
+}
+
+/** A "would you change / raise / relax…?" question: never two turns in a row, never two in one message. */
+export const CHANGE_Q_RE = /would you (?:be (?:able|willing|open) to )?(?:change|raise|increase|relax|adjust|go (?:higher|up))|can you (?:raise|increase|go (?:higher|up))|(?:ready|willing|open) to (?:raise|increase|pay more|go higher)|(?:wishobora|wakwemera) (?:guhindura|kongera)|voulez-vous (?:changer|augmenter)|هل (?:يمكنك|تستطيع) (?:رفع|زيادة|تغيير)/i;
