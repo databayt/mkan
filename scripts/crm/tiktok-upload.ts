@@ -40,7 +40,7 @@ config({ override: true });
 
 import { refuseUnattended } from '../unattended';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { chromium, type Page, type Response } from 'playwright';
@@ -78,6 +78,24 @@ interface Piece {
   postId?: string;
   /** Format v2 (its <ref>.meta.json says so): it gets a TikTok sound at upload, the original muted. */
   v2?: boolean;
+}
+
+/**
+ * A confirmed post no longer needs its render leftovers (2026-11-29: the Mac sat at 10 GB free): the
+ * cleaned mezzanine, the FilmCraft project that points at it, and the cached broker video the render
+ * read (named in `<ref>.meta.json`). The reel itself and its caption stay for --repost; the day's
+ * age prune removes the reel after 3 days. Best effort, never throws.
+ */
+function cleanAfterPost(piece: Piece): void {
+  try {
+    const dir = dirname(piece.mp4);
+    for (const f of [`${piece.key}.clean.mp4`, `${piece.key}.fcproj`]) rmSync(join(dir, f), { force: true });
+    const metaPath = join(dir, `${piece.key}.meta.json`);
+    const source = existsSync(metaPath) ? (JSON.parse(readFileSync(metaPath, 'utf8')) as { source?: string }).source : undefined;
+    if (source && /^\d{8,}\.mp4$/.test(source)) rmSync(join(DATA, 'src', source), { force: true });
+  } catch {
+    /* a leftover is only disk */
+  }
 }
 
 const readJson = <T>(p: string, d: T): T => (existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as T) : d);
@@ -689,6 +707,7 @@ async function main(): Promise<void> {
         }
         if (ledger[piece.key]) ledger[piece.key] = { ...ledger[piece.key]!, postedAt: done[piece.key], ...(r.url ? { url: r.url } : {}) };
         await markRow(piece, { status: 'POSTED', postedAt: new Date(done[piece.key]!), reason: null, ...(r.url ? { tiktokUrl: r.url, tiktokId: r.id } : {}) });
+        cleanAfterPost(piece);
         lines.push(`• ${piece.key}${r.url ? ` — ${r.url}` : ''}${piece.aigc ? ' (AI label on)' : ''}${piece.v2 ? ` · ${r.result.split('; ').slice(1).join('; ')}` : ''}`);
       } catch (e) {
         const why = (e as Error).message;

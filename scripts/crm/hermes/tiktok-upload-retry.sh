@@ -130,7 +130,8 @@ case "$code" in
     exit 0
     ;;
   77) what="a post was clicked but never confirmed — check @mkan.rw, then pnpm tt:upload --repost=<key> if it is missing"; lane_end fail "$what" 1 ;;
-  4) what="the $SLOT slot could not render its share (disk under 10 GiB free, or the video tools failed)"; lane_end fail "$what" ;;
+  4) free=$(df -g "$HOME" | awk 'NR==2 {print $4}')
+     what="the $SLOT slot could not render its share (${free:-?} GiB free, floor ${TIKTOK_DISK_FLOOR_GIB:-4}; if that is above the floor the video tools failed — see post.err.log)"; lane_end fail "$what" ;;
   6) what="the $SLOT slot posted, but tt:buffer (tomorrow's videos) failed"; lane_end warn "$what" ;;
   5) what="the $SLOT slot could not add the evening's ads to today's queue"; lane_end warn "$what" ;;
   *) what="the $SLOT slot could not post (exit $code after ${mins} min)"; lane_end fail "$what" ;;
