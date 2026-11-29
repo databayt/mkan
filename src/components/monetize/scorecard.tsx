@@ -104,6 +104,8 @@ function FunnelLine({ score, L, locale }: { score: ScorecardView; L: L; locale: 
   const judged = new Map(score.tiles.flatMap((t) => t.parts).map((p) => [p.key, p]));
   const weakStep = score.funnel.weakest;
   const weakPart = weakStep && weakStep !== "posts" ? judged.get(ARROW_PART[weakStep]) : null;
+  const live = score.funnel.live;
+  const weakLive = weakStep ? live?.steps.find((x) => x.key === weakStep) : undefined;
   return (
     <div className="mt-6">
       <h3 className={cn("text-sm font-semibold", INK)}>{L.funnelTitle}</h3>
@@ -132,6 +134,22 @@ function FunnelLine({ score, L, locale }: { score: ScorecardView; L: L; locale: 
           );
         })}
       </ol>
+      {live && (
+        <p className={cn("mt-3 flex flex-wrap items-baseline gap-x-2 text-xs tabular-nums", MUTED)}>
+          <span className={cn("font-semibold", INK)}>{L.sinceDriver}</span>
+          {live.steps[0]!.count === 0
+            ? L.sinceDriverNone
+            : live.steps.map((st, i) => (
+                <Fragment key={st.key}>
+                  {i > 0 && <span aria-hidden>→</span>}
+                  <span>
+                    {L.steps[st.key]} {formatNumber(st.count, locale)}
+                    {st.rate != null && ` (${formatPercentage(st.rate, locale)})`}
+                  </span>
+                </Fragment>
+              ))}
+        </p>
+      )}
       {weakPart && (
         <div className="mt-4 rounded-lg border-s-2 border-[#C13515] bg-[#FFF8F6] px-4 py-3 text-sm dark:bg-muted">
           <p className={cn("font-semibold", INK)}>{parts[weakPart.key]?.t ?? weakPart.key}</p>
@@ -143,6 +161,11 @@ function FunnelLine({ score, L, locale }: { score: ScorecardView; L: L; locale: 
             <span className="font-semibold">{L.fix}: </span>
             {parts[weakPart.key]?.fix}
           </p>
+          {weakLive && weakLive.rate != null && (
+            <p className={cn("mt-1 tabular-nums", MUTED)}>
+              {L.sinceDriver}: {formatPercentage(weakLive.rate, locale)} ({formatNumber(weakLive.count, locale)})
+            </p>
+          )}
         </div>
       )}
     </div>

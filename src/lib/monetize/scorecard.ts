@@ -9,6 +9,19 @@ export type TileKey = "tiktok" | "doing" | "brokers" | "tenants" | "chatbot";
 export type PartUnit = "pct" | "count" | "perDay" | "perPost" | "ms" | "min" | "score";
 export type Word = "strong" | "ok" | "weak" | "thin";
 
+/**
+ * The chat driver went live with the 2026-11-22 deploy. The 30-day window mixes the old loop with
+ * it and hides that no broker has said yes since, so the funnel line also reads from this day.
+ */
+export const LIVE_SINCE = Date.parse("2026-11-22T00:00:00Z");
+/** A home counts as fresh when its ad was posted at most this many days before the broker was asked. */
+export const FRESH_DAYS = 3;
+
+/** The deal road counted from LIVE_SINCE: the steps after "wrote" (chats that were asked, yes, viewing, viewed, paid). */
+export type LiveStepKey = "asked" | "yes" | "viewing" | "viewed" | "paid";
+export const LIVE_STEPS: LiveStepKey[] = ["asked", "yes", "viewing", "viewed", "paid"];
+export type LiveCounts = Record<LiveStepKey, number>;
+
 export interface PartDef {
   key: string;
   tile: TileKey;
@@ -60,6 +73,9 @@ export const PARTS: PartDef[] = [
   { key: "brokerAnswerRate", tile: "brokers", op: ">=", target: 0.3, unit: "pct", minN: 5, days: 30 },
   { key: "brokerReplyMin", tile: "brokers", op: "<=", target: 60, unit: "min", minN: 3, days: 30 },
   { key: "brokerShareAgreed", tile: "brokers", op: ">=", target: 0.5, unit: "pct", minN: 5, days: 0 },
+  // Brokers are asked about homes that are still fresh (a ~10-day-old ad is mostly gone: the root cause found 2026-11-29), and the demand-led briefs get a home offered.
+  { key: "freshAsked", tile: "brokers", op: ">=", target: 0.7, unit: "pct", minN: 5, days: 30 },
+  { key: "briefToOffer", tile: "brokers", op: ">=", target: 0.3, unit: "pct", minN: 5, days: 30 },
   { key: "brokerStayed", tile: "brokers", op: ">=", target: 0.98, unit: "pct", minN: 5, days: 0 },
   { key: "brokerRating", tile: "brokers", op: ">=", target: 4, unit: "score", minN: 3, days: 90 },
   // Tenants: what they say, whether they come back, whether they hear back in time.
@@ -128,7 +144,15 @@ export interface ScorecardView {
     weakest: FunnelStepKey | null;
     /** The TikTok page's followers now, shown on the Posts step (Abdout: "how many followers we have"). */
     followers: number | null;
+    /** The same road since the driver went live: each step's count and its rate from the step before (null: nothing before it). */
+    live: { since: number; steps: { key: LiveStepKey; count: number; rate: number | null }[] } | null;
   };
+}
+
+/** The live-since reading: counts per step and the share of the previous step that got through. */
+export function liveView(c: LiveCounts | null | undefined): ScorecardView["funnel"]["live"] {
+  if (!c) return null;
+  return { since: LIVE_SINCE, steps: LIVE_STEPS.map((key, i) => ({ key, count: c[key], rate: i > 0 && c[LIVE_STEPS[i - 1]!] > 0 ? c[key] / c[LIVE_STEPS[i - 1]!] : null })) };
 }
 
 export function progressOf(op: ">=" | "<=", value: number, target: number): number {
@@ -156,7 +180,7 @@ function lowest(parts: PartView[]): PartView | null {
   return worst;
 }
 
-export function scorecard(samples: Record<string, Sample>, counts: Partial<Record<FunnelStepKey, number | null>> = {}, followers: number | null = null): ScorecardView {
+export function scorecard(samples: Record<string, Sample>, counts: Partial<Record<FunnelStepKey, number | null>> = {}, followers: number | null = null, live: LiveCounts | null = null): ScorecardView {
   const judged = PARTS.map((d) => judgePart(d, samples[d.key]));
   const tiles: TileView[] = TILES.map((key) => {
     const parts = judged.filter((p) => p.tile === key);
@@ -179,6 +203,7 @@ export function scorecard(samples: Record<string, Sample>, counts: Partial<Recor
       steps: FUNNEL_STEPS.map((key) => ({ key, count: counts[key] ?? null })),
       weakest: weakArrow ? arrows.find((a) => a.part.key === weakArrow.key)!.step : null,
       followers,
+      live: liveView(live),
     },
   };
 }

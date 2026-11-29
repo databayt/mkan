@@ -1,4 +1,4 @@
-import type { FunnelStepKey, Sample } from "./scorecard";
+import type { FunnelStepKey, LiveCounts, Sample } from "./scorecard";
 
 /**
  * Raw counts → the scorecard's samples (scorecard.ts PARTS). Pure, so the arithmetic is tested
@@ -42,6 +42,12 @@ export interface ScoreRaw {
   feedback: { tenantAvg: number | null; tenantN: number; brokerAvg: number | null; brokerN: number; up: number; down: number };
   /** Median tenant messages before the first broker ask, over the chats that reached one (30 days). */
   messagesToAsk: { median: number | null; n: number };
+  /** Broker asks sent in 30 days (same population as `asks.sent`) and how many were about a home posted ≤ FRESH_DAYS before the ask. */
+  fresh?: { asked: number; fresh: number };
+  /** Demand-led broker briefs in 30 days: sent, and of them those that got a home offered (brief-source.ts). Absent: not readable. */
+  brief?: { briefsSent: number; briefsWithOffer: number };
+  /** The deal road since LIVE_SINCE (scorecard.ts): chats asked, chats with a broker yes, and deals booked, viewed, paid. */
+  live?: LiveCounts;
   /** WhatsApp numbers that said STOP, and WhatsApp tenants ever. */
   stops: number;
   waTenants: number;
@@ -80,7 +86,12 @@ export function growth(points: PostPoint[], pick: (p: PostPoint) => number | nul
   return { value: (gained / span) * per, n: Math.round(span) };
 }
 
-export function buildSamples(r: ScoreRaw): { samples: Record<string, Sample>; counts: Partial<Record<FunnelStepKey, number | null>>; followers: number | null } {
+export function buildSamples(r: ScoreRaw): {
+  samples: Record<string, Sample>;
+  counts: Partial<Record<FunnelStepKey, number | null>>;
+  followers: number | null;
+  live: LiveCounts | null;
+} {
   const latest = [...r.post].reverse().find((p) => p.posts != null || p.views != null) ?? null;
   // 30 days of posts and views: the latest total minus the total 30 days ago (0 when the page is younger).
   const posts30 = latest?.posts != null ? latest.posts - (r.post30?.posts ?? 0) : null;
@@ -113,6 +124,9 @@ export function buildSamples(r: ScoreRaw): { samples: Record<string, Sample>; co
     brokerAnswerRate: ratio(r.asks.answered, r.asks.sent),
     brokerReplyMin: { value: r.brokers.replyMedianMin, n: r.brokers.replyN },
     brokerShareAgreed: ratio(r.brokers.agreed, r.brokers.saidYes),
+    // Not read yet is "not enough data", never 0%.
+    freshAsked: r.fresh ? ratio(r.fresh.fresh, r.fresh.asked) : { value: null, n: 0 },
+    briefToOffer: r.brief ? ratio(r.brief.briefsWithOffer, r.brief.briefsSent) : { value: null, n: 0 },
     brokerStayed: r.brokers.asked > 0 ? { value: 1 - r.brokers.optOut / r.brokers.asked, n: r.brokers.asked } : { value: null, n: 0 },
     brokerRating: { value: r.feedback.brokerAvg, n: r.feedback.brokerN },
 
@@ -143,7 +157,7 @@ export function buildSamples(r: ScoreRaw): { samples: Record<string, Sample>; co
     paid: r.deals.paid,
   };
   const followers = [...r.post].reverse().find((p) => p.followers != null)?.followers ?? null;
-  return { samples, counts, followers };
+  return { samples, counts, followers, live: r.live ?? null };
 }
 
 // ── TikTok reach: followers, views, posts (Abdout, 2026-11-07: "show how many people follow our page

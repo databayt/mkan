@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { parseCondition, type Metrics } from "./metrics";
 import type { NextStep } from "./next-steps";
+import type { ScorecardView } from "./scorecard";
 import type { InboundOverview } from "./inbound-pure";
 import { roadmapMonth, roadmapWeek, roadTaskPrompt, STANDING_TASKS } from "./roadmap";
 
@@ -223,6 +224,22 @@ export function templateFor(s: NextStep): Template | null {
         do: `Trace items through ${v.from} → ${v.to} this week, find where they stop, and fix the cause in code or config (no sends, no posts)`,
         doneWhen: `${v.from} → ${v.to} is at or above ${v.floor}%, or the fix is deployed with the reason it will get there`,
       };
+    case "freshAsked":
+      return {
+        metric: "brokersAsked",
+        title: "Ask brokers about fresh homes",
+        why: `only ${v.pct}% of the last ${v.n} broker asks were about a home posted in the last 3 days (target ${v.floor}%); a ~10-day-old ad is mostly gone, so brokers say no or nothing`,
+        do: "Rank the homes the chat may ask about by the ad's age (postedDate, else createdAt) so a fresh home always comes before an old one with the same fit, and skip asking about homes older than about a week unless nothing fresher fits. Fix it where the shortlist is built, with a test that a 2-day-old home outranks a 10-day-old one at equal fit. No sends, no deploy",
+        doneWhen: "the ranking puts fresh homes first, a test proves it, and the share of fresh asks is back above the target",
+      };
+    case "askedToYes":
+      return {
+        metric: "brokersAvailable",
+        title: "Brief the brokers who answer",
+        why: `only ${v.pct}% of chats that asked a broker got a yes (target ${v.floor}%, ${v.n} chats); asks go to brokers who rarely answer, about homes that are already gone`,
+        do: "From the last 30 days of BrokerRequest, list the brokers who answered at all and how fast, then make the chat try them first and send them a demand brief (the tenant's need, not one home) so they offer a home they know is free. Read it from the data, change the order or the brief in code with a test. No sends, no deploy",
+        doneWhen: "responsive brokers are asked first and briefed, a test proves it, and the yes share moves toward the target",
+      };
     case "postDaily":
       return {
         metric: "postedDays7",
@@ -293,6 +310,26 @@ export function inboundContext(o: InboundOverview | null) {
     web: { week: o.web.week, lastWeek: o.web.lastWeek, movedToWa: o.web.movedToWa, upstream: o.web.upstream, sources: o.web.sources.slice(0, 5) },
     wa: { week: o.wa.week, lastWeek: o.wa.lastWeek, upstream: o.wa.upstream, sources: o.wa.sources.slice(0, 5) },
     bottleneck: o.bottleneck,
+  };
+}
+
+/**
+ * The scorecard as the planner reads it beside the page's own verdict: the broker-loop levers and the
+ * funnel since the driver went live (Nov 22), so a flat 30-day number is not mistaken for no progress.
+ * Pure: the cycle script adds it to context.scorecard.
+ */
+export function scoreLevers(score: ScorecardView | null | undefined) {
+  if (!score) return null;
+  const parts = score.tiles.flatMap((t) => t.parts);
+  const lever = (key: string) => {
+    const p = parts.find((x) => x.key === key);
+    return p ? { part: key, value: p.value, target: p.target, n: p.n, counted: p.progress != null } : null;
+  };
+  return {
+    freshAsked: lever("freshAsked"),
+    askedToYes: lever("askedToYes"),
+    briefToOffer: lever("briefToOffer"),
+    sinceDriver: score.funnel.live ? { since: new Date(score.funnel.live.since).toISOString().slice(0, 10), steps: score.funnel.live.steps } : null,
   };
 }
 

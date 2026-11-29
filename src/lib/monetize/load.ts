@@ -410,7 +410,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
   // ── the scorecard: four percentages and the funnel line ──────────────
   const score = scoreQ
     ? (() => {
-        const { samples, counts, followers } = buildSamples({
+        const { samples, counts, followers, live } = buildSamples({
           ...scoreQ,
           now,
           post: postPoints(byBlock("post")),
@@ -426,11 +426,11 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
             evalReader: metricsOf(last("chat")).chat?.evalReaderPct ?? null,
           },
         });
-        return scorecard(samples, counts, followers);
+        return scorecard(samples, counts, followers, live);
       })()
     : null;
   const fixedIsEstimate = fixedEstimated();
-  const steps = nextSteps({ money: m, blocks, bottleneck: bn, gates, fixedEstimated: fixedIsEstimate, shortlisted: funnel.shortlisted, paidDealsMonth: monthPaid.length });
+  const steps = nextSteps({ money: m, blocks, bottleneck: bn, gates, fixedEstimated: fixedIsEstimate, shortlisted: funnel.shortlisted, paidDealsMonth: monthPaid.length, score });
 
   // ── the money on the path (path.ts): what a paid deal earns, and how many cover the month ──
   // The rent tenants actually ask brokers about, else the live broker homes'; inside the band the post

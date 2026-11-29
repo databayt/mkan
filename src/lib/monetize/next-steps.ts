@@ -1,5 +1,6 @@
 import type { Bottleneck } from "./bottleneck";
 import type { MoneyView } from "./money";
+import type { ScorecardView } from "./scorecard";
 import type { BlockKey, BlockView } from "./types";
 
 /**
@@ -31,6 +32,8 @@ export interface NextStepInput {
   /** Chats that reached a shortlist this window — tenants a viewing could come from. */
   shortlisted: number;
   paidDealsMonth: number;
+  /** The scorecard's verdict: freshAsked and askedToYes below target raise the broker-loop levers. */
+  score?: ScorecardView | null;
 }
 
 const kpi = (b: BlockView | undefined, key: string) => b?.kpis.find((k) => k.key === key)?.value ?? null;
@@ -71,6 +74,19 @@ export function nextSteps(i: NextStepInput): NextStep[] {
   }
   const postedDays = kpi(block("post"), "postedDays7");
   if (postedDays != null && postedDays < 7) out.push({ key: "postDaily", priority: 3, block: "post", vars: { n: postedDays } });
+
+  // The broker loop's two levers (scorecard.ts): ask about fresh homes, and brief the brokers who answer.
+  // A part with too little sample (progress null) raises nothing — never a to-do on no evidence.
+  const part = (key: string) => i.score?.tiles.flatMap((t) => t.parts).find((p) => p.key === key);
+  const pctOf = (r: number) => (r < 0.1 ? Math.round(r * 1000) / 10 : Math.round(r * 100));
+  const fresh = part("freshAsked");
+  if (fresh?.progress != null && fresh.progress < 1) {
+    out.push({ key: "freshAsked", priority: 3, block: "chat", vars: { pct: pctOf(fresh.value!), floor: Math.round(fresh.target * 100), n: fresh.n } });
+  }
+  const yes = part("askedToYes");
+  if (yes?.progress != null && yes.progress < 1) {
+    out.push({ key: "askedToYes", priority: 3, block: "chat", vars: { pct: pctOf(yes.value!), floor: Math.round(yes.target * 100), n: yes.n } });
+  }
 
   // ── 4 books ───────────────────────────────────────────────────────────
   if (i.fixedEstimated) out.push({ key: "invoices", priority: 4, block: null, vars: {} });

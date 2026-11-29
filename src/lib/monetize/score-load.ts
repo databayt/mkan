@@ -2,6 +2,8 @@ import "server-only";
 
 import { db } from "@/lib/db";
 
+import { BRIEF_KINDS, readBriefCounts, type BriefSource } from "./brief-source";
+import { LIVE_SINCE } from "./scorecard";
 import type { PostPoint, ScoreRaw } from "./score-samples";
 import { REAL_PERSON } from "./team";
 
@@ -25,6 +27,15 @@ const pointOf = (at: Date, metrics: unknown): PostPoint => {
   return { at: at.getTime(), posts, views: p.views ?? null, followers: p.followers ?? null, likes: p.likes ?? null, talk };
 };
 
+/** The brief counter's rows: brief-tagged AgentEvents (brief-source.ts → agent/brief-pure.ts briefCounts). */
+const briefSource: BriefSource = {
+  events: (since) =>
+    db.agentEvent.findMany({
+      where: { kind: { in: [...BRIEF_KINDS] }, createdAt: { gte: since }, payload: { path: ["brief"], equals: true } },
+      select: { kind: true, payload: true },
+    }),
+};
+
 export function postPoints(rows: { at: Date; metrics: unknown }[]): PostPoint[] {
   return rows.map((r) => pointOf(r.at, r.metrics));
 }
@@ -32,7 +43,8 @@ export function postPoints(rows: { at: Date; metrics: unknown }[]): PostPoint[] 
 export async function loadScoreQueries(now = Date.now()): Promise<ScoreQueries> {
   const since = new Date(now - 30 * DAY);
   const since90 = new Date(now - 90 * DAY);
-  const [post30, people, asks, deals, brokers, feedback, stops, shareYes, toAsk, intro, picks, told, tiktok] = await Promise.all([
+  const live = new Date(LIVE_SINCE);
+  const [post30, people, asks, deals, brokers, feedback, stops, shareYes, toAsk, intro, picks, told, tiktok, fresh, liveRoad, brief] = await Promise.all([
     db.blockSnapshot
       .findFirst({ where: { block: "post", at: { lte: since } }, orderBy: { at: "desc" }, select: { at: true, metrics: true } })
       .then((r) => (r ? pointOf(r.at, r.metrics) : null))
@@ -152,6 +164,31 @@ export async function loadScoreQueries(now = Date.now()): Promise<ScoreQueries> 
       FROM "AgentTask" t LEFT JOIN "AgentProfile" p ON p.id = t."profileId"
       WHERE t."createdAt" >= ${since} AND ${REAL_PERSON}
         AND (t."refSource" IN ('tiktok', 'tiktok_bio') OR (t."refSource" IS NULL AND t.messages->0->>'pin' IS NOT NULL))`.catch(() => [{ n: 0 }]),
+    // Fresh asks: the ad was posted (else saved) at most FRESH_DAYS before the ask, over the asks counted above. A ~10-day-old ad is mostly gone (2026-11-29).
+    db.$queryRaw<{ asked: number; fresh: number }[]>`
+      SELECT COUNT(*)::int AS asked,
+             COUNT(*) FILTER (WHERE COALESCE(l."postedDate", l."createdAt") >= r."sentAt" - interval '3 days')::int AS fresh
+      FROM "BrokerRequest" r
+      JOIN "Listing" l ON l.id = r."listingId"
+      LEFT JOIN "AgentTask" t ON t.id = r."taskId"
+      LEFT JOIN "AgentProfile" p ON p.id = t."profileId"
+      WHERE r."sentAt" >= ${since} AND r.channel <> 'joined' AND ${REAL_PERSON}`.catch(() => null),
+    // The same road since the driver went live (scorecard.ts LIVE_SINCE): chats asked, chats with a broker yes, deals.
+    Promise.all([
+      db.$queryRaw<{ asked: number; yes: number }[]>`
+        SELECT COUNT(DISTINCT r."taskId")::int AS asked,
+               COUNT(DISTINCT r."taskId") FILTER (WHERE r."respondedAt" IS NOT NULL AND r.status = 'AVAILABLE')::int AS yes
+        FROM "BrokerRequest" r
+        LEFT JOIN "AgentTask" t ON t.id = r."taskId"
+        LEFT JOIN "AgentProfile" p ON p.id = t."profileId"
+        WHERE r."sentAt" >= ${live} AND r.channel <> 'joined' AND ${REAL_PERSON}`,
+      db.$queryRaw<{ booked: number; viewed: number; paid: number }[]>`
+        SELECT COUNT(*)::int AS booked,
+               COUNT(*) FILTER (WHERE status IN ('VIEWED', 'SIGNED', 'PAID'))::int AS viewed,
+               COUNT(*) FILTER (WHERE status = 'PAID')::int AS paid
+        FROM "Deal" WHERE "createdAt" >= ${live}`,
+    ]).catch(() => null),
+    readBriefCounts(briefSource, since),
   ]);
   const b = brokers[0]!;
   const f = feedback[0]!;
@@ -164,6 +201,11 @@ export async function loadScoreQueries(now = Date.now()): Promise<ScoreQueries> 
     picks: picks[0] ?? { shown: 0, picked: 0 },
     told: told[0] ?? { asked: 0, told3h: 0, answers: 0, told1h: 0 },
     deals: deals[0]!,
+    ...(fresh?.[0] ? { fresh: fresh[0] } : {}),
+    ...(brief ? { brief } : {}),
+    ...(liveRoad
+      ? { live: { asked: liveRoad[0][0]?.asked ?? 0, yes: liveRoad[0][0]?.yes ?? 0, viewing: liveRoad[1][0]?.booked ?? 0, viewed: liveRoad[1][0]?.viewed ?? 0, paid: liveRoad[1][0]?.paid ?? 0 } }
+      : {}),
     brokers: {
       ...b,
       ...(shareYes?.[0] ? { saidYes: Math.max(shareYes[0].saidYes, b.saidYes), agreed: Math.max(shareYes[0].agreed, b.agreed) } : {}),

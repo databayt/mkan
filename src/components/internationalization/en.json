@@ -6675,7 +6675,7 @@
           "t": "Deal sheet to the tenant; the tenant picks a time"
         },
         "book": {
-          "t": "Book the viewing: Abdout taps Yes",
+          "t": "Book the viewing: the line agrees the time with the tenant and the broker; a Mkan person attends",
           "n": "{v} booked"
         },
         "signed": {
@@ -6861,6 +6861,16 @@
           "means": "Brokers say yes but don't agree to share.",
           "fix": "Ask the terms with the tenant: 10% of the commission and a free viewing."
         },
+        "freshAsked": {
+          "t": "Asks about fresh homes",
+          "means": "Brokers are asked about old ads, so the home is gone or they don't reply.",
+          "fix": "Rank fresh homes first: ask only about ads posted in the last 3 days when one fits."
+        },
+        "briefToOffer": {
+          "t": "Briefs that get a home offered",
+          "means": "Brokers get a brief for a tenant but offer no home.",
+          "fix": "Brief the brokers who answer fast, say the budget and area, and ask them for one free home."
+        },
         "brokerStayed": {
           "t": "Brokers who didn't opt out",
           "means": "Too many messages annoy brokers.",
@@ -6986,7 +6996,9 @@
         "postsSub": "{n} posts · {v} views a post",
         "trendLikes": "Likes each day: {list}",
         "trendTalk": "Comments and shares each day: {list}"
-      }
+      },
+      "sinceDriver": "Since the driver (Nov 22)",
+      "sinceDriverNone": "Nothing asked yet"
     },
     "deals": {
       "title": "Deals",
