@@ -62,13 +62,12 @@ import { dealEvent } from "./deal-event";
 import { agreementOf, bookViewing, viewingAskKey, type ViewingAsk } from "./deal";
 import { shareLabel, viewingLabel, viewingProposedMessage, type DealLang } from "./deal-pure";
 import { termsAskKey, type TermsAsk } from "./deal-intro";
+import { toLang, type Lang } from "./language";
+import { tenantNotice } from "./notice";
 import type { ShortlistItem } from "./types";
 import {
-  bookingNowMessage,
   brokerCannotMessage,
   checkingHomeFirstMessage,
-  counterOfferMessage,
-  homeGoneMessage,
   meetingSpot,
   nextBrokerFor,
   nextSlot,
@@ -88,8 +87,6 @@ import {
   sweepPlan,
   type SlotOpts,
   VIEWING_ASK_TTL_MS,
-  viewingNextBrokerTenantMessage,
-  viewingNudgedTenantMessage,
   viewingBookedBrokerMessage,
   viewingChaseMessage,
   viewingCounterAckMessage,
@@ -98,7 +95,6 @@ import {
   viewingShareAskLine,
   viewingTimeAskMessage,
   viewingTimeKey,
-  viewingWaitMessage,
   viewingWhatTimeBrokerMessage,
   viewingWhenBrokerMessage,
   type ViewingTimeAsk,
@@ -114,7 +110,9 @@ const variants = (phone: string) => [plus(phone), phoneKey(phone)];
 const labels = (at: Date) => ({ en: viewingLabel(at, "en"), rw: viewingLabel(at, "rw"), fr: viewingLabel(at, "fr") });
 /** The outbox label of every word to a broker about a viewing: the line's own reply, never held for "asked today". */
 const brokerLabel = (what: string, listingId: number) => `auto-viewing-${what}:${listingId}`;
-const langOf = (l: string | null | undefined): DealLang => (l === "ar" || l === "rw" ? l : "en");
+const langOf = (l: string | null | undefined): Lang => toLang(l);
+/** deal-pure's own wording still has en / ar / rw only (the lines not in the phrasebook): its callers read this. */
+const dealLang = (l: Lang): DealLang => (l === "ar" || l === "rw" ? l : "en");
 
 /** The rep's gap between viewings and the days they marked off (WaState `rep-off:<date>`, set by the word `off`). */
 async function slotOpts(): Promise<SlotOpts> {
@@ -206,6 +204,16 @@ async function setTenantAsk(tenant: string, patch: Partial<ViewingAsk> & Pick<Vi
   await writeState(key, value);
 }
 
+/** The broker holding a counter-time for this tenant (an older tenant ask has no `offeredPhone`): the number whose pending list has this chat's ask at stage "tenant". */
+async function brokerHoldingCounter(taskId: string, listingId: number): Promise<string | null> {
+  const rows = await db.waState.findMany({ where: { key: { startsWith: "viewing-time:" } }, select: { key: true, value: true } }).catch(() => []);
+  for (const row of rows) {
+    const list = (Array.isArray(row.value) ? row.value : []) as unknown as ViewingTimeAsk[];
+    if (list.some((a) => a?.taskId === taskId && a.listingId === listingId && a.stage === "tenant")) return row.key.slice("viewing-time:".length);
+  }
+  return null;
+}
+
 const titleIn = async (taskId: string, listingId: number): Promise<string> => {
   const task = await db.agentTask.findUnique({ where: { id: taskId }, select: { shortlist: true } }).catch(() => null);
   return scrubTitle(((task?.shortlist as ShortlistItem[] | null) ?? []).find((s) => s.id === listingId)?.title) || `K${listingId}`;
@@ -248,8 +256,8 @@ export type SettleResult = {
 };
 
 export type SettleEvent =
-  | { by: "tenant"; tenant: string; ask: ViewingAsk; lang: DealLang; at: Date; now?: Date; skipAvailability?: boolean }
-  | { by: "tenant"; tenant: string; ask: ViewingAsk; lang: DealLang; accept: true; now?: Date }
+  | { by: "tenant"; tenant: string; ask: ViewingAsk; lang: Lang; at: Date; now?: Date; skipAvailability?: boolean }
+  | { by: "tenant"; tenant: string; ask: ViewingAsk; lang: Lang; accept: true; now?: Date }
   | { by: "broker"; phone: string; text: string; at: Date; newestAvailabilityAskAt?: Date | null; quoted?: boolean; listingId?: number }
   | { by: "broker"; phone: string; slot: Date; at: Date; listingId?: number };
 
@@ -264,7 +272,7 @@ export async function settleViewingTime(ev: SettleEvent): Promise<SettleResult |
 
 // ── the tenant names a time ──────────────────────────────────────────────────────────────────────
 
-async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: DealLang, now: Date, mayAskAvailability: boolean): Promise<SettleResult> {
+async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Lang, now: Date, mayAskAvailability: boolean): Promise<SettleResult> {
   const out = (outcome: SettleOutcome, reply: string | null, more: Partial<SettleResult> = {}): SettleResult => ({ outcome, listingId: ask.listingId, reply, ...more });
   if (!viewingAuto()) return out("fallback", null, { why: "auto-off" });
   const gate = await gateForTask(ask.taskId).catch(() => null);
@@ -274,7 +282,7 @@ async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Dea
     // No broker has said this home is free yet: ask them, and keep the tenant's time for their yes.
     if (!mayAskAvailability) return out("fallback", null, { why: "sends-off" });
     const asked = await import("./availability").then((m) => m.askAvailabilityFor(ask.taskId, ask.listingId)).catch(() => null);
-    if (asked?.why === "taken") return out("no-broker", homeGoneMessage(lang));
+    if (asked?.why === "taken") return out("no-broker", await tenantNotice("homeTaken", { home: await titleIn(ask.taskId, ask.listingId) }, { phone: tenant, taskId: ask.taskId, lang }));
     if (asked && (asked.asked || asked.why === "already")) {
       await setTenantAsk(tenant, { taskId: ask.taskId, listingId: ask.listingId, wanted: at.toISOString() });
       void dealEvent("TIME_PROPOSED", { listingId: ask.listingId, taskId: ask.taskId, tenantPhone: plus(tenant), viewingAt: at, note: "the tenant's time is kept; the broker is asked if the home is free first" });
@@ -309,7 +317,7 @@ async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Dea
   await appendTaskEvent(ask.taskId, "viewing_proposed", "waiting_person", { listingId: ask.listingId, at: iso, auto: true }).catch(() => {});
   void dealEvent("TIME_PROPOSED", { listingId: ask.listingId, taskId: ask.taskId, tenantPhone: plus(tenant), brokerId: broker.brokerId, viewingAt: at, note: "the tenant's time, asked of the broker" });
   await postSlackCard(`📅 *Viewing asked* — ${broker.title} (K${ask.listingId}), *${viewingLabel(at, "en")}*. The line asked the broker to confirm; ${rep} is told when it is booked. Nothing to do.`).catch(() => {});
-  return out("asked-broker", viewingProposedMessage(lang, viewingLabel(at, lang)));
+  return out("asked-broker", viewingProposedMessage(dealLang(lang), viewingLabel(at, lang)));
 }
 
 /**
@@ -318,7 +326,7 @@ async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Dea
  * none is agreed): the caller then posts the #mkan card, as before. Legacy wrapper: new code calls
  * `settleViewingTime`, which also asks the broker about a home nobody has confirmed yet.
  */
-export async function proposeViewingAuto(ask: ViewingAsk, at: Date, tenant: string, lang: DealLang, now = new Date()): Promise<string | null> {
+export async function proposeViewingAuto(ask: ViewingAsk, at: Date, tenant: string, lang: Lang, now = new Date()): Promise<string | null> {
   const r = await proposeInner(ask, at, tenant, lang, now, false);
   return r.outcome === "fallback" ? null : r.reply;
 }
@@ -352,7 +360,7 @@ async function book(ask: ViewingTimeAsk, at: Date, brokerPhone: string, place: s
     // Mkan's terms ride on the booking's message. Kept as a terms ask already "handed" (deal-intro.ts
     // answerTerms): their YES records the agreement and prices the open deal; nothing else is sent.
     const stamp = new Date().toISOString();
-    const value: TermsAsk = { listingId: ask.listingId, brokerId: broker.brokerId, tenants: [{ taskId: ask.taskId, phone: ask.tenant, lang: ask.lang }], at: stamp, handedAt: stamp };
+    const value: TermsAsk = { listingId: ask.listingId, brokerId: broker.brokerId, tenants: [{ taskId: ask.taskId, phone: ask.tenant, lang: dealLang(ask.lang) }], at: stamp, handedAt: stamp };
     await writeState(termsAskKey(brokerPhone), value).catch(() => {});
     text += `\n${viewingShareAskLine(broker.lang)}`;
   }
@@ -405,9 +413,9 @@ async function applyBrokerReading(phone: string, ask: ViewingTimeAsk, pending: V
       return out("rep-cannot", viewingRepCannotMessage({ en: viewingLabel(r.at, "en"), alt: viewingLabel(alt, "en") }));
     }
     await savePending(phone, withAsk(rest, { ...ask, at: r.at.toISOString(), stage: "tenant", askedAt: at.toISOString(), chasedAt: undefined }));
-    await setTenantAsk(ask.tenant, { taskId: ask.taskId, listingId: ask.listingId, offered: r.at.toISOString(), offeredBy: "broker" });
+    await setTenantAsk(ask.tenant, { taskId: ask.taskId, listingId: ask.listingId, offered: r.at.toISOString(), offeredBy: "broker", offeredPhone: phone });
     void dealEvent("TIME_PROPOSED", { listingId: ask.listingId, taskId: ask.taskId, tenantPhone: ask.tenant, viewingAt: r.at, note: "the broker's time, asked of the tenant" });
-    await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: counterOfferMessage(ask.lang, { title, label: tenantLabel(r.at) }), label: ALERT_LABEL.brokerAnswer }], `Viewing time → tenant (home #${ask.listingId})`);
+    await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: await tenantNotice("slotOffer", { home: title, slots: [tenantLabel(r.at)] }, { phone: ask.tenant, taskId: ask.taskId, locale: ask.lang }), label: ALERT_LABEL.brokerAnswer }], `Viewing time → tenant (home #${ask.listingId})`);
     return out("countered", viewingCounterAckMessage(viewingLabel(r.at, "en")));
   }
   return null;
@@ -473,19 +481,21 @@ export async function brokerViewingReply(phone: string, text: string, at: Date, 
 
 // ── the tenant says yes ──────────────────────────────────────────────────────────────────────────
 
-async function acceptInner(ask: ViewingAsk, tenant: string, lang: DealLang, now: Date): Promise<SettleResult | null> {
+async function acceptInner(ask: ViewingAsk, tenant: string, lang: Lang, now: Date): Promise<SettleResult | null> {
   if (!ask.offered) return null;
   const at = new Date(ask.offered);
   if (Number.isNaN(at.getTime()) || at.getTime() <= now.getTime()) return null;
   if (ask.offeredBy !== "broker") return proposeInner({ ...ask, offered: undefined, offeredBy: undefined }, at, tenant, lang, now, false);
-  const broker = await yesBrokerOf(ask.listingId);
+  // The broker whose time it is: the one that named it (a hand-on broker's counter books with THEM), else the yes broker.
+  const holder = ask.offeredPhone ?? (await brokerHoldingCounter(ask.taskId, ask.listingId));
+  const broker = (holder ? await brokerFor(ask.listingId, holder) : null) ?? (await yesBrokerOf(ask.listingId));
   if (!broker) return null;
   const pending = await pendingFor(broker.phone, now);
   const mine: ViewingTimeAsk = pending.find((a) => a.taskId === ask.taskId && a.listingId === ask.listingId) ?? { taskId: ask.taskId, listingId: ask.listingId, tenant: plus(tenant), lang, at: ask.offered, askedAt: now.toISOString(), stage: "tenant" };
   await savePending(broker.phone, without(pending, mine));
   const booked = await book({ ...mine, at: ask.offered }, at, broker.phone, null);
   await sendMessages([{ kind: "BROKER_REQUEST", to: broker.phone, body: booked.text, label: brokerLabel("booked", ask.listingId), brokerId: broker.brokerId }], `Viewing booked → broker (home #${ask.listingId})`);
-  return { outcome: "booked", listingId: ask.listingId, reply: bookingNowMessage(lang, viewingLabel(at, lang)), visitId: booked.visitId, dealId: booked.dealId };
+  return { outcome: "booked", listingId: ask.listingId, reply: await tenantNotice("bookingConfirmed", { home: broker.title, when: viewingLabel(at, lang) }, { phone: tenant, taskId: ask.taskId, lang }), visitId: booked.visitId, dealId: booked.dealId };
 }
 
 /**
@@ -493,7 +503,7 @@ async function acceptInner(ask: ViewingAsk, tenant: string, lang: DealLang, now:
  * the nearest time Mkan could do goes to the broker like any other. Null when nothing was on the table.
  * Legacy wrapper over `settleViewingTime`.
  */
-export async function acceptOffered(ask: ViewingAsk, tenant: string, lang: DealLang, now = new Date()): Promise<string | null> {
+export async function acceptOffered(ask: ViewingAsk, tenant: string, lang: Lang, now = new Date()): Promise<string | null> {
   return (await acceptInner(ask, tenant, lang, now))?.reply ?? null;
 }
 
@@ -514,10 +524,10 @@ export async function noteMeetingPlace(brokerId: string, text: string, at: Date)
   const place = t.replace(/^[\s,.!]*(?:yes|ok(?:ay)?|sure|yego|sawa|oui)\b[\s,.!]*/i, "").slice(0, 120);
   await db.listingVisit.update({ where: { id: visit.id }, data: { meetingPoint: place } });
   const task = visit.taskId ? await db.agentTask.findUnique({ where: { id: visit.taskId }, select: { locale: true } }).catch(() => null) : null;
-  const lang: DealLang = task?.locale === "ar" || task?.locale === "rw" ? task.locale : "en";
+  const lang = langOf(task?.locale);
   const title = scrubTitle(visit.listing.title) || `K${visit.listingId}`;
   const body =
-    lang === "ar" ? `مكان اللقاء لمعاينة «${title}»: ${place}` : lang === "rw" ? `Aho muzahurira ku gusura "${title}": ${place}` : `Where to meet for the viewing of "${title}": ${place}`;
+    lang === "ar" ? `مكان اللقاء لمعاينة «${title}»: ${place}` : lang === "rw" ? `Aho muzahurira ku gusura "${title}": ${place}` : lang === "fr" ? `Lieu de rendez-vous pour la visite de « ${title} » : ${place}` : lang === "sw" ? `Mahali pa kukutana kwa kuiona "${title}": ${place}` : `Where to meet for the viewing of "${title}": ${place}`;
   if (visit.contactPhone) await sendMessages([{ kind: "TENANT_ALERT", to: visit.contactPhone, body, label: ALERT_LABEL.viewingConfirmed }], `Meeting place → tenant (home #${visit.listingId})`).catch(() => {});
   const repPhone = process.env.MKAN_REP_WHATSAPP?.trim();
   if (repPhone) await sendMessages([{ kind: "TENANT_ALERT", to: plus(repPhone), body: `Meeting place for ${title}, ${viewingLabel(visit.scheduledFor, "en")}: ${place}`, label: `rep-viewing:v${visit.id}` }], `Meeting place → ${viewingRep()}`).catch(() => {});
@@ -573,7 +583,7 @@ export async function viewingSweep(now = new Date()): Promise<number> {
           const body = ask.stage === "when" ? viewingWhenBrokerMessage() : viewingChaseMessage({ name: broker?.contactName, lang: broker?.preferredLanguage, link: askLinkFor(ask.listingId), ...labels(new Date(ask.at)) });
           await sendMessages([{ kind: "BROKER_REQUEST", to: plus(phone), body, label: brokerLabel("chase", ask.listingId), brokerId: broker?.id ?? null }], `Viewing time chase → broker (home #${ask.listingId})`);
           const title = await titleIn(ask.taskId, ask.listingId);
-          await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: viewingNudgedTenantMessage(ask.lang, title), label: ALERT_LABEL.brokerAnswer }], `Viewing nudge → tenant (home #${ask.listingId})`).catch(() => {});
+          await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: await tenantNotice("brokerPending", { home: title }, { phone: ask.tenant, taskId: ask.taskId, locale: ask.lang }), label: ALERT_LABEL.brokerAnswer }], `Viewing nudge → tenant (home #${ask.listingId})`).catch(() => {});
           n += 1;
         }
         next.push({ ...ask, chasedAt: now.toISOString() });
@@ -583,7 +593,7 @@ export async function viewingSweep(now = new Date()): Promise<number> {
         const handed = ask.stage === "time" ? await handOnTime(ask, phone, now).catch((err) => { console.warn(`[viewing] next broker: ${(err as Error).message}`); return null; }) : null;
         if (handed) {
           const title = await titleIn(ask.taskId, ask.listingId);
-          await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: viewingNextBrokerTenantMessage(ask.lang, title), label: ALERT_LABEL.brokerAnswer }], `Viewing handed on → tenant (home #${ask.listingId})`).catch(() => {});
+          await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: await tenantNotice("brokerPending", { home: title }, { phone: ask.tenant, taskId: ask.taskId, locale: ask.lang }), label: ALERT_LABEL.brokerAnswer }], `Viewing handed on → tenant (home #${ask.listingId})`).catch(() => {});
           moved.set(handed.phone, [...(moved.get(handed.phone) ?? []), handed.ask]);
           n += 1;
           continue; // the ask now waits on the next broker
@@ -593,7 +603,7 @@ export async function viewingSweep(now = new Date()): Promise<number> {
       }
       if (plan === "tell-tenant" && !ask.tenantToldAt) {
         const title = await titleIn(ask.taskId, ask.listingId);
-        await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: viewingWaitMessage(ask.lang, title), label: ALERT_LABEL.brokerAnswer }], `Viewing time still open → tenant (home #${ask.listingId})`);
+        await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: await tenantNotice("brokerPending", { home: title }, { phone: ask.tenant, taskId: ask.taskId, locale: ask.lang }), label: ALERT_LABEL.brokerAnswer }], `Viewing time still open → tenant (home #${ask.listingId})`);
         await postSlackCard(`⌛ The broker (…${phoneKey(phone).slice(-3)}) has not confirmed a viewing time for *${title}* (K${ask.listingId}) after a nudge and no other broker is left. The tenant was told and offered another home.`).catch(() => {});
         next.push({ ...ask, tenantToldAt: now.toISOString() });
         n += 1;

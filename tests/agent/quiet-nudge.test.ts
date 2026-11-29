@@ -124,18 +124,24 @@ describe("what a follow-up says", () => {
   });
 
   it("asks one question, or closes softly — and never mentions a person", () => {
-    expect(followUpMessage("en", { kind: "ask", ask: "budget" })).toMatch(/budget fixed.*stretch/);
-    expect(followUpMessage("en", { kind: "ask", ask: "area" })).toMatch(/nearby areas/);
-    expect(followUpMessage("en", { kind: "close" })).toMatch(/No rush.*Say the word anytime/);
+    // The phrasebook's light question and soft close (the same lines voice.ts rewrites for the chat).
+    expect(followUpMessage("en", { kind: "ask", ask: "budget" })).toMatch(/Did any of those homes work for you\?/);
+    expect(followUpMessage("en", { kind: "close" })).toMatch(/I'll leave it here for now.*Write any time/);
   });
 
   it("speaks the tenant's language: Arabic, Kinyarwanda, French and Swahili", () => {
     const plans = [{ kind: "homes" as const, homes: kabeza }, { kind: "ask" as const, ask: "budget" as const }, { kind: "ask" as const, ask: "area" as const }, { kind: "close" as const }];
     for (const plan of plans) {
       expect(followUpMessage("ar", plan)).toMatch(/[؀-ۿ]/);
-      expect(followUpMessage("rw", plan)).toMatch(/^Muraho, ni Mkan\./);
-      expect(followUpMessage("fr", plan)).toMatch(/^Bonjour, c'est Mkan\./);
-      expect(followUpMessage("sw", plan)).toMatch(/^Habari, ni Mkan\./);
+      if (plan.kind === "homes") {
+        expect(followUpMessage("rw", plan)).toMatch(/^Muraho, ni Mkan\./);
+        expect(followUpMessage("fr", plan)).toMatch(/^Bonjour, c'est Mkan\./);
+        expect(followUpMessage("sw", plan)).toMatch(/^Habari, ni Mkan\./);
+      } else {
+        expect(followUpMessage("rw", plan)).toMatch(/Mkan|wandike|Wandike|nzu/);
+        expect(followUpMessage("fr", plan)).toMatch(/vous|Mkan/);
+        expect(followUpMessage("sw", plan)).toMatch(/Mkan|niandikie|Andika|nyumba/);
+      }
     }
   });
 

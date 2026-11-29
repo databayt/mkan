@@ -93,7 +93,7 @@ describe("…927: a counter-time is read, never an error", () => {
       expect(t, lang).not.toMatch(/""|«»|"\s*"/);
       expect(t.length).toBeGreaterThan(20);
     }
-    expect(checkText("en", "retry", "2-bed in Gikondo")).toContain('"2-bed in Gikondo"');
+    expect(checkText("en", "retry", "2-bed in Gikondo")).toMatch(/something slipped on my side/);
   });
 });
 

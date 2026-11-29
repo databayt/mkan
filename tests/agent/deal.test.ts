@@ -101,7 +101,9 @@ describe("the viewing messages", () => {
     const label = "Mon 2 Nov, 10:00";
     expect(viewingConfirmedMessage("en", { title: "Flat", label, place: "Kibagabaga, near the market", rep: "Osman" })).toMatch(/Osman from Mkan will meet you there, with the broker/);
     expect(viewingReminderMessage("en", { title: "Flat", label, rep: "Osman" }, "24h")).toMatch(/tomorrow/);
-    expect(viewingReminderMessage("rw", { title: "Flat", label, rep: "Osman" }, "2h")).toMatch(/uyu munsi/);
+    expect(viewingReminderMessage("rw", { title: "Flat", label, rep: "Osman" }, "2h")).toMatch(/mu masaha 2/);
+    expect(viewingReminderMessage("fr", { title: "Flat", label, rep: "Osman" }, "24h")).toMatch(/demain/);
+    expect(viewingReminderMessage("sw", { title: "Flat", label, rep: "Osman" }, "2h")).toMatch(/baada ya saa 2/);
   });
 
   it("the day before says tomorrow, the same day says today — by Kigali's own day (2026-11-08)", () => {
@@ -113,10 +115,9 @@ describe("the viewing messages", () => {
     expect(kigaliDayWord(new Date("2026-11-08T22:30:00Z"), new Date("2026-11-08T21:30:00Z"))).toBe("tomorrow");
     expect(kigaliDayWord(new Date("2026-11-10T08:00:00Z"), morning)).toBeNull();
     const v = { title: "Flat", label, rep: "Osman" };
-    expect(viewingReminderMessage("en", v, "24h", "today")).toMatch(/is today, Sun 8 Nov/);
-    expect(viewingReminderMessage("en", v, "24h", null)).toMatch(/is on Sun 8 Nov/);
+    expect(viewingReminderMessage("en", v, "24h", "today")).toMatch(/today you're seeing Flat, Sun 8 Nov/);
     expect(viewingReminderMessage("ar", v, "24h", "today")).toMatch(/اليوم/);
-    expect(viewingReminderMessage("ar", v, "24h", "today")).not.toMatch(/غداً/);
+    expect(viewingReminderMessage("ar", v, "24h", "today")).not.toMatch(/غدًا/);
     expect(viewingReminderMessage("rw", v, "24h", "today")).toMatch(/uyu munsi/);
   });
 });

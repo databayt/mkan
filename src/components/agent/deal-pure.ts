@@ -18,10 +18,18 @@
  * records the answers (parseTermFlags), which the tenant's confirmation then
  * restates (confirmedTermsLine).
  */
+import { phrase } from "./phrasebook-pure";
+import type { Lang } from "./language";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
 import type { CostEstimate, CostLine } from "./cost";
 
 export type DealLang = "en" | "ar" | "rw";
+
+/**
+ * The wording in this file is en / ar / rw. A French or Swahili chat reads English here for the lines not yet moved to
+ * the phrasebook (the ones that are — viewing notices, reminders, follow-ups, the free-viewing line — speak all five).
+ */
+export const dealLang = (l: string | null | undefined): DealLang => (l === "ar" || l === "rw" ? l : "en");
 
 export const rwf = (n: number) => `RWF ${Math.round(n).toLocaleString("en-US")}`;
 const KIGALI_MS = 2 * 3_600_000;
@@ -61,8 +69,10 @@ export interface BrokerTerms {
 }
 
 const line = (cost: CostEstimate | null, key: CostLine["key"]) => cost?.lines.find((l) => l.key === key);
-const months = (q: number | undefined, lang: DealLang) => {
+const months = (q: number | undefined, lang: Lang) => {
   const n = q ?? 0;
+  if (lang === "fr") return n === 0.5 ? "un demi-mois" : n === 1 ? "1 mois" : `${n} mois`;
+  if (lang === "sw") return n === 0.5 ? "nusu mwezi" : n === 1 ? "mwezi 1" : `miezi ${n}`;
   if (lang === "ar") return n === 0.5 ? "نصف شهر" : n === 1 ? "شهر" : n === 2 ? "شهران" : n >= 11 ? `${n} شهراً` : `${n} أشهر`;
   if (lang === "rw") return n === 0.5 ? "igice cy'ukwezi" : n === 1 ? "ukwezi kumwe" : `amezi ${n}`;
   return n === 0.5 ? "half a month" : n === 1 ? "1 month" : `${n} months`;
@@ -72,7 +82,7 @@ const months = (q: number | undefined, lang: DealLang) => {
 export const stripTimeAsk = (sheet: string) => sheet.split("\n").slice(0, -1).join("\n");
 
 /** The sheet itself, in the tenant's language; ends by asking when they can come. */
-export function dealSheetMessage(f: DealFacts, lang: DealLang): string {
+export function dealSheetMessage(f: DealFacts, lang: Lang): string {
   const c = f.cost;
   const rent = c?.headline ?? null;
   const advance = line(c, "rentInAdvance");
@@ -119,6 +129,36 @@ export function dealSheetMessage(f: DealFacts, lang: DealLang): string {
       .filter(Boolean)
       .join("\n");
   }
+  if (lang === "fr") {
+    const util = (s: string) => (s === "included" ? "incluse dans le loyer" : s === "separate" ? "à votre charge" : "pas dans l'annonce, nous demanderons");
+    return [
+      f.askedOn ? `Vous avez demandé « ${f.title} » (${f.ref}) le ${f.askedOn}. Bonne nouvelle : l'agent dit qu'il est toujours disponible.` : `Bonne nouvelle : l'agent dit que « ${f.title} » (${f.ref}) est toujours disponible.`,
+      rent != null ? `Loyer : ${rwf(rent)} par mois.` : null,
+      moveIn ? `Pour emménager : environ ${moveIn}${advance ? ` — ${months(advance.qty, lang)} d'avance` : ""}${deposit && deposit.qty ? ` + ${months(deposit.qty, lang)} de caution` : ""}${typical ? " (l'usage à Kigali, confirmé à la visite)" : ""}.` : null,
+      pct ? `Commission de l'agent : ${pct} d'un mois de loyer${commission?.source === "typical" ? " (usuelle, confirmée à la visite)" : ""}.` : c ? `Pas de commission d'agent.` : null,
+      `Visite : gratuite pour vous, Mkan la prend en charge.`,
+      `Eau : ${util(water)}. Électricité : ${util(power)}.`,
+      `Ensuite : on se retrouve sur place, vous, l'agent et ${f.rep} de Mkan. Si le logement vous plaît, on rédige et signe le bail le jour même. Apportez votre pièce d'identité.`,
+      `${f.askedOn ? "Si vous cherchez encore : quand" : "Quand"} pouvez-vous venir le voir ? Répondez avec un jour et une heure, par exemple « demain 10 h ».`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
+  if (lang === "sw") {
+    const util = (s: string) => (s === "included" ? "ipo kwenye kodi" : s === "separate" ? "unalipa wewe" : "haijaandikwa kwenye tangazo, tutauliza");
+    return [
+      f.askedOn ? `Uliuliza kuhusu "${f.title}" (${f.ref}) tarehe ${f.askedOn}. Habari njema: dalali anasema bado ipo.` : `Habari njema: dalali anasema "${f.title}" (${f.ref}) bado ipo.`,
+      rent != null ? `Kodi: ${rwf(rent)} kwa mwezi.` : null,
+      moveIn ? `Kuhamia: takriban ${moveIn}${advance ? ` — ${months(advance.qty, lang)} mbele` : ""}${deposit && deposit.qty ? ` + amana ya ${months(deposit.qty, lang)}` : ""}${typical ? " (kawaida Kigali, inathibitishwa wakati wa kuiona)" : ""}.` : null,
+      pct ? `Kamisheni ya dalali: ${pct} ya kodi ya mwezi mmoja${commission?.source === "typical" ? " (ya kawaida, inathibitishwa wakati wa kuiona)" : ""}.` : c ? `Hakuna kamisheni ya dalali.` : null,
+      `Kuiona: ni bure kwako, Mkan inalipia.`,
+      `Maji: ${util(water)}. Umeme: ${util(power)}.`,
+      `Kinachofuata: tunakutana kwenye nyumba, wewe, dalali na ${f.rep} wa Mkan. Ukiipenda, tunaandika na kusaini mkataba siku hiyo hiyo. Leta kitambulisho chako.`,
+      `${f.askedOn ? "Ukiwa bado unatafuta: lini" : "Lini"} unaweza kuja kuiona? Jibu kwa siku na saa, kama "kesho saa nne".`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+  }
   const util = (s: string) => (s === "included" ? "included in the rent" : s === "separate" ? "paid by you" : "not in the ad, we'll ask");
   return [
     f.askedOn
@@ -143,9 +183,11 @@ export function dealSheetMessage(f: DealFacts, lang: DealLang): string {
  * "tell me a day and time", the tenant answered a day later or never, 0 of 7 booked). The first time is the one a
  * bare "yes" takes (viewing-loop.ts acceptInner); anything else they type is read as a time.
  */
-export function dealSlotsAskLine(lang: DealLang, labels: readonly string[], rep: string): string {
+export function dealSlotsAskLine(lang: Lang, labels: readonly string[], rep: string): string {
   const [a, b] = labels;
   if (!a) return "";
+  if (lang === "fr") return b ? `${a} ou ${b}, lequel vous convient ? Répondez oui pour le premier, ou écrivez l'heure que vous préférez. ${rep}, de Mkan, vient avec vous.` : `${a}, ça vous convient ? Répondez oui, ou écrivez l'heure que vous préférez. ${rep}, de Mkan, vient avec vous.`;
+  if (lang === "sw") return b ? `Ipi inakufaa: ${a} au ${b}? Jibu ndiyo kwa ya kwanza, au andika wakati unaopendelea. ${rep} wa Mkan anakuja nawe.` : `${a} inakufaa? Jibu ndiyo, au andika wakati unaopendelea. ${rep} wa Mkan anakuja nawe.`;
   if (lang === "ar") return b ? `أي موعد يناسبك: ${a} أم ${b}؟ أرسل «نعم» للأول، أو اكتب الوقت الذي تفضله. يأتي معك ${rep} من مكان.` : `هل يناسبك ${a}؟ أرسل «نعم»، أو اكتب الوقت الذي تفضله. يأتي معك ${rep} من مكان.`;
   if (lang === "rw") return b ? `Ni uwuhe ukubereye: ${a} cyangwa ${b}? Subiza yego niba ari icya mbere, cyangwa wandike igihe ushaka. ${rep} wo muri Mkan azazana nawe.` : `${a} byakubera byiza? Subiza yego, cyangwa wandike igihe ushaka. ${rep} wo muri Mkan azazana nawe.`;
   return b ? `Which suits you: ${a} or ${b}? Reply yes for the first, or type the time you prefer. ${rep} from Mkan comes with you.` : `Does ${a} suit you? Reply yes, or type the time you prefer. ${rep} from Mkan comes with you.`;
@@ -192,14 +234,16 @@ const atKigali = (y: number, m: number, d: number, h: number, min: number) => ne
  * asked (2026-11-08): a yes on 11-06 went to a 10-27 chat as a fresh "Good news".
  */
 export const LATE_ANSWER_MS = 24 * 3_600_000;
-const MONTH_NAMES: Record<DealLang, string[]> = {
+const MONTH_NAMES: Record<Lang, string[]> = {
+  fr: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+  sw: ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ago", "Sep", "Okt", "Nov", "Des"],
   en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   ar: ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"],
   rw: ["Mutarama", "Gashyantare", "Werurwe", "Mata", "Gicurasi", "Kamena", "Nyakanga", "Kanama", "Nzeri", "Ukwakira", "Ugushyingo", "Ukuboza"],
 };
 
 /** "27 Oct" (the Kigali day) when the tenant last wrote more than LATE_ANSWER_MS ago; null when the answer is not late. */
-export function askedOnLabel(lastTenantAt: Date | null | undefined, now: Date, lang: DealLang): string | null {
+export function askedOnLabel(lastTenantAt: Date | null | undefined, now: Date, lang: Lang): string | null {
   if (!lastTenantAt || Number.isNaN(lastTenantAt.getTime()) || now.getTime() - lastTenantAt.getTime() <= LATE_ANSWER_MS) return null;
   const k = kigali(lastTenantAt);
   return `${k.d} ${MONTH_NAMES[lang][k.m]}`;
@@ -300,14 +344,18 @@ export function viewingLabel(at: Date, lang: DealLang | "fr" | "sw"): string {
  * The tenant named a time: the broker is asked to confirm it, and the tenant hears back here. It used to
  * end "and {rep} will message you here" — a person who, until 2026-11-14, had to phone the broker first.
  */
-export function viewingProposedMessage(lang: DealLang, label: string): string {
+export function viewingProposedMessage(lang: Lang, label: string): string {
+  if (lang === "fr") return `C'est noté : ${label}. Je le confirme avec l'agent maintenant, et je vous écris ici dès qu'il répond.`;
+  if (lang === "sw") return `Sawa: ${label}. Nalithibitisha na dalali sasa, nitakuandikia hapa akijibu.`;
   if (lang === "ar") return `تمام: ${label}. أتأكد من الموعد مع الوسيط الآن، وسأراسلك هنا فور رده.`;
   if (lang === "rw") return `Yego: ${label}. Ndimo kubyemeza na komisiyoneri, nzakwandikira hano akimara gusubiza.`;
   return `Got it: ${label}. I'm confirming it with the broker now, and I'll message you here as soon as they answer.`;
 }
 
 /** A day with no time. */
-export function askTimeMessage(lang: DealLang): string {
+export function askTimeMessage(lang: Lang): string {
+  if (lang === "fr") return `À quelle heure ? Par exemple « 10 h » ou « 15 h ».`;
+  if (lang === "sw") return `Saa ngapi? Kwa mfano "saa nne" au "saa tisa".`;
   if (lang === "ar") return `وفي أي ساعة؟ مثلاً «10 صباحاً» أو «3 عصراً».`;
   if (lang === "rw") return `Ni saa ngahe? Nka "saa yine" cyangwa "saa cyenda".`;
   return `What time works? For example "10am" or "3pm".`;
@@ -653,21 +701,8 @@ export function kigaliDayWord(at: Date, now: Date): "today" | "tomorrow" | null 
   return diff === 0 ? "today" : diff === 1 ? "tomorrow" : null;
 }
 
-export function viewingReminderMessage(lang: DealLang, v: { title: string; label: string; rep: string }, which: "24h" | "2h", day: "today" | "tomorrow" | null = "tomorrow"): string {
-  if (lang === "ar") {
-    if (which === "2h") return `معاينة «${v.title}» اليوم، ${v.label}. ${v.rep} في الطريق. أخبرنا هنا إن تأخرت.`;
-    const when = day === "today" ? `اليوم، ${v.label}` : day === "tomorrow" ? `غداً، ${v.label}` : `يوم ${v.label}`;
-    return `تذكير: معاينة «${v.title}» ${when}. سيلتقيك ${v.rep} من مكان هناك.`;
-  }
-  if (lang === "rw") {
-    if (which === "2h") return `Gusura "${v.title}" ni uyu munsi, ${v.label}. ${v.rep} ari mu nzira. Tubwire hano niba utinze.`;
-    const when = day === "today" ? `ni uyu munsi, ${v.label}` : day === "tomorrow" ? `ni ejo, ${v.label}` : `ni ${v.label}`;
-    return `Kwibutsa: gusura "${v.title}" ${when}. ${v.rep} wo muri Mkan azakwakira.`;
-  }
-  if (which === "2h") return `Your viewing of "${v.title}" is today, ${v.label}. ${v.rep} is on the way. Tell us here if you're running late.`;
-  const when = day === "today" ? `today, ${v.label}` : day === "tomorrow" ? `tomorrow, ${v.label}` : `on ${v.label}`;
-  return `Reminder: your viewing of "${v.title}" is ${when}. ${v.rep} from Mkan will meet you there.`;
-}
+export const viewingReminderMessage = (lang: Lang, v: { title: string; label: string; rep: string }, which: "24h" | "2h", day: "today" | "tomorrow" | null = "tomorrow"): string =>
+  phrase(which === "2h" ? "reminder2h" : "reminderDay", lang, { home: v.title, when: v.label, day });
 
 /** The 48-hour rule's one nudge, a day after the broker said yes and the tenant has not named a time. */
 export function dealNudgeMessage(lang: DealLang, title: string, rep: string): string {

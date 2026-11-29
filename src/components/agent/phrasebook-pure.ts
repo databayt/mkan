@@ -39,6 +39,8 @@ export interface PhraseFacts {
   nextRef?: string | null;
   /** A time as it should read ("tomorrow 10:00", "Sat 4 pm"). */
   when?: string | null;
+  /** reminderDay: the viewing is today or tomorrow (default tomorrow). */
+  day?: "today" | "tomorrow" | null;
   /** Offered slots as they should read. */
   slots?: string[];
 }
@@ -71,7 +73,7 @@ const EN: Book = {
   softClose: [() => "No rush at all. Whenever you're ready, message here and we'll pick up.", () => "I'll leave it here for now. Write any time and I'll search again."],
   slotOffer: [(f, h) => `${h} can be seen ${slotsOf(f)}. Which suits you?`],
   bookingConfirmed: [(f, h) => `Booked: ${h}, ${when(f)}. Someone from Mkan meets you there.`],
-  reminderDay: [(f, h) => `Reminder: tomorrow you're seeing ${h}, ${when(f)}. Still good?`],
+  reminderDay: [(f, h) => `Reminder: ${f.day === "today" ? "today" : "tomorrow"} you're seeing ${h}, ${when(f)}. Still good?`],
   reminder2h: [(f, h) => `${h} in 2 hours (${when(f)}). We'll be there.`],
   error: [() => "Sorry, something slipped on my side. Please send that again."],
   stopConfirm: [() => "Done, I won't message you again. Send START any time to hear from us."],
@@ -85,7 +87,7 @@ const RW: Book = {
   softClose: [() => "Nta cyihutirwa. Nubona ushaka gukomeza, wandikire hano.", () => "Reka mbyihoreze ubu. Wandike igihe cyose nzongera nshake."],
   slotOffer: [(f, h) => `${h} yareberwa ${slotsOf(f)}. Ni ryari byakunogeye?`],
   bookingConfirmed: [(f, h) => `Byemejwe: ${h}, ${when(f)}. Umuntu wa Mkan arahahurira nawe.`],
-  reminderDay: [(f, h) => `Wibuke: ejo urareba ${h}, ${when(f)}. Biracyakunogeye?`],
+  reminderDay: [(f, h) => `Wibuke: ${f.day === "today" ? "uyu munsi" : "ejo"} urareba ${h}, ${when(f)}. Biracyakunogeye?`],
   reminder2h: [(f, h) => `${h} mu masaha 2 (${when(f)}). Turahari.`],
   error: [() => "Mbabarira, hari ikitagenze neza kuri jye. Wongere ukohereze."],
   stopConfirm: [() => "Ntabwo nzongera kukwandikira. Wandike START igihe wifuza kongera kutwumva."],
@@ -99,7 +101,7 @@ const FR: Book = {
   softClose: [() => "Aucune pression. Quand vous voulez, écrivez-moi ici et on reprend.", () => "Je m'arrête là pour l'instant. Écrivez quand vous voulez, je relance la recherche."],
   slotOffer: [(f, h) => `${h} peut se visiter : ${slotsOf(f)}. Quel moment vous convient ?`],
   bookingConfirmed: [(f, h) => `C'est confirmé : ${h}, ${when(f)}. Quelqu'un de Mkan vous retrouve sur place.`],
-  reminderDay: [(f, h) => `Pour rappel : demain, visite de ${h}, ${when(f)}. Toujours d'accord ?`],
+  reminderDay: [(f, h) => `Pour rappel : ${f.day === "today" ? "aujourd'hui" : "demain"}, visite de ${h}, ${when(f)}. Toujours d'accord ?`],
   reminder2h: [(f, h) => `${h} dans 2 heures (${when(f)}). On y sera.`],
   error: [() => "Désolé, un souci de mon côté. Pouvez-vous renvoyer votre message ?"],
   stopConfirm: [() => "C'est noté, je ne vous écrirai plus. Envoyez START quand vous voulez reprendre."],
@@ -113,7 +115,7 @@ const SW: Book = {
   softClose: [() => "Hakuna haraka. Ukiwa tayari, niandikie hapa tuendelee.", () => "Nasimama hapa kwa sasa. Andika wakati wowote nitatafuta tena."],
   slotOffer: [(f, h) => `${h} inaweza kuonekana ${slotsOf(f)}. Ipi inakufaa?`],
   bookingConfirmed: [(f, h) => `Imethibitishwa: ${h}, ${when(f)}. Mtu wa Mkan atakutana nawe hapo.`],
-  reminderDay: [(f, h) => `Kumbusho: kesho unaiona ${h}, ${when(f)}. Bado inakufaa?`],
+  reminderDay: [(f, h) => `Kumbusho: ${f.day === "today" ? "leo" : "kesho"} unaiona ${h}, ${when(f)}. Bado inakufaa?`],
   reminder2h: [(f, h) => `${h} baada ya saa 2 (${when(f)}). Tutakuwepo.`],
   error: [() => "Samahani, kuna hitilafu upande wangu. Tafadhali tuma tena."],
   stopConfirm: [() => "Sawa, sitakutumia ujumbe tena. Tuma START wakati wowote ukitaka kurudi."],
@@ -127,7 +129,7 @@ const AR: Book = {
   softClose: [() => "ولا يهمك، خذ وقتك. وقت ما تحب اكتب لي هنا ونكمل.", () => "أتوقف هنا الآن. اكتب لي في أي وقت وأبحث من جديد."],
   slotOffer: [(f, h) => `يمكن معاينة ${h}: ${slotsOf(f)}. أي وقت يناسبك؟`],
   bookingConfirmed: [(f, h) => `تم الحجز: ${h}، ${when(f)}. شخص من مكان يقابلك هناك.`],
-  reminderDay: [(f, h) => `تذكير: غدًا معاينة ${h}، ${when(f)}. هل ما زال مناسبًا؟`],
+  reminderDay: [(f, h) => `تذكير: ${f.day === "today" ? "اليوم" : "غدًا"} معاينة ${h}، ${when(f)}. هل ما زال مناسبًا؟`],
   reminder2h: [(f, h) => `${h} بعد ساعتين (${when(f)}). سنكون هناك.`],
   error: [() => "عذرًا، حصل خلل من جهتي. ممكن ترسل رسالتك مرة ثانية؟"],
   stopConfirm: [() => "تمام، لن أراسلك بعد الآن. أرسل START متى أردت العودة."],
@@ -156,10 +158,14 @@ export const allPhrases = (kind: PhraseKind, facts: PhraseFacts = {}): string[] 
 /** Mkan's terms for a tenant (intro-pure.ts MKAN_TERMS: 10% from the broker, free viewing for Mkan's tenants): the viewing costs them nothing. */
 export const freeViewingLine = (lang: Lang): string => phrase("freeViewing", lang);
 
-const FREE_VIEWING_RE = /free viewing|viewing is free|costs you nothing|ni ubuntu|ni bure|gratuit|مجاني/i;
+const FREE_VIEWING_RE = /free viewing|viewing(?: is|:) free|free for you|costs you nothing|ni ubuntu|ni bure|gratuit|مجان/i;
 
 /** A line Mkan already sent that is the free-viewing pitch, in any language. */
-export const isFreeViewingLine = (text: string): boolean => (Object.keys(BOOK) as Lang[]).some((l) => text.includes(freeViewingLine(l))) || (FREE_VIEWING_RE.test(text) && /viewing|kureba|visit|معاينة|kuona/i.test(text));
+export const isFreeViewingLine = (text: string): boolean => (Object.keys(BOOK) as Lang[]).some((l) => text.includes(freeViewingLine(l))) || (FREE_VIEWING_RE.test(text) && /viewing|kureba|gusura|visit|معاينة|kuona|kuiona/i.test(text));
 
 /** True once per chat, at the first offer to see a home: false when any earlier Mkan line already carried the pitch. */
 export const shouldPitchFreeViewing = (sentHistory: readonly string[]): boolean => !sentHistory.some(isFreeViewingLine);
+
+/** The text with the free-viewing line after it, once per chat: only when no earlier Mkan line (nor this one) already carries the pitch. */
+export const withFreeViewing = (text: string, lang: Lang, sentHistory: readonly string[]): string =>
+  shouldPitchFreeViewing(sentHistory) && !isFreeViewingLine(text) ? `${text}\n${freeViewingLine(lang)}` : text;

@@ -7,7 +7,7 @@
  * the tenant only if a tool returned it — the guard refuses a number no tool or tenant message contains.
  */
 import type Anthropic from "@anthropic-ai/sdk";
-import { detectLang } from "./language";
+import { LANG_NAMES, type Lang } from "./language";
 import { allowedNumbers, asciiDigits, CANT_CONNECT_RE, PERSON_PROMISE_RE } from "./writer";
 
 /** Whether the driver runs at all. Off unless MKAN_DRIVER=on — Abdout flips it after the deploy. */
@@ -168,13 +168,8 @@ export interface DriverState {
   replyLanguage: string;
 }
 
-/** "Kinyarwanda" / "Arabic" / "French" / "Swahili" / "English" for the latest message; `wa` is waLang()'s read of it (neutral words keep the chat's). */
-export const replyLanguageOf = (text: string, wa: "en" | "ar" | "rw"): string => {
-  if (wa === "ar") return "Arabic";
-  if (wa === "rw") return "Kinyarwanda";
-  const read = detectLang(text, null);
-  return read.neutral ? "English" : read.lang === "fr" ? "French" : read.lang === "sw" ? "Swahili" : "English";
-};
+/** "Kinyarwanda" / "Arabic" / "French" / "Swahili" / "English": the person's stored language (prefer-lang.ts), the single read the chat passes down. `text` is kept for old callers and is not read. */
+export const replyLanguageOf = (_text: string, lang: Lang): string => LANG_NAMES[lang];
 
 export const renderTurn = (chat: ChatLine[], state: DriverState, message: string): string =>
   `<chat>\n${renderChat(chat)}\n</chat>\n\n<state>\n${JSON.stringify(state)}\n</state>\n\n<tenant_message>\n${message.slice(0, 600)}\n</tenant_message>`;
@@ -268,7 +263,8 @@ export function guardDriverText(raw: string, ctx: GuardContext): Guarded {
       if (lang === "Kinyarwanda" && en >= 4 && en >= fr) return { ok: false, reason: "a paragraph is in English: the whole message must be in Kinyarwanda, and only the message" };
     }
   }
-  const tenantArabic = ARABIC_RE.test(ctx.tenantText);
+  // The chat's language is the stored preference (replyLanguage), so "ok" or "2" under an Arabic chat is still answered in Arabic.
+  const tenantArabic = ctx.replyLanguage ? ctx.replyLanguage === "Arabic" : ARABIC_RE.test(ctx.tenantText);
   if (tenantArabic !== ARABIC_RE.test(body)) return { ok: false, reason: tenantArabic ? "the tenant writes Arabic: reply in Arabic script" : "the tenant does not write Arabic: reply in their language" };
   const key = squash(body);
   for (const prior of ctx.said) {

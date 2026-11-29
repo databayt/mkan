@@ -26,7 +26,8 @@ import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availab
 import { canSpend, claudeClient, DRIVER_MODEL, noteFailure, recordSpend } from "./claude";
 import { openDemand, optInDemand } from "./demand";
 import { proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
-import { moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
+import { phrase } from "./phrasebook-pure";
+import { dealLang, moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
 import { converse } from "./driver-loop";
 import { brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, DRIVER_SYSTEM, driverEnabled, guardDriverText, guardNumbers, hasRealBrief, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, PREVERIFY, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
 import { withoutListingBudget } from "./ref-budget-pure";
@@ -44,7 +45,7 @@ import { searchKigali, toShortlist } from "./search";
 import { loadTask } from "./task-view";
 import type { AgentMessage, DriverNote, EventKind, ShortlistItem, StepStatus } from "./types";
 import type { Viewer } from "./profile";
-import { checkText, homeLines, homeMedia, isLanguageNeutral, MAX_HOMES, readHomeRef, waLang, type CheckOutcome, type HomeMedia, type WaLang } from "./whatsapp-format";
+import { checkText, homeLines, homeMedia, isLanguageNeutral, MAX_HOMES, panelLocale, readHomeRef, type CheckOutcome, type HomeMedia, type WaLang } from "./whatsapp-format";
 import { offerSlots } from "./viewing-loop";
 import { noteRwSamples, writerFacts } from "./writer";
 
@@ -283,7 +284,7 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
       relaxedKeys = best.attempt.steps.map((s) => s.key);
     }
   }
-  const items = (await toShortlist(result.ranked, t.lang, query.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title));
+  const items = (await toShortlist(result.ranked, panelLocale(t.lang), query.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title));
   // Never past the tenant's budget: a stretch is not a fit (budgetRespected), and a list of homes they cannot pay is the old bot.
   const limit = t.requirements.maxPrice ? t.requirements.maxPrice * 1.05 : null;
   const within = limit ? items.filter((s) => s.cost.period !== "month" || s.cost.headline <= limit) : items;
@@ -300,7 +301,7 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
     // The search stops at 10% over the budget: for the closest-above offer it looks further.
     const wide: Requirements = { ...query, maxPrice: Math.round(t.requirements.maxPrice! * 1.6) };
     const found = await searchKigali(wide, { excludeIds }).catch(() => null);
-    if (found) aboveItems = (await toShortlist(rankCandidates(found.candidates, wide, 6, new Date(), t.pin ?? undefined).ranked, t.lang, wide.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title));
+    if (found) aboveItems = (await toShortlist(rankCandidates(found.candidates, wide, 6, new Date(), t.pin ?? undefined).ranked, panelLocale(t.lang), wide.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title));
   }
   const over = nothing && limit ? closestOverBudget(aboveItems, t.requirements.maxPrice!) : [];
   const plan = nothing ? lowBudgetPlan(t.priorNoMatch, over.length) : "none";
@@ -544,7 +545,7 @@ function degraded(t: Turn, lang: WaLang): { text: string; homes: boolean } {
   // A time the tenant named was taken (book_viewing ran): the line's own answer to it, never silence or an error.
   if (t.bookedText) parts.push(t.bookedText);
   else if (t.offered?.labels.length) {
-    parts.push(lang === "ar" ? `هل يناسبك ${t.offered.labels[0]} أم ${t.offered.labels[1] ?? t.offered.labels[0]}؟` : lang === "rw" ? `${t.offered.labels[0]} cyangwa ${t.offered.labels[1] ?? t.offered.labels[0]}, ni uwuhe ukubereye?` : `Does ${t.offered.labels[0]}${t.offered.labels[1] ? ` or ${t.offered.labels[1]}` : ""} suit you for a viewing? Someone from Mkan meets you at the house.`);
+    parts.push(phrase("slotOffer", lang, { slots: t.offered.labels.slice(0, 2) }));
   }
   return { text: parts.join("\n\n"), homes: !!t.justShown };
 }
@@ -668,7 +669,6 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     const budgetKnown = !!t.requirements.maxPrice || tenantMessages.some((x) => statedBudget(x) != null);
     // A message with no language in it ("1", "ok", a code) keeps the language of the last one that had some.
     const basisText = !isLanguageNeutral(message.text) ? message.text : [...tenantMessages].reverse().find((x) => !isLanguageNeutral(x)) ?? message.text;
-    const basisLang: WaLang = basisText === message.text ? lang : waLang(basisText);
     const viewingAsk = await readViewingAsk(phone).catch(() => null);
     // A person at Mkan who typed in this chat (Abdout takes over from the phone): his words are in what the model reads.
     const humans = await humanTurnsFor(input.digits);
@@ -683,7 +683,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       homesShown: t.shown.map((s, i) => ({ number: i + 1, id: s.id, title: s.title, area: s.district, rent: `${short(s.cost.headline)} a month`, availability: s.availability })),
       earlierHomesShown: Math.max(0, t.shownIds.size - t.shown.length),
       viewing: viewingAsk || t.lastOffered ? { homeNumber: t.shown.findIndex((s) => s.id === (viewingAsk?.listingId ?? t.lastOffered?.id)) + 1 || null, slotsOffered: t.lastOffered ? t.lastOffered.at.map((a) => viewingLabel(new Date(a), lang)) : [], requested: !!viewingAsk?.proposedAt } : null,
-      replyLanguage: replyLanguageOf(basisText, basisLang),
+      replyLanguage: replyLanguageOf(basisText, lang),
       pick: t.pick ? { number: t.pick.number, id: t.pick.id, title: t.pick.title, how: t.pick.how, sure: t.pick.sure } : null,
       ...(humanInChat ? { humanInChat } : {}),
       refHome: input.refHome ? { code: `K${input.refHome.id}`, found: true, ...(input.refHome.taken ? { taken: true } : {}) } : readHomeRef(message.text) ? { code: `K${readHomeRef(message.text)}`, found: false } : null,

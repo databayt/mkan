@@ -35,8 +35,9 @@ describe("the line's own words", () => {
   it("say what the assistant is, and that a person comes to the viewing", () => {
     expect(botText("en", "Osman")).toMatch(/Mkan's assistant/);
     expect(botText("en", "Osman")).toMatch(/Osman from our team comes to the viewing/);
-    expect(personText("en", "Osman")).toMatch(/I'm Mkan's assistant, and I can do all of it here/);
-    expect(personText("ar", "عثمان")).toContain("مساعد مكان");
+    expect(personText("en", "Osman")).toMatch(/I handle all of it here/);
+    expect(personText("ar", "عثمان")).toContain("أتولى كل شيء هنا");
+    expect(personText("fr", "Osman")).not.toMatch(/assistant/i);
   });
 
   it("only 'handed' (broker sends paused, a team number) still says a check is in a person's hands", () => {

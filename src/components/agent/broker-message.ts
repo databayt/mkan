@@ -15,6 +15,8 @@
  * twice doesn't get the same template twice. Pure, so the tests read exactly
  * what goes out. The tenant's name and phone never appear here.
  */
+import { toLang } from "./language";
+import { phrase } from "./phrasebook-pure";
 import { parseRequirements, type Requirements } from "./requirements";
 
 export interface BrokerHomeLine {
@@ -519,9 +521,9 @@ export function takenNextMessage(lang: string, title: string, homes: string, n: 
   return `Mkan: ${askedOn ? `you asked about "${title}" on ${askedOn}. It's` : `"${title}" is`} taken, sorry. Next best for you:\n\n${homes}\n\nReply ${n > 1 ? "with a number" : reply} and I'll check it's still free and set up a viewing.`;
 }
 
-/** To a WhatsApp tenant: the broker has not answered in a day, and nobody else is left to ask about the home. */
-export function noReplyMessage(lang: string, title: string, link: string): string {
-  if (lang === "ar") return `مكان: لم يرد الوسيط بعد بخصوص «${title}». سأخبرك فور رده. يمكنك أيضاً أن تكتب لي ما تريد تغييره في البحث.\n${link}`;
-  if (lang === "rw") return `Mkan: komisiyoneri ntarasubiza ku bya "${title}". Nzakubwira akimara gusubiza. Ushobora no kumbwira icyo wahindura mu byo ushaka.\n${link}`;
-  return `Mkan: the broker hasn't answered about "${title}" yet. I'll tell you as soon as they do. Meanwhile you can tell me what to change in your search.\n${link}`;
-}
+/**
+ * To a WhatsApp tenant: the broker has not answered in a day, and nobody else is left to ask about the home. The
+ * phrasebook's still-waiting line in the tenant's language (2026-11-29): the home by name, never a "#1234", no link,
+ * no second "I'll tell you". broker.ts sends the notice voice.ts writes; this is its fallback.
+ */
+export const noReplyMessage = (lang: string, title: string): string => phrase("brokerPending", toLang(lang), { home: title });

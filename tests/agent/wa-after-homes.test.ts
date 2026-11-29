@@ -50,6 +50,7 @@ describe("the lines", () => {
     expect(sameHomesText("ar", 3)).toContain("من 1 إلى 3");
     expect(visitText("rw", 2)).toContain("kuva kuri 1 kugeza kuri 2");
     expect(visitText("en", 1)).toContain(", 1:");
-    expect(chatText("en")).toMatch(/assistant/);
+    expect(chatText("en")).toMatch(/Did any of those homes work for you\?/);
+    expect(chatText("en")).not.toMatch(/assistant/);
   });
 });

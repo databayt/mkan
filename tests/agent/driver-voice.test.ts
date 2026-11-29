@@ -50,8 +50,8 @@ describe("guard: the voice", () => {
   });
 
   it("answers in the person's language, French and Swahili included", () => {
-    expect(pure.replyLanguageOf("J'aimerais savoir si c'est meublé ?", "en")).toBe("French");
-    expect(pure.replyLanguageOf("Habari, nataka nyumba ya vyumba viwili", "en")).toBe("Swahili");
+    expect(pure.replyLanguageOf("J'aimerais savoir si c'est meublé ?", "fr")).toBe("French");
+    expect(pure.replyLanguageOf("Habari, nataka nyumba ya vyumba viwili", "sw")).toBe("Swahili");
     expect(pure.replyLanguageOf("Iyo apartment ya 120k ndayishaka", "rw")).toBe("Kinyarwanda");
     expect(pure.replyLanguageOf("Hello, I need a room", "en")).toBe("English");
   });

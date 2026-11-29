@@ -26,11 +26,13 @@ import { postSlackCard, sendMessages, type Outgoing } from "./whatsapp";
 import { ALERT_LABEL } from "../../../scripts/wa/outbox-pure";
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
-export const demandLink = (token: string, lang = "en") => `${publicAppUrl()}/${lang}/b/d/${token}`;
+/** The web has pages in en / ar / rw only: a French or Swahili chat links to the English page (the page, never a sentence of ours). */
+const webLocale = (lang: string) => (lang === "ar" || lang === "rw" ? lang : "en");
+export const demandLink = (token: string, lang = "en") => `${publicAppUrl()}/${webLocale(lang)}/b/d/${token}`;
 /** The chat's page, signed so the phone's own chat opens in any browser (chat-link.ts), read-only. */
 export const chatLink = (taskId: string, lang = "en") => {
   const sig = chatSig(taskId);
-  return `${publicAppUrl()}/${lang}/find?c=${taskId}${sig ? `&s=${sig}` : ""}`;
+  return `${publicAppUrl()}/${webLocale(lang)}/find?c=${taskId}${sig ? `&s=${sig}` : ""}`;
 };
 
 /** Brokers loaded per request before scoring: the most recently active first. */

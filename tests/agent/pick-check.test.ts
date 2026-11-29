@@ -92,15 +92,18 @@ describe("askAvailabilityFor", () => {
 
 describe("checkText", () => {
   it("never promises a broker's answer when no broker was asked, and never promises a person", () => {
-    for (const lang of ["en", "ar", "rw"] as const) {
+    for (const lang of ["en", "ar", "rw", "fr", "sw"] as const) {
       for (const outcome of ["taken", "unreachable", "none", "host", "retry", "confirmed", "slow"] as const) {
         const t = checkText(lang, outcome, "2-bedroom in Remera");
-        expect(t).toContain("2-bedroom in Remera");
+        // A slip on our side (the phrasebook's error line) names no home; every other line does.
+        if (outcome !== "retry") expect(t).toContain("2-bedroom in Remera");
         expect(t).not.toMatch(/broker writes back|can't get an answer|ردّ الوسيط|nasubiza/);
         expect(t).not.toMatch(/person from Mkan|a person will|someone from Mkan|Umuntu wo muri Mkan|أحد من فريق/i);
       }
     }
-    expect(checkText("en", "taken", "X")).toMatch(/taken/);
+    expect(checkText("en", "taken", "X")).toMatch(/just got taken/);
+    expect(checkText("fr", "taken", "X")).toMatch(/plus disponible/);
+    expect(checkText("rw", "retry", "X")).toMatch(/Mbabarira/);
     expect(checkText("en", "unreachable", "X")).toMatch(/couldn't reach the broker/);
   });
 });

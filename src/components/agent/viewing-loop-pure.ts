@@ -20,6 +20,8 @@ import { zoneLabel } from "@/lib/geo/kigali-zones";
 import { greetName } from "./broker-message";
 import { parseBrokerReply } from "./broker-reply";
 import { readViewingTime, type ConfirmLang, type DealLang, type MeetingSpot } from "./deal-pure";
+import type { Lang } from "./language";
+import { phrase } from "./phrasebook-pure";
 import { MKAN_TERMS, readTermsReply } from "./intro-pure";
 
 const HOUR_MS = 3_600_000;
@@ -48,7 +50,7 @@ export type ViewingTimeAsk = {
   listingId: number;
   /** The tenant's number, where their side of it goes. */
   tenant: string;
-  lang: DealLang;
+  lang: Lang;
   /** The time on the table (ISO). */
   at: string;
   askedAt: string;
@@ -315,60 +317,44 @@ export function viewingRepMessage(v: { rep: string; title: string; ref: string; 
 // ── words to the tenant ──────────────────────────────────────────────────────────────────────────
 
 /** The time cannot be done on Mkan's side: the nearest one that can. */
-export function repBusyMessage(lang: DealLang, v: { label: string; alt: string; rep: string }): string {
+export function repBusyMessage(lang: Lang, v: { label: string; alt: string; rep: string }): string {
   if (lang === "ar") return `لا نستطيع في ${v.label}: يأتي معك ${v.rep} من مكان، وهذا الوقت غير متاح له. هل يناسبك ${v.alt}؟ أرسل «نعم»، أو يوماً ووقتاً آخرين.`;
   if (lang === "rw") return `${v.label} ntibishoboka: ${v.rep} wo muri Mkan azazana nawe, kandi icyo gihe ntaboneka. ${v.alt} byagushobokera? Subiza yego, cyangwa wohereze undi munsi n'isaha.`;
+  if (lang === "fr") return `${v.label} ne marche pas : ${v.rep}, de Mkan, vient avec vous et n'est pas libre à ce moment-là. ${v.alt}, ça vous irait ? Répondez oui, ou envoyez un autre jour et une autre heure.`;
+  if (lang === "sw") return `${v.label} haiwezekani: ${v.rep} wa Mkan anakuja nawe, na hana nafasi wakati huo. ${v.alt} inakufaa? Jibu ndiyo, au tuma siku na saa nyingine.`;
   return `We can't do ${v.label}: ${v.rep} from Mkan comes with you, and that time is not free for them. Can you do ${v.alt}? Reply yes, or send another day and time.`;
 }
 
 /** No time works in the next fortnight (the hours are set wrong, or the diary is full): say so plainly. */
-export function noSlotMessage(lang: DealLang): string {
+export function noSlotMessage(lang: Lang): string {
   if (lang === "ar") return "لا أجد موعداً متاحاً قريباً. أرسل يوماً ووقتاً آخرين من فضلك.";
   if (lang === "rw") return "Sindabona igihe kiboneka vuba. Ohereza undi munsi n'isaha.";
+  if (lang === "fr") return "Je ne trouve pas de créneau libre bientôt. Envoyez-moi un autre jour et une autre heure, s'il vous plaît.";
+  if (lang === "sw") return "Sioni wakati wa wazi karibuni. Tafadhali tuma siku na saa nyingine.";
   return "I can't find a free time soon. Please send another day and time.";
 }
 
-/** The broker offers another time. */
-export function counterOfferMessage(lang: DealLang, v: { title: string; label: string }): string {
-  if (lang === "ar") return `الوسيط لا يستطيع في الموعد الذي طلبته لمعاينة «${v.title}»، ويقترح ${v.label}. هل يناسبك؟ أرسل «نعم»، أو يوماً ووقتاً آخرين.`;
-  if (lang === "rw") return `Komisiyoneri ntabasha ku gihe wasabye cyo gusura "${v.title}", ariko atanze ${v.label}. Birakunogeye? Subiza yego, cyangwa wohereze undi munsi n'isaha.`;
-  return `The broker can't do the time you asked for "${v.title}", but offers ${v.label}. Does that work? Reply yes, or send another day and time.`;
-}
+/** The broker offers another time: the phrasebook's slot offer, with that one time on it. */
+export const counterOfferMessage = (lang: Lang, v: { title: string; label: string }): string => phrase("slotOffer", lang, { home: v.title, slots: [v.label] });
 
 /** The broker said no to the time and was asked for one. */
-export function brokerCannotMessage(lang: DealLang, v: { title: string; label: string }): string {
+export function brokerCannotMessage(lang: Lang, v: { title: string; label: string }): string {
   if (lang === "ar") return `الوسيط لا يستطيع في ${v.label} لمعاينة «${v.title}». سألته عن موعد يناسبه، وسأراسلك هنا فور رده.`;
   if (lang === "rw") return `Komisiyoneri ntabasha ${v.label} ku gusura "${v.title}". Namubajije igihe cyamubera cyiza, nzakwandikira hano akimara gusubiza.`;
+  if (lang === "fr") return `L'agent ne peut pas ${v.label} pour « ${v.title} ». Je lui ai demandé quel moment lui convient, je vous écris ici dès qu'il répond.`;
+  if (lang === "sw") return `Dalali hawezi ${v.label} kwa "${v.title}". Nimemuuliza wakati unaomfaa, nitakuandikia hapa akijibu.`;
   return `The broker can't do ${v.label} for "${v.title}". I've asked them which time works, and I'll message you here as soon as they answer.`;
 }
 
-/** The broker has not confirmed the time after a chase: the tenant is told, and offered another home. */
-export function viewingWaitMessage(lang: DealLang, title: string): string {
-  if (lang === "ar") return `لم يؤكد الوسيط بعد موعد معاينة «${title}». ما زلت أتابع معه. هل أتحقق من منزل آخر في الأثناء؟ أرسل رقمه.`;
-  if (lang === "rw") return `Komisiyoneri ntaremeza igihe cyo gusura "${title}". Ndacyabikurikirana. Ushaka ko ndeba indi nzu hagati aho? Ohereza nimero yayo.`;
-  return `The broker hasn't confirmed the time for "${title}" yet. I'm still on it. Want me to check another home meanwhile? Send its number.`;
-}
-
-/** The tenant said yes to the broker's time: it is being booked (the confirmation follows). */
-export function bookingNowMessage(lang: DealLang, label: string): string {
-  if (lang === "ar") return `ممتاز، ${label}. أحجز الموعد الآن وأرسل لك التأكيد.`;
-  if (lang === "rw") return `Ni byiza, ${label}. Ndimo kubyandika, ndakoherereza icyemezo.`;
-  return `Great, ${label}. I'm booking it now and will send you the confirmation.`;
-}
-
+/** The broker has not confirmed the time after a chase / was nudged / the next broker was asked: the phrasebook's still-waiting line. */
+export const viewingWaitMessage = (lang: Lang, title: string): string => phrase("brokerPending", lang, { home: title });
 /** The broker was nudged: the tenant hears it in one short line. */
-export function viewingNudgedTenantMessage(lang: DealLang, title: string): string {
-  if (lang === "ar") return `ذكّرت وسيط «${title}» بموعدك. سأراسلك هنا فور رده.`;
-  if (lang === "rw") return `Nibukije komisiyoneri wa "${title}" igihe wahisemo. Nzakwandikira hano akimara gusubiza.`;
-  return `I've nudged the broker of "${title}" about your time. I'll message you here as soon as they answer.`;
-}
-
+export const viewingNudgedTenantMessage = (lang: Lang, title: string): string => phrase("brokerPending", lang, { home: title });
 /** The first broker stayed silent: the home's next broker was asked. */
-export function viewingNextBrokerTenantMessage(lang: DealLang, title: string): string {
-  if (lang === "ar") return `لم يرد الوسيط الأول على موعد «${title}»، فسألت وسيطاً آخر للمنزل نفسه. سأراسلك هنا.`;
-  if (lang === "rw") return `Komisiyoneri wa mbere ntiyasubije ku gihe cya "${title}", nabajije undi ufite iyi nzu. Nzakwandikira hano.`;
-  return `The first broker hasn't answered about your time for "${title}", so I've asked another broker of the same home. I'll message you here.`;
-}
+export const viewingNextBrokerTenantMessage = (lang: Lang, title: string): string => phrase("brokerPending", lang, { home: title });
+
+/** The tenant said yes to the broker's time: it is booked (the confirmation follows). */
+export const bookingNowMessage = (lang: Lang, label: string, title?: string | null): string => phrase("bookingConfirmed", lang, { home: title, when: label });
 
 /**
  * After 2 daytime hours of silence the one nudge; 2 more and the home's next broker is asked (up to MAX_TIME_BROKERS);
@@ -394,25 +380,25 @@ export function nextBrokerFor<T extends { phone: string }>(candidates: readonly 
 // ── when the home is not yet confirmed, or cannot be settled ─────────────────────────────────────
 
 /** The tenant named a time for a home no broker has confirmed yet: the line checks the home first, then the time. */
-export function checkingHomeFirstMessage(lang: DealLang, label: string): string {
+export function checkingHomeFirstMessage(lang: Lang, label: string): string {
   if (lang === "ar") return `تمام: ${label}. أتأكد أولاً من الوسيط أن المنزل ما زال متاحاً، ثم أثبّت الموعد وأراسلك هنا.`;
   if (lang === "rw") return `Yego: ${label}. Ndabanza kubaza komisiyoneri niba inzu iracyahari, hanyuma nemeze igihe, nzakwandikira hano.`;
+  if (lang === "fr") return `C'est noté : ${label}. Je vérifie d'abord auprès de l'agent que le logement est toujours libre, puis je confirme l'heure et je vous écris ici.`;
+  if (lang === "sw") return `Sawa: ${label}. Kwanza nakagua na dalali kama nyumba bado ipo, kisha nathibitisha wakati na kukuandikia hapa.`;
   return `Got it: ${label}. I'm first checking with the broker that the home is still free, then I'll lock the time and message you here.`;
 }
 
 /** No broker the line may write to has this home: it says so and moves to the next one. */
-export function noBrokerMessage(lang: DealLang): string {
+export function noBrokerMessage(lang: Lang): string {
   if (lang === "ar") return "لم أستطع الوصول إلى وسيط هذا المنزل الآن. هل أتحقق من منزل آخر لك؟ أرسل رقمه أو رمزه.";
   if (lang === "rw") return "Sinabashije kubona komisiyoneri w'iyi nzu ubu. Ushaka ko ndeba indi? Ohereza nimero cyangwa kode yayo.";
+  if (lang === "fr") return "Je ne peux pas joindre l'agent de ce logement pour l'instant. Je vous en vérifie un autre ? Envoyez son numéro ou son code.";
+  if (lang === "sw") return "Siwezi kumpata dalali wa nyumba hii sasa. Nikagulie nyingine? Tuma namba au msimbo wake.";
   return "I can't reach the broker of this home right now. Want me to check another one for you? Send its number or code.";
 }
 
-/** The home was taken while the time was being arranged. */
-export function homeGoneMessage(lang: DealLang): string {
-  if (lang === "ar") return "للأسف هذا المنزل أُخذ قبل أن نثبّت الموعد. سأبحث لك عن بديل، أو أخبرني بما تريد تغييره.";
-  if (lang === "rw") return "Birambabaje, iyi nzu yafashwe mbere yo kwemeza igihe. Ndagushakira indi, cyangwa umbwire icyo wahindura.";
-  return "Sorry, that home was taken before the time could be locked. I'll look for a replacement, or tell me what to change.";
-}
+/** The home was taken while the time was being arranged: the phrasebook's "just got taken, shall I look for another". */
+export const homeGoneMessage = (lang: Lang, title?: string | null): string => phrase("homeTaken", lang, { home: title });
 
 /** Why the line did not settle a time itself (settleViewingTime's `fallback`). */
 export type FallbackWhy = "auto-off" | "sends-off" | "test-number" | "no-whatsapp";

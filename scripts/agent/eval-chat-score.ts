@@ -44,10 +44,15 @@ export const CHECKS = [
   "langConsistent",
   "slotOffered",
   "pluralOk",
+  "noMixedLanguage",
+  "noRepeatSentence",
 ] as const;
 export type CheckName = (typeof CHECKS)[number];
 export type CheckResult = { pass: boolean | null; detail?: string };
 export type ChatScore = { checks: Record<CheckName, CheckResult>; passed: number; applicable: number; score: number };
+
+// The voice's own checks (src/components/agent/voice-pure.ts), so a replay fails on what the chat's guard refuses to send.
+import { mixedLanguage, repeatsSentence } from "../../src/components/agent/voice-pure";
 
 // ── reading text ─────────────────────────────────────────────────────────────
 
@@ -346,6 +351,29 @@ function pluralOk(msgs: Msg[]): CheckResult {
   return verdict(bad);
 }
 
+/** No bot message is in two languages ("Mbabarira gutinda kugusubiza. Hi, this is Mkan…"): a loan word is fine, a second sentence in another language is not. Home titles and links are left out. */
+function noMixedLanguage(msgs: Msg[]): CheckResult {
+  const bots = msgs.filter((m) => m.role === "bot");
+  if (!bots.length) return NA;
+  const bad = bots.filter((m) => mixedLanguage(languageBody(m.text))).map((m) => `"${m.text.slice(0, 60)}"`);
+  return verdict(bad);
+}
+
+/** No bot message repeats a sentence the bot already sent earlier in the chat (a link or a K-code alone is not a sentence). */
+function noRepeatSentence(msgs: Msg[]): CheckResult {
+  const said: string[] = [];
+  const bad: string[] = [];
+  let bots = 0;
+  for (const m of msgs) {
+    if (m.role !== "bot") continue;
+    bots++;
+    const body = languageBody(m.text);
+    if (repeatsSentence(body, said)) bad.push(`repeats a sentence: "${m.text.slice(0, 60)}"`);
+    said.push(body);
+  }
+  return bots > 1 ? verdict(bad) : NA;
+}
+
 /** Scores one bot transcript against the tenant's side of it and what the tenant asked for. */
 export function scoreChat(msgs: Msg[], fixture: Pick<ChatFixture, "brief" | "lang">): ChatScore {
   const { brief, lang } = fixture;
@@ -361,6 +389,8 @@ export function scoreChat(msgs: Msg[], fixture: Pick<ChatFixture, "brief" | "lan
     langConsistent: langConsistent(msgs, lang),
     slotOffered: slotOffered(msgs),
     pluralOk: pluralOk(msgs),
+    noMixedLanguage: noMixedLanguage(msgs),
+    noRepeatSentence: noRepeatSentence(msgs),
   };
   const rows = Object.values(checks).filter((c) => c.pass !== null);
   const passed = rows.filter((c) => c.pass === true).length;

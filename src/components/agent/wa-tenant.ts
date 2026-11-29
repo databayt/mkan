@@ -8,7 +8,7 @@ import "server-only";
  * shows "typing…", runs the turn in-process (whatsapp-chat.ts) and sends the
  * reply. The turn dedupes by message id, so the two paths answer once.
  */
-import { addressList, botSentTo, followLine, homesListed, humanAtAny, humanChatBeforeBot, joinBurst, planBurst, stoppedAt, type BurstLine, langOfWords, LATE_AFTER_MS, lateLead, MAX_AGE_MS, mediaEnabled, MEDIA_NUDGE_MS, REPEAT_WINDOW_MS, repeatsLast, saidJustNow, showsAHome, startText, stopConfirmText, tenantDecision, textHash, typePleaseText, type Sent, type TenantDecision } from "../../../scripts/wa/tenant-pure";
+import { addressList, botSentTo, homesListed, humanAtAny, humanChatBeforeBot, joinBurst, planBurst, stoppedAt, type BurstLine, langOfWords, LATE_AFTER_MS, MAX_AGE_MS, mediaEnabled, MEDIA_NUDGE_MS, REPEAT_WINDOW_MS, repeatsLast, saidJustNow, showsAHome, tenantDecision, textHash, type Sent, type TenantDecision } from "../../../scripts/wa/tenant-pure";
 import { db } from "@/lib/db";
 import { sendMedia, sendPresence, sendText } from "@/lib/whatsapp/evolution";
 import { contactKind, kindAct } from "./contact-kind";
@@ -17,7 +17,12 @@ import { readRepWord, repDigits } from "./rep-word-pure";
 import { testPhones } from "./broker-sends";
 import { addToList, CLAIM_STALE_MS, claimMessage, holdReply, lidOfPhone, MAX_ANSWER_TRIES, mutateState, readClaims, readState, releaseMessage, removeFromList, settleMessage, writeState } from "./wa-state";
 import { handleTenantWhatsApp, silenceTenant } from "./whatsapp-chat";
-import { sameHomesText, type WaLang } from "./whatsapp-format";
+import { sameHomesText } from "./whatsapp-format";
+import { phrase } from "./phrasebook-pure";
+import { noteSentLine } from "./notice";
+import { langFor } from "./prefer-lang";
+import type { Lang } from "./language";
+import { followTikTokLine, lateLine, startLine, typePleaseLine } from "./tenant-lines-pure";
 import { pickHomeMedia } from "./wa-media-pure";
 import { postSlackCard } from "./whatsapp";
 
@@ -33,6 +38,8 @@ const ECHO_WINDOW_MS = 120_000;
  */
 export async function recordSent(phone: string, id: string | undefined, text?: string, media = false): Promise<void> {
   if (!id && !text) return;
+  // The words themselves, a few per number, so the next notice is written knowing what was said (notice.ts).
+  if (text && !media) await noteSentLine(phone, text);
   const entry = { id: id ?? "", phone, at: new Date().toISOString(), ...(text ? { h: textHash(text) } : {}), ...(media ? { m: true as const } : {}) };
   await mutateState<Sent>("tenant-sent", [], (sent) => [...sent, entry].slice(-SENT_KEEP));
 }
@@ -55,11 +62,12 @@ export async function noteFromMe(phone: string, id: string | undefined, at: Date
 const chains = new Map<string, Promise<unknown>>();
 
 /** The language to answer a guardrail in: what the tenant just wrote says it, else the chat's last turn. */
-async function chatLocale(phone: string, text: string): Promise<string> {
+async function chatLocale(phone: string, text: string): Promise<Lang> {
   const said = langOfWords(text);
   if (said) return said;
   const task = await db.agentTask.findFirst({ where: { profile: { waPhone: `+${phone}` } }, orderBy: { updatedAt: "desc" }, select: { locale: true } }).catch(() => null);
-  return task?.locale ?? "en";
+  // The person's stored language first (prefer-lang.ts), then what the words say, then the chat's own.
+  return langFor({ address: phone, text, task });
 }
 
 /** One line from the line itself (not a turn): held first so a failed send is re-sent, never lost. */
@@ -249,7 +257,7 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
         await silenceTenant(m.phone);
         // One reply, so the tenant knows it worked and how to come back; then nothing until START.
         if (!personal) {
-          await sendLine(m, stopConfirmText(await chatLocale(m.phone, m.text)), claim.tries);
+          await sendLine(m, phrase("stopConfirm", await chatLocale(m.phone, m.text)), claim.tries);
           await postSlackCard(`🛑 +${m.phone} said STOP — no replies or alerts until they send START:\n> ${m.text.slice(0, 200)}`).catch(() => {});
         }
         await settle();
@@ -264,7 +272,7 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
           return "nothing";
         }
         // Once an hour per chat: "please type", in the language the chat was last in.
-        await sendLine(m, typePleaseText(await chatLocale(m.phone, m.text)), claim.tries);
+        await sendLine(m, typePleaseLine(await chatLocale(m.phone, m.text)), claim.tries);
         await writeState(nudgeKey, { at: new Date().toISOString() });
         await settle();
         log(`tenant +${m.phone} sent media — asked to type`);
@@ -273,7 +281,7 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
       if (decision === "start") {
         // Back after a STOP: a welcome line, not a turn on the bare word (it read as "not about a home").
         await removeFromList("tenant-stop", m.phone);
-        if (!personal) await sendLine(m, startText(await chatLocale(m.phone, m.text)), claim.tries);
+        if (!personal) await sendLine(m, startLine(await chatLocale(m.phone, m.text)), claim.tries);
         await settle();
         log(`tenant +${m.phone} said START`);
         return personal ? "start" : "sent";
@@ -314,14 +322,14 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
       }
       // A message the line took long to reach (the webhook missed it, a restart): say sorry first.
       const late = now.getTime() - m.sentAt.getTime() > LATE_AFTER_MS;
-      const body = late ? `${lateLead(await chatLocale(m.phone, m.text))}\n\n${res.reply}` : res.reply;
+      const body = late ? `${lateLine(await chatLocale(m.phone, m.text))}\n\n${res.reply}` : res.reply;
       // The first reply that shows homes points to the TikTok page, once per phone, ever; never to Abdout's own contacts.
       const followKey = `tfollow:${m.phone}`;
       const askFollow = !personal && showsAHome(body) && !(await readState<{ at?: string }>(followKey, {})).at;
       let plugged = askFollow;
       // A "same homes" line shows nothing new: no photo goes with it.
       let sameAsBefore = false;
-      let reply = askFollow ? `${body}\n\n${followLine(await chatLocale(m.phone, m.text))}` : body;
+      let reply = askFollow ? `${body}\n\n${followTikTokLine(await chatLocale(m.phone, m.text))}` : body;
       // The same words twice in a row read as a machine: an "Okay" after a status line got that line again
       // (11-07 and 11-12, three times in one chat). Said once; the second message needs no answer.
       const sentNow = await readState<Sent>("tenant-sent", []);
@@ -335,7 +343,7 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
       if (repeatsLast(sentNow, m.phone, reply, Date.now())) {
         const n = homesListed(reply);
         const loc = await chatLocale(m.phone, m.text);
-        const alt = n > 0 ? sameHomesText((loc === "ar" || loc === "rw" ? loc : "en") as WaLang, n) : null;
+        const alt = n > 0 ? sameHomesText(loc, n) : null;
         if (!alt || repeatsLast(sentNow, m.phone, alt, Date.now())) {
           await settle();
           log(`tenant +${m.phone} not answered: the last message sent was the same words`);

@@ -212,9 +212,9 @@ describe("honest answers", () => {
     expect(checkText("en", "unreachable", "Flat")).toBe(checkText("en", "none", "Flat"));
     expect(checkText("en", "slow", "Flat")).toMatch(/I've asked the broker about "Flat".*slow to answer/);
     expect(checkText("en", "host", "Flat", "https://www.mkan.sd/en/listings/7")).toContain("https://www.mkan.sd/en/listings/7");
-    expect(checkText("en", "retry", "Flat")).toMatch(/send its number again/);
+    expect(checkText("en", "retry", "Flat")).toMatch(/send that again/);
     expect(checkText("en", "confirmed", "Flat")).toMatch(/still available\. When can you come/);
-    expect(checkText("en", "taken", "Flat")).toMatch(/has just been taken/);
+    expect(checkText("en", "taken", "Flat")).toMatch(/just got taken/);
     expect(askAroundText("en", { asked: 3, handed: false })).toMatch(/asking brokers/);
     expect(askAroundText("en", { asked: 0, handed: false })).toMatch(/couldn't find a broker/);
   });

@@ -143,8 +143,8 @@ describe("a chat keeps its language (…505)", () => {
     expect(waLang("kimironko, remera", "en")).toBe("en");
     expect(waLang("kimironko, remera")).toBe("en");
   });
-  it("French is answered in English, not in a mix", () => {
-    expect(waLang("Il n'y a rien de meublé à ce niveau ?", "en")).toBe("en");
+  it("French is answered in French, not in English and not in a mix", () => {
+    expect(waLang("Il n'y a rien de meublé à ce niveau ?", "en")).toBe("fr");
   });
 });
 

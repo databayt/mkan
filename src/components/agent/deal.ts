@@ -21,7 +21,10 @@ import "server-only";
 import { db } from "@/lib/db";
 import { waLink } from "../../../scripts/crm/public-links";
 import { viewingRep } from "./broker-message";
-import { replyLang } from "./language";
+import { replyLang, toLang, type Lang } from "./language";
+import { tenantNotice, sentLinesFor } from "./notice";
+import { langFor } from "./prefer-lang";
+import { withFreeViewing } from "./phrasebook-pure";
 import { meetingSpot, viewingFallbackCard } from "./viewing-loop-pure";
 import { newHomesFor } from "./follow-homes";
 import { dealEvent } from "./deal-event";
@@ -43,6 +46,7 @@ import {
   confirmedTermsLine,
   dealCommand,
   dealSheetMessage,
+  dealLang,
   dealSlotsAskLine,
   expectedShare,
   invoiceDraft,
@@ -55,7 +59,6 @@ import {
   viewingConfirmedMessage,
   viewingLabel,
   viewingProposedMessage,
-  viewingReminderMessage,
   kigaliDayWord,
   readViewingTime,
   type ConfirmLang,
@@ -93,13 +96,15 @@ export type ViewingAsk = {
   proposedAt?: string;
   offered?: string;
   offeredBy?: "broker" | "mkan";
+  /** The broker whose counter-time this is (their phone): the tenant's yes books with THEM, not with the broker whose yes opened the chat (a hand-on broker's counter, 2026-11-29). */
+  offeredPhone?: string;
   /** A time the tenant named before any broker confirmed the home: asked of the broker the moment they say yes (prepareDealSheet). */
   wanted?: string;
   /** The two times the line offered with the broker's yes (labels, in the tenant's language): shown again by the chat. */
   slots?: string[];
 };
 
-const langOf = (l: string): DealLang => (l === "ar" || l === "rw" ? l : "en");
+const langOf = (l: string): Lang => toLang(l);
 
 /** A broker's recorded share agreement (Broker.sharePct / shareFlatRwf); null when there is none. */
 export function agreementOf(b: { sharePct: unknown; shareFlatRwf: number | null } | null | undefined): ShareAgreement | null {
@@ -147,8 +152,10 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
   // A tenant who said STOP gets nothing more from the line (the outbox skips it too).
   if (await saidStop(to)) return null;
   const item = ((task.shortlist as ShortlistItem[] | null) ?? []).find((s) => s.id === listingId);
-  const lang = langOf(task.locale);
-  const body = dealSheetMessage(
+  // The person's language as stored (prefer-lang.ts), the chat's locale when none is, and the free-viewing line once per chat.
+  const lang = await langFor({ address: to, task });
+  const sent = await sentLinesFor(to, task.id);
+  const body = withFreeViewing(dealSheetMessage(
     {
       title: scrubTitle(item?.title) || `#${listingId}`,
       ref: `K${listingId}`,
@@ -158,7 +165,7 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
       askedOn: askedOnLabel(lastTenantAt(task.messages), new Date(), lang),
     },
     lang,
-  );
+  ), lang, sent);
   const kept = await readViewingAsk(to);
   const slotTimes = kept && kept.taskId === task.id && kept.listingId === listingId && kept.wanted ? [] : await import("./viewing-loop").then((m) => m.offerSlots()).catch(() => [] as Date[]);
   const slotLabels = slotTimes.map((d) => viewingLabel(d, lang));
@@ -176,6 +183,18 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
     if (settled && settled.outcome !== "fallback" && settled.reply) return { to, body: `${stripTimeAsk(body)}\n\n${settled.reply}` };
   }
   return { to, body };
+}
+
+/**
+ * The two times for a tenant whose broker just said yes, as the line that closes the message (the deal sheet's own
+ * path, prepareDealSheet): the first is the one a bare "yes" takes, a time they type is read as theirs. Opens the 72 h
+ * window either way. Null when nothing is free soon (the message then asks which day suits).
+ */
+export async function slotsAskLineFor(to: string, taskId: string, listingId: number, lang: Lang): Promise<string | null> {
+  const times = await import("./viewing-loop").then((m) => m.offerSlots()).catch(() => [] as Date[]);
+  const labels = times.map((d) => viewingLabel(d, lang));
+  await openViewingAsk(to, taskId, listingId, times.length ? { offered: times[0]!.toISOString(), offeredBy: "mkan", slots: labels } : undefined).catch(() => {});
+  return labels.length ? dealSlotsAskLine(lang, labels, viewingRep()) : null;
 }
 
 /** Open the 72 h "when can you come?" window for this number and home: its next day-and-time is the viewing. */
@@ -209,7 +228,7 @@ export async function readViewingAsk(address: string | null | undefined): Promis
  * tenant) one FYI card goes to #mkan that says why and what to run, with both
  * chats one tap away. Dynamic import: viewing-loop.ts imports this file.
  */
-export async function proposeViewing(ask: ViewingAsk, at: Date, tenant: string, lang: DealLang): Promise<string> {
+export async function proposeViewing(ask: ViewingAsk, at: Date, tenant: string, lang: Lang): Promise<string> {
   const settled = await import("./viewing-loop")
     .then((m) => m.settleViewingTime({ by: "tenant", tenant, ask, lang, at }))
     .catch((err) => {
@@ -441,7 +460,6 @@ export async function bookViewing(input: {
   if (tenant) {
     // The tenant's language, as they write it (language.ts: en, rw, fr, ar, sw), else the chat's stored one.
     const chatLang: ConfirmLang = replyLang(((task.messages as { text?: string | null; role?: string }[] | null) ?? []).filter((m) => m && typeof m === "object"), (["en", "rw", "fr", "ar", "sw"] as const).find((l) => l === task.locale) ?? "en");
-    const labelLang = langOf(chatLang);
     const where = await db.listing
       .findUnique({ where: { id: input.listingId }, select: { location: { select: { latitude: true, longitude: true, neighbourhood: true, sector: true } } } })
       .catch(() => null);
@@ -452,7 +470,7 @@ export async function bookViewing(input: {
       // The broker's spot, else the home's map pin, else its area.
       spot: meetingSpot(input.place, where?.location ?? null, chatLang),
       rep,
-      terms: terms ? confirmedTermsLine(labelLang, terms, moveIn) : null,
+      terms: terms ? confirmedTermsLine(chatLang, terms, moveIn) : null,
       toConfirm: true,
     });
     await sendMessages([{ kind: "TENANT_ALERT", to: tenant, body, label: ALERT_LABEL.viewingConfirmed }], `Viewing confirmed → tenant (home #${input.listingId})`);
@@ -493,7 +511,7 @@ export async function viewingReminders(now = new Date()): Promise<number> {
     // "Your viewing is in 2 h" queued in quiet hours could only arrive late: a pass in the window sends it.
     if (mark === "2h" && !inSendWindow(now)) continue;
     const task = v.taskId ? await db.agentTask.findUnique({ where: { id: v.taskId }, select: { locale: true } }) : null;
-    const lang = langOf(task?.locale ?? "en");
+    const lang = v.contactPhone ? await langFor({ address: v.contactPhone, task: { locale: task?.locale ?? "en" } }) : langOf(task?.locale ?? "en");
     const title = v.listing.title?.trim() || `#${v.id}`;
     const rep = v.repName || viewingRep();
     let note: string = `${mark}:none`;
@@ -508,7 +526,12 @@ export async function viewingReminders(now = new Date()): Promise<number> {
     if (v.contactPhone) {
       if (await saidStop(v.contactPhone)) note = `${mark}:stopped`;
       else {
-        const body = mark === "after" ? afterViewingMessage(lang, title) : viewingReminderMessage(lang, { title, label: viewingLabel(v.scheduledFor, lang), rep }, mark, kigaliDayWord(v.scheduledFor, now));
+        const day = kigaliDayWord(v.scheduledFor, now);
+        // The reminder is written for this chat (voice.ts, phrasebook fallback): the time in the person's language, never the same line twice.
+        const body =
+          mark === "after"
+            ? afterViewingMessage(dealLang(lang), title)
+            : await tenantNotice(mark === "2h" ? "reminder2h" : "reminderDay", { home: title, when: viewingLabel(v.scheduledFor, lang), day, extra: { rep } }, { phone: v.contactPhone, taskId: v.taskId, lang });
         // Labelled with the visit: the outbox marks it when it goes out (wa-outbox.ts drain).
         const channel = await sendMessages([{ kind: "TENANT_ALERT", to: v.contactPhone, body, label: reminderLabel(mark, v.id) }], `Viewing ${mark} → tenant`);
         // A manual send is a person tapping the #mkan card: it counts as sent, as before.

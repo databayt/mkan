@@ -11,12 +11,17 @@
 import { districtName } from "@/lib/geo/rwanda-places";
 import { KIGALI_ZONE_BY_SLUG, zoneLabel, zoneNamed } from "@/lib/geo/kigali-zones";
 import { forTenant } from "./home-path";
-import { detectLang } from "./language";
+import { detectLang, isLang, type Lang } from "./language";
+import { phrase } from "./phrasebook-pure";
 import { EMPTY_REQUIREMENTS, editDistance, parseAdjustments, parseRequirements } from "./requirements";
 import { asksForToday } from "./today-pure";
 import type { AgentMessage, AgentTaskView, ShortlistItem } from "./types";
 
-export type WaLang = "en" | "ar" | "rw";
+/** Every language the line speaks (language.ts). It used to be en / ar / rw, with French and Swahili answered in English. */
+export type WaLang = Lang;
+
+/** The three languages the panel dictionary and the place names exist in: fr and sw borrow English there (names, panel strings), never in a sentence of ours. */
+export const panelLocale = (lang: Lang): "en" | "ar" | "rw" => (lang === "ar" || lang === "rw" ? lang : "en");
 
 /** The strings the panel already uses — read from the `agent` dictionary by the caller. */
 export interface WaDict {
@@ -153,6 +158,60 @@ const COPY: Record<
     askBudget: "Wakwishyura angahe ku kwezi, ntarengwa? (mu mafaranga y'u Rwanda)",
     otherKnownBudget: "Nishimiye kugufasha. Mbwira agace n'ingano y'inzu, ngushakire amazu.",
   },
+  fr: {
+    month: "/mois",
+    night: "/nuit",
+    seeAll: "Tous les logements, photos et frais d'installation :",
+    check: "Répondez avec un numéro : je vérifie qu'il est toujours libre, puis j'organise une visite. C'est gratuit pour vous.",
+    stop: "Répondez STOP pour arrêter.",
+    pick: "Répondez avec un numéro, ou écrivez simplement.",
+    asked: "demandé",
+    confirmed: "disponible",
+    rented: "pris",
+    pinFound: "Voici {ref} :",
+    pinGone: "{ref} n'est plus disponible, désolé. Voici des logements proches :",
+    pinGoneAlone: "{ref} n'est plus disponible, désolé.",
+    checkPinned: "Je vérifie qu'il est toujours libre et j'organise une visite ? Répondez *1*. C'est gratuit pour vous. *2* pour l'autre.",
+    bookPinned: "L'agent dit qu'il est disponible. Répondez *1* et j'organise la visite, gratuite pour vous.",
+    book: "Un logement marqué disponible peut se visiter : répondez avec son numéro et je m'en occupe. C'est gratuit pour vous.",
+    askAround: "Je demande à quelques agents qui travaillent dans ce quartier ? Répondez *oui* et je vous écris dès que l'un d'eux a quelque chose.",
+    todayAll: "Tous les logements du jour, avec vidéos :",
+    todayMore: "{n} autres publiés aujourd'hui. Tous les logements du jour, avec vidéos :",
+    listMany: "Voici les logements qui conviennent :",
+    listOne: "Voici le logement qui convient :",
+    closest: "Rien à {budget} ou moins par mois. Les plus proches sont un peu au-dessus :",
+    widened: "Rien ne correspond à tous les critères, voici les plus proches :",
+    checkShort: "Lequel ? Répondez avec son numéro.",
+    askBudget: "Quel est votre budget maximum par mois, en RWF ?",
+    otherKnownBudget: "Avec plaisir. Dites-moi le quartier et la taille, je cherche des logements.",
+  },
+  sw: {
+    month: "/mwezi",
+    night: "/usiku",
+    seeAll: "Nyumba zote, picha na gharama za kuhamia:",
+    check: "Jibu kwa namba nikague kama bado ipo, kisha nipange kuiona. Ni bure kwako.",
+    stop: "Jibu STOP kuacha.",
+    pick: "Jibu kwa namba, au andika tu.",
+    asked: "nimeuliza",
+    confirmed: "ipo",
+    rented: "imechukuliwa",
+    pinFound: "Hii ni {ref}:",
+    pinGone: "{ref} haipatikani tena, samahani. Hizi ni nyumba zinazofanana nayo:",
+    pinGoneAlone: "{ref} haipatikani tena, samahani.",
+    checkPinned: "Nikague kama bado ipo na nipange kuiona? Jibu *1*. Ni bure kwako. *2* ni nyingine.",
+    bookPinned: "Dalali anasema ipo. Jibu *1* nikupangie kuiona, ni bure kwako.",
+    book: "Nyumba iliyoandikwa ipo inaweza kuonekana: jibu kwa namba yake nikupangie. Ni bure kwako.",
+    askAround: "Niwaulize madalali wachache wanaofanya kazi eneo hilo? Jibu *ndiyo* nitakuandikia mmoja akipata kitu.",
+    todayAll: "Nyumba zote za leo, na video:",
+    todayMore: "Nyingine {n} zimewekwa leo. Nyumba zote za leo, na video:",
+    listMany: "Hizi ndizo nyumba zinazokufaa:",
+    listOne: "Hii ndiyo nyumba inayokufaa:",
+    closest: "Hakuna kwa {budget} au chini kwa mwezi. Zilizo karibu zaidi ni juu kidogo:",
+    widened: "Hakuna iliyolingana na kila kitu, hizi ndizo zilizo karibu zaidi:",
+    checkShort: "Ipi? Jibu kwa namba yake.",
+    askBudget: "Unaweza kulipa kiasi gani juu kabisa kwa mwezi, kwa RWF?",
+    otherKnownBudget: "Nafurahi kukusaidia. Niambie eneo na ukubwa, nikutafutie nyumba.",
+  },
 };
 
 /** The code a TikTok post tells viewers to send ("K5808"), or a bare number of the same shape. */
@@ -273,24 +332,25 @@ export function isLanguageNeutral(text: string): boolean {
 }
 
 /**
- * The language of a WhatsApp message: Arabic script, Kinyarwanda words, else English — or the chat's own when the message
- * says nothing. Reads through language.ts (rules for en / rw / fr / ar / sw); French and Swahili map to "en" here until
- * the callers have strings for them — use detectLang() where the caller can answer in them.
+ * The language of one message, read from its words alone (language.ts), the chat's own `prev` when the message says
+ * nothing — now every language the line speaks, French and Swahili included (2026-11-29). A shim: the chats read the
+ * person's stored preference once per message (prefer-lang.ts notePersonWords / langFor) and pass it down; this is
+ * for a caller with no address (the web panel, a test).
  */
-export function waLang(text: string, prev?: string | null): WaLang {
-  if (prev && (prev === "en" || prev === "ar" || prev === "rw") && isLanguageNeutral(text)) return prev;
+export function waLang(text: string, prev?: string | null): Lang {
+  const keep = isLang(prev) ? prev : null;
+  if (keep && isLanguageNeutral(text)) return keep;
   // "bite" / "amakuru" (how are you) alone: the whole message is Kinyarwanda, and an English "Hi, this is Mkan" answered it (wa-06, 2026-11-21).
   if (/^\s*(?:bite|amakuru)\s*[?!.]*\s*$/i.test(text)) return "rw";
-  const read = detectLang(text, prev === "en" || prev === "ar" || prev === "rw" ? prev : null);
-  return read.lang === "ar" || read.lang === "rw" ? read.lang : "en";
+  return detectLang(text, keep).lang;
 }
 
 const money = (n: number) => `RWF ${Math.round(n).toLocaleString("en-US")}`;
 
 function place(item: ShortlistItem, lang: WaLang): string | null {
-  const zone = zoneLabel(item.zone, lang);
+  const zone = zoneLabel(item.zone, panelLocale(lang));
   if (zone) return zone;
-  return item.district ? districtName(item.district.toUpperCase(), lang) || item.district : null;
+  return item.district ? districtName(item.district.toUpperCase(), panelLocale(lang)) || item.district : null;
 }
 
 /** Absolute links only: a listing's path is "/en/listings/…", a broker home's is Mkan's own page "/en/k/K…" (home-path.ts). */
@@ -303,7 +363,7 @@ export function homeLines(items: ShortlistItem[], lang: WaLang, appUrl: string):
     const status = item.availability === "confirmed" ? c.confirmed : item.availability === "rented" ? c.rented : item.availability === "asked" ? c.asked : null;
     const head = [`*${i + 1}. ${item.title.trim()}*`, price, place(item, lang), status ? `(${status})` : null].filter(Boolean).join(" · ");
     // Never the broker's ad: its caption carries their number (forTenant, 2026-11-01).
-    const link = absolute(forTenant(item, lang).path, appUrl);
+    const link = absolute(forTenant(item, panelLocale(lang)).path, appUrl);
     return link ? `${head}\n${link}` : head;
   });
 }
@@ -471,7 +531,7 @@ export function formatWhatsApp(view: AgentTaskView, d: WaDict, lang: WaLang, cha
   // Today's homes end on the /today page, where every video is (2026-11-15); any other list on the chat's cards.
   if (m.kind === "shortlist" && m.today) {
     const more = view.shortlist.length - MAX_HOMES;
-    parts.push(`${more > 0 ? fill(c.todayMore, { n: more }) : c.todayAll}\n${appUrl}/${lang}/today`);
+    parts.push(`${more > 0 ? fill(c.todayMore, { n: more }) : c.todayAll}\n${appUrl}/${panelLocale(lang)}/today`);
   } else if (m.kind === "shortlist" || m.kind === "none") parts.push(`${c.seeAll}\n${chatUrl}`);
   return parts.filter((p) => p.trim()).join("\n\n");
 }
@@ -480,6 +540,8 @@ export function formatWhatsApp(view: AgentTaskView, d: WaDict, lang: WaLang, cha
 const REASON_WORDS: Record<WaLang, Partial<Record<ShortlistItem["reasons"][number], string>>> = {
   en: { inBudget: "Within your budget", neighbourhood: "In the area you asked for", district: "In your district", bedroomsExact: "The size you asked for", bedroomsMore: "More room than you asked for", furnished: "Furnished, as you asked", lowPrice: "One of the lowest prices", confirmed: "Confirmed available", wellRated: "Well rated" },
   ar: { inBudget: "ضمن ميزانيتك", neighbourhood: "في المنطقة التي طلبتها", district: "في منطقتك", bedroomsExact: "بالحجم الذي طلبته", bedroomsMore: "أوسع مما طلبت", furnished: "مفروش كما طلبت", lowPrice: "من أقل الأسعار", confirmed: "متاح ومؤكد", wellRated: "تقييمه جيد" },
+  fr: { inBudget: "Dans votre budget", neighbourhood: "Dans le quartier demandé", district: "Dans votre district", bedroomsExact: "La taille demandée", bedroomsMore: "Plus grand que demandé", furnished: "Meublé, comme demandé", lowPrice: "Parmi les prix les plus bas", confirmed: "Disponibilité confirmée", wellRated: "Bien noté" },
+  sw: { inBudget: "Ndani ya bajeti yako", neighbourhood: "Katika eneo uliloomba", district: "Katika wilaya yako", bedroomsExact: "Ukubwa uliouomba", bedroomsMore: "Kubwa kuliko ulivyoomba", furnished: "Ina samani, kama ulivyoomba", lowPrice: "Mojawapo ya bei za chini", confirmed: "Upatikanaji umethibitishwa", wellRated: "Ina alama nzuri" },
   rw: { inBudget: "Iri mu ngengo y'imari yawe", neighbourhood: "Iri mu gace wavuze", district: "Iri mu karere kawe", bedroomsExact: "Ingano wasabye", bedroomsMore: "Ifite umwanya urenze uwo wasabye", furnished: "Ifite ibikoresho nk'uko wabisabye", lowPrice: "Ni imwe mu zihendutse", confirmed: "Irahari byemejwe", wellRated: "Ifite amanota meza" },
 };
 
@@ -687,44 +749,47 @@ export function pickInWords(text: string, shown: readonly ShortlistItem[]): numb
  */
 export type CheckOutcome = "asked" | "slow" | "handed" | "none" | "already" | "taken" | "unreachable" | "host" | "retry" | "confirmed";
 export function checkText(lang: WaLang, outcome: CheckOutcome, title: string, link?: string | null): string {
+  // A home taken and a slip on our side read the same everywhere: the phrasebook's lines, in the chat's language (2026-11-29).
+  if (outcome === "taken") return phrase("homeTaken", lang, { home: title });
+  if (outcome === "retry") return phrase("error", lang);
   if (outcome === "already") {
+    if (lang === "fr") return `J'ai déjà demandé à l'agent pour « ${title} ». Sa réponse arrivera ici.`;
+    if (lang === "sw") return `Nimeshamuuliza dalali kuhusu "${title}". Jibu lake litakuja hapa.`;
     if (lang === "ar") return `سألت الوسيط عن «${title}» من قبل، وسيصلك رده هنا.`;
     if (lang === "rw") return `Nabajije komisiyoneri ibya "${title}" mbere. Igisubizo kizaza hano.`;
     return `I've already asked the broker about "${title}". Their answer will come here.`;
   }
-  if (outcome === "taken") {
-    if (lang === "ar") return `«${title}» أُجِّر للتو، للأسف. أرسل رقم منزل آخر، أو أخبرني بما تريد تغييره.`;
-    if (lang === "rw") return `"${title}" yamaze gufatwa, mbabarira. Ohereza nimero y'indi nzu, cyangwa umbwire icyo nahindura.`;
-    return `"${title}" has just been taken, sorry. Send the number of another home, or tell me what to change.`;
-  }
   if (outcome === "slow") {
+    if (lang === "fr") return `J'ai demandé à l'agent pour « ${title} ». Il a été lent à répondre ces derniers temps, ça peut prendre un moment. Je vous envoie sa réponse ici. Je vérifie un autre logement en attendant ? Envoyez son numéro.`;
+    if (lang === "sw") return `Nimemuuliza dalali kuhusu "${title}". Amechelewa kujibu hivi karibuni, huenda ikachukua muda. Nitakutumia jibu lake hapa. Nikague nyumba nyingine wakati huo? Tuma namba yake.`;
     if (lang === "ar") return `سألت الوسيط عن «${title}». كان بطيئاً في الرد مؤخراً، فقد يأخذ بعض الوقت، وسأرسل لك رده هنا. هل أتحقق من منزل آخر في الأثناء؟ أرسل رقمه.`;
     if (lang === "rw") return `Nabajije komisiyoneri ibya "${title}". Muri iyi minsi atinda gusubiza, bishobora gufata igihe; igisubizo nzakikoherereza hano. Ushaka ko ndeba indi nzu hagati aho? Ohereza nimero yayo.`;
     return `I've asked the broker about "${title}". They have been slow to answer lately, so it may take a while. I'll send their answer here. Want me to check another home meanwhile? Send its number.`;
   }
   if (outcome === "unreachable" || outcome === "none") {
+    if (lang === "fr") return `Je n'ai pas pu joindre l'agent de « ${title} » : il ne répond pas. Je ne vous fais pas attendre : envoyez le numéro d'un autre logement, ou dites-moi ce qu'il faut changer et j'en cherche d'autres.`;
+    if (lang === "sw") return `Sikuweza kumpata dalali wa "${title}", hajibu. Sitakuacha ukingoja: tuma namba ya nyumba nyingine, au niambie nibadilishe nini nikutafutie zingine.`;
     if (lang === "ar") return `لم أتمكن من الوصول إلى وسيط «${title}»، فهو لا يرد. لن أتركك تنتظر: أرسل رقم منزل آخر، أو أخبرني بما تريد تغييره وأبحث لك عن غيره.`;
     if (lang === "rw") return `Sinashoboye kubona komisiyoneri wa "${title}", ntasubiza. Sinshaka ko utegereza: ohereza nimero y'indi nzu, cyangwa umbwire icyo wahindura nshake izindi.`;
     return `I couldn't reach the broker of "${title}": they haven't been answering. I won't keep you waiting on it. Send the number of another home, or tell me what to change and I'll find more.`;
   }
   if (outcome === "host") {
     const at = link ? `: ${link}` : "";
+    if (lang === "fr") return `« ${title} » est publié par son propriétaire sur Mkan. Vous pouvez le voir et envoyer votre demande depuis sa page${at}\nJe vérifie un autre logement avec son agent ? Envoyez son numéro.`;
+    if (lang === "sw") return `"${title}" imewekwa na mmiliki wake kwenye Mkan. Unaweza kuiona na kutuma ombi lako kwenye ukurasa wake${at}\nNikague nyumba nyingine na dalali wake? Tuma namba yake.`;
     if (lang === "ar") return `«${title}» معروض من مالكه على مكان. يمكنك رؤيته وإرسال طلبك من صفحته${at}\nهل أتحقق من منزل آخر مع وسيطه؟ أرسل رقمه.`;
     if (lang === "rw") return `"${title}" yashyizweho na nyirayo kuri Mkan. Ushobora kuyireba ukohereza ubusabe ku rupapuro rwayo${at}\nUshaka ko ndeba indi nzu kuri komisiyoneri wayo? Ohereza nimero yayo.`;
     return `"${title}" is listed by its owner on Mkan. You can see it and send your request on its page${at}\nWant me to check another home with its broker? Send its number.`;
   }
-  if (outcome === "retry") {
-    // No title (the turn failed after its tools ran, driver.ts): never `checking ""` — name the home or leave the quote out.
-    const t = title.trim();
-    if (lang === "ar") return t ? `عذراً، حدث خطأ عندي أثناء التحقق من «${t}». أرسل رقمه مرة أخرى بعد دقيقة.` : `عذراً، حدث خطأ عندي. أرسل رسالتك مرة أخرى بعد دقيقة.`;
-    if (lang === "rw") return t ? `Mbabarira, habaye ikibazo iwanjye ndimo kugenzura "${t}". Ongera wohereze nimero yayo mu munota umwe.` : `Mbabarira, habaye ikibazo iwanjye. Ongera wandike nyuma y'umunota umwe.`;
-    return t ? `Sorry, something went wrong on my side while checking "${t}". Please send its number again in a minute.` : `Sorry, something went wrong on my side. Please send your message again in a minute.`;
-  }
   if (outcome === "confirmed") {
+    if (lang === "fr") return `Bonne nouvelle : « ${title} » est toujours disponible. Quand pouvez-vous venir le voir ? Répondez avec un jour et une heure, par exemple « demain 10 h ».`;
+    if (lang === "sw") return `Habari njema: "${title}" bado ipo. Unaweza kuja kuiona lini? Jibu kwa siku na saa, kama "kesho saa nne".`;
     if (lang === "ar") return `خبر جيد: «${title}» ما زال متاحاً. متى تستطيع أن تأتي لرؤيته؟ أرسل اليوم والوقت، مثل «غداً 10 صباحاً».`;
     if (lang === "rw") return `Inkuru nziza: "${title}" iracyahari. Ni ryari wabasha kuza kuyireba? Ohereza umunsi n'isaha, nka "ejo saa yine".`;
     return `Good news: "${title}" is still available. When can you come to see it? Reply with a day and time, like "tomorrow 10am".`;
   }
+  if (lang === "fr") return outcome === "asked" ? `J'ai demandé à l'agent pour « ${title} ». Je vous envoie sa réponse ici.` : `C'est noté, je vérifie « ${title} » avec l'agent. Je vous écris ici.`;
+  if (lang === "sw") return outcome === "asked" ? `Nimemuuliza dalali kuhusu "${title}". Nitakutumia jibu lake hapa.` : `Sawa, ninakagua "${title}" na dalali sasa. Nitakuandikia hapa.`;
   if (lang === "ar")
     return outcome === "asked" ? `سألت الوسيط عن «${title}». سأرسل لك الرد هنا.` : `تمام، أتحقق من «${title}» مع الوسيط الآن، وسأراسلك هنا.`;
   if (lang === "rw")
@@ -735,6 +800,9 @@ export function checkText(lang: WaLang, outcome: CheckOutcome, title: string, li
 /** What to answer "yes, ask around" with. */
 export function askAroundText(lang: WaLang, result: { asked: number; handed: boolean }): string {
   const { asked, handed } = result;
+  const on = handed || asked > 0;
+  if (lang === "fr") return on ? "C'est noté, je demande aux agents de ce quartier. Je vous écris ici dès que l'un d'eux a quelque chose." : "Je n'ai pas encore trouvé d'agent pour ce quartier. Je vous écris dès qu'un logement qui convient arrive.";
+  if (lang === "sw") return on ? "Sawa, nawauliza madalali wa eneo hilo. Nitakuandikia hapa mmoja akipata kitu." : "Bado sijampata dalali wa eneo hilo. Nitakuandikia nyumba inayokufaa ikipatikana.";
   if (lang === "ar")
     return handed || asked > 0 ? `تمام، أسأل الوسطاء في المنطقة الآن، وسأراسلك هنا حين يجد أحدهم شيئاً.` : `لم أجد بعد وسيطاً يغطي تلك المنطقة. سأراسلك حين يصل منزل يناسبك.`;
   if (lang === "rw")
@@ -752,6 +820,8 @@ export function askAroundText(lang: WaLang, result: { asked: number; handed: boo
 export function botText(lang: WaLang, rep: string): string {
   // The truth, and no "type person": nobody answered those (2026-11-14). The assistant does the chat; a
   // person from Mkan is at the viewing.
+  if (lang === "fr") return `Vous parlez à l'assistant de Mkan : je cherche les logements, je contacte les agents et j'organise la visite pour vous, ici. ${rep}, de notre équipe, vous accompagne à la visite. Que cherchez-vous ?`;
+  if (lang === "sw") return `Unazungumza na msaidizi wa Mkan: natafuta nyumba, nawasiliana na madalali na kupanga kuiona kwa ajili yako, hapa hapa. ${rep} wa timu yetu anakuja nawe kwenye kuiona. Unatafuta nini?`;
   if (lang === "ar") return `أنت تتحدث مع مساعد مكان: أبحث في المنازل وأتواصل مع الوسطاء وأرتب المعاينة من أجلك هنا، و${rep} من فريقنا يحضر المعاينة معك. عمّ تبحث؟`;
   if (lang === "rw") return `Uri kuvugana n'umufasha wa Mkan: nshakisha amazu, mvugana n'abakomisiyoneri kandi ntegura gusura ku bwawe hano. ${rep} wo mu itsinda ryacu azaza mu gusura hamwe nawe. Urashaka inzu imeze ite?`;
   return `You're chatting with Mkan's assistant: I search the homes, talk to the brokers and set up the viewing for you, right here. ${rep} from our team comes to the viewing with you. What are you looking for?`;
@@ -774,10 +844,14 @@ export const isBareYes = (text: string) =>
 /** "Which one?" — what a person asks when a bare yes comes under several homes (it used to re-run the search). */
 export function whichOneText(lang: WaLang, n: number): string {
   if (n <= 1) {
+    if (lang === "fr") return "Envoyez 1 et je vérifie qu'il est toujours libre.";
+    if (lang === "sw") return "Tuma 1 nikague kama bado ipo.";
     if (lang === "ar") return "أرسل 1 وأتأكد أنه ما زال متاحاً.";
     if (lang === "rw") return "Ohereza 1 ndebe ko iracyahari.";
     return "Send 1 and I'll check it's still free.";
   }
+  if (lang === "fr") return `Lequel ? Envoyez son numéro, de 1 à ${n}, et je vérifie qu'il est toujours libre.`;
+  if (lang === "sw") return `Ipi? Tuma namba yake, 1 hadi ${n}, nikague kama bado ipo.`;
   if (lang === "ar") return `أيّها؟ أرسل رقمه، من 1 إلى ${n}، وأتأكد أنه ما زال متاحاً.`;
   if (lang === "rw") return `Iyihe? Ohereza nimero yayo, kuva kuri 1 kugeza kuri ${n}, ndebe ko iracyahari.`;
   return `Which one? Send its number, 1 to ${n}, and I'll check it's still free.`;
@@ -796,6 +870,8 @@ export const personAfterHello = (text: string, messages: AgentMessage[] | null |
 
 /** "You're welcome", and what they can do next. */
 export function thanksText(lang: WaLang): string {
+  if (lang === "fr") return "Avec plaisir ! Envoyez le numéro d'un logement qui vous plaît et je vérifie qu'il est libre, ou dites-moi ce qu'il faut changer.";
+  if (lang === "sw") return "Karibu! Tuma namba ya nyumba uliyoipenda nikague kama bado ipo, au niambie nibadilishe nini.";
   if (lang === "ar") return "العفو! أرسل رقم المنزل الذي يعجبك وأتأكد أنه ما زال متاحاً، أو أخبرني بما تريد تغييره.";
   if (lang === "rw") return "Ntacyo! Ohereza nimero y'inzu ikunogeye ndebe ko iracyahari, cyangwa umbwire icyo wahindura.";
   return "You're welcome! Send the number of a home you like and I'll check it's still free, or tell me what to change.";
@@ -807,13 +883,17 @@ export function thanksText(lang: WaLang): string {
  * true: the assistant does the whole chat, and a person from Mkan is at the viewing.
  */
 export function personText(lang: WaLang, rep: string): string {
-  if (lang === "ar") return `أنا مساعد مكان، وأستطيع أن أقوم بكل شيء هنا: أجد المنازل، وأتأكد من وسطائها، وأرتب المعاينة، وهناك يلتقيك ${rep} من فريقنا. بماذا أساعدك؟`;
-  if (lang === "rw") return `Ndi umufasha wa Mkan, kandi byose mbikorera hano: gushaka amazu, kubaza abakomisiyoneri no gutegura gusura, aho ${rep} wo mu itsinda ryacu azahurira nawe. Nagufasha iki?`;
-  return `I'm Mkan's assistant, and I can do all of it here: find homes, check them with their brokers and set up the viewing, where ${rep} from our team meets you. What can I help with?`;
+  if (lang === "fr") return `Je m'occupe de tout ici : trouver les logements, les vérifier auprès des agents et organiser la visite, où ${rep}, de notre équipe, vous retrouve. Je vous aide en quoi ?`;
+  if (lang === "sw") return `Ninashughulikia kila kitu hapa: kutafuta nyumba, kuzikagua na madalali na kupanga kuiona, ambapo ${rep} wa timu yetu anakutana nawe. Nikusaidie nini?`;
+  if (lang === "ar") return `أتولى كل شيء هنا: أجد المنازل، وأتأكد من وسطائها، وأرتب المعاينة، وهناك يلتقيك ${rep} من فريقنا. بماذا أساعدك؟`;
+  if (lang === "rw") return `Byose mbikorera hano: gushaka amazu, kubaza abakomisiyoneri no gutegura gusura, aho ${rep} wo mu itsinda ryacu azahurira nawe. Nagufasha iki?`;
+  return `I handle all of it here: finding homes, checking them with their brokers and setting up the viewing, where ${rep} from our team meets you. What can I help with?`;
 }
 
 /** Under the homes, a message the writer could not answer (off, slow, or refused by its guard): how to go on. Never a promise. */
 export function unsureText(lang: WaLang): string {
+  if (lang === "fr") return "Je n'ai pas bien compris. Envoyez le numéro d'un logement ci-dessus et je vérifie auprès de son agent qu'il est libre, ou dites-moi ce que vous cherchez : le quartier, le budget et le nombre de chambres.";
+  if (lang === "sw") return "Sijaelewa vizuri. Tuma namba ya nyumba hapo juu nikague na dalali wake kama ipo, au niambie unachotafuta: eneo, bajeti na idadi ya vyumba.";
   if (lang === "ar") return "لم أفهم ذلك تماماً. أرسل رقم منزل من القائمة وأتأكد من وسيطه أنه متاح، أو أخبرني بما تبحث عنه: المنطقة والميزانية وعدد الغرف.";
   if (lang === "rw") return "Sinabyumvise neza. Ohereza nimero y'inzu iri ku rutonde ndebe ko iracyahari, cyangwa umbwire icyo ushaka: agace, amafaranga n'ibyumba.";
   return "I didn't quite get that. Send the number of a home above and I'll check with its broker that it's free, or tell me what you're looking for: the area, the budget and the bedrooms.";
@@ -821,6 +901,8 @@ export function unsureText(lang: WaLang): string {
 
 /** A TikTok link that leads to no home Mkan knows, sent with nothing else: the code on the video, or the search itself. */
 export function videoNotFoundText(lang: WaLang): string {
+  if (lang === "fr") return "Je n'ai pas pu relier cette vidéo à un logement. Envoyez le code affiché sur la vidéo (comme K5811), ou dites-moi le quartier, le nombre de chambres et votre budget.";
+  if (lang === "sw") return "Sikuweza kuunganisha video hiyo na nyumba. Tuma msimbo unaoonekana kwenye video (kama K5811), au niambie eneo, idadi ya vyumba na bajeti yako.";
   if (lang === "ar") return "لم أتمكن من ربط هذا الفيديو بمنزل. أرسل الرمز الظاهر في الفيديو (مثل K5811)، أو أخبرني بالمنطقة وعدد الغرف والميزانية.";
   if (lang === "rw") return "Sinashoboye guhuza iyo videwo n'inzu. Ohereza kode iri kuri videwo (nka K5811), cyangwa umbwire agace, umubare w'ibyumba n'amafaranga ufite.";
   return "I couldn't match that video to a home. Send the code shown on the video (like K5811), or tell me the area, the number of bedrooms and your budget.";
@@ -831,6 +913,8 @@ export function videoNotFoundText(lang: WaLang): string {
  * one line saying who this is, once a week per number (whatsapp-chat.ts). It was silence and a #mkan card.
  */
 export function helloText(lang: WaLang): string {
+  if (lang === "fr") return "Bonjour, c'est Mkan. Nous aidons les gens à trouver un logement à louer à Kigali. Si vous en cherchez un, dites-moi le quartier, le nombre de chambres et votre budget.";
+  if (lang === "sw") return "Habari, ni Mkan. Tunawasaidia watu kupata nyumba ya kupanga Kigali. Ukiwa unatafuta, niambie eneo, idadi ya vyumba na bajeti yako.";
   if (lang === "ar") return "مرحباً، معك مكان. نساعد الناس في إيجاد منزل للإيجار في كيغالي. إن كنت تبحث عن منزل، أخبرني بالمنطقة وعدد الغرف والميزانية.";
   if (lang === "rw") return "Muraho, ni Mkan. Dufasha abantu kubona inzu yo gukodesha i Kigali. Niba ushaka inzu, mbwira agace, umubare w'ibyumba n'amafaranga ufite.";
   return "Hi, this is Mkan. We help people find a home to rent in Kigali. If you're looking for one, tell me the area, the number of bedrooms and your budget.";
@@ -929,9 +1013,15 @@ export function afterHomesKind(text: string): AfterHomes {
   return "person";
 }
 
+/** "1 to 3" in the person's language. */
+const rangeOf = (lang: WaLang, n: number): string =>
+  n <= 1 ? "1" : lang === "ar" ? `من 1 إلى ${n}` : lang === "rw" ? `kuva kuri 1 kugeza kuri ${n}` : lang === "fr" ? `de 1 à ${n}` : lang === "sw" ? `1 hadi ${n}` : `1 to ${n}`;
+
 /** The same homes as last time: say so, and how to go on (instead of the list again). */
 export function sameHomesText(lang: WaLang, n: number): string {
-  const range = n > 1 ? (lang === "ar" ? `من 1 إلى ${n}` : lang === "rw" ? `kuva kuri 1 kugeza kuri ${n}` : `1 to ${n}`) : "1";
+  const range = rangeOf(lang, n);
+  if (lang === "fr") return `Ce sont toujours les meilleurs logements pour votre recherche. Envoyez le numéro de l'un d'eux, ${range}, et je vérifie qu'il est libre, ou dites-moi ce qu'il faut changer : le quartier, le budget ou les chambres.`;
+  if (lang === "sw") return `Hizi bado ndizo nyumba bora kwa utafutaji wako. Tuma namba ya moja, ${range}, nikague kama ipo, au niambie nibadilishe nini: eneo, bajeti au vyumba.`;
   if (lang === "ar") return `هذه ما زالت أفضل المنازل لبحثك. أرسل رقم واحد منها، ${range}، وأتأكد أنه متاح، أو أخبرني بما تريد تغييره: المنطقة أو الميزانية أو عدد الغرف.`;
   if (lang === "rw") return `Izi ni zo nzu zihuye n'ibyo ushaka. Ohereza nimero y'imwe muri zo, ${range}, ndebe ko iracyahari, cyangwa umbwire icyo wahindura: agace, amafaranga cyangwa ibyumba.`;
   return `These are still the best homes for your search. Send the number of one, ${range}, and I'll check it's free, or tell me what to change: the area, the budget or the bedrooms.`;
@@ -939,18 +1029,16 @@ export function sameHomesText(lang: WaLang, n: number): string {
 
 /** Wants to see a home or meet: which one, then a time. */
 export function visitText(lang: WaLang, n: number): string {
-  const range = n > 1 ? (lang === "ar" ? `من 1 إلى ${n}` : lang === "rw" ? `kuva kuri 1 kugeza kuri ${n}` : `1 to ${n}`) : "1";
+  const range = rangeOf(lang, n);
+  if (lang === "fr") return `Avec plaisir. Quel logement voulez-vous visiter ? Envoyez son numéro, ${range} : je vérifie qu'il est libre, puis on fixe une heure et on vient avec vous.`;
+  if (lang === "sw") return `Sawa kabisa. Unataka kuiona nyumba ipi? Tuma namba yake, ${range}: nikague kama ipo, kisha tukubaliane wakati na tuende nawe.`;
   if (lang === "ar") return `بكل سرور. أي منزل تريد أن تراه؟ أرسل رقمه، ${range}: أتأكد أنه متاح، ثم نتفق على موعد ونأتي معك.`;
   if (lang === "rw") return `Yego rwose. Ni iyihe nzu wifuza gusura? Ohereza nimero yayo, ${range}: ndebe ko iracyahari, hanyuma tuguhe igihe tuzazana nawe.`;
   return `Happy to. Which home would you like to see? Send its number, ${range}: I'll check it's free, then we agree a time and come with you.`;
 }
 
-/** Small talk under the homes: a friendly line, and how to go on. */
-export function chatText(lang: WaLang): string {
-  if (lang === "ar") return "أهلاً! أنا مساعد مكان. أرسل رقم منزل من القائمة وأتأكد أنه متاح، أو أخبرني بما تبحث عنه: المنطقة والميزانية وعدد الغرف.";
-  if (lang === "rw") return "Muraho! Ndi umufasha wa Mkan. Ohereza nimero y'inzu iri ku rutonde ndebe ko iracyahari, cyangwa umbwire icyo ushaka: agace, amafaranga n'ibyumba.";
-  return "Hi! I'm Mkan's assistant. Send the number of a home above and I'll check it's free, or tell me what you're looking for: the area, the budget and the bedrooms.";
-}
+/** Small talk under the homes: a plain greeting that asks whether a home fits (the phrasebook's follow-up — no self-introduction, 2026-11-29). */
+export const chatText = (lang: WaLang): string => phrase("followUp", lang);
 
 /** "person" / "human" / "agent": the tenant wants someone from Mkan. */
 export const wantsPerson = (text: string) => /^(?:a )?(?:person|human|real person|agent|someone|staff|شخص|انسان|إنسان|umuntu)[\s.!]*$/i.test(text.trim());
@@ -990,6 +1078,14 @@ export function talkText(lang: WaLang, v: { title?: string | null; slots?: strin
   if (lang === "rw") {
     const ask = title ? (slots.length === 2 ? `${slots[0]} cyangwa ${slots[1]}, ni uwuhe ukubereye?` : slots.length === 1 ? `${slots[0]} byakubera byiza?` : "Ni uwuhe munsi ukubereye?") : "Urashaka iki? Agace, ibyumba n'amafaranga.";
     return `Byose mbikorera hano, mbaza icyo ushaka cyose. Niba witeguye gusura ${title ? `"${title}"` : "inzu ukunze"}, umuntu wo muri Mkan azahurira nawe ku nzu. ${ask}`;
+  }
+  if (lang === "fr") {
+    const ask = title ? (slots.length === 2 ? `${slots[0]} ou ${slots[1]}, qu'est-ce qui vous convient ?` : slots.length === 1 ? `${slots[0]}, ça vous convient ?` : "Quel jour vous convient ?") : "Que cherchez-vous ? Le quartier, les chambres et votre budget.";
+    return `Je m'occupe de tout ici, demandez-moi ce que vous voulez. Quand vous serez prêt à voir ${title ? `« ${title} »` : "un logement qui vous plaît"}, quelqu'un de Mkan vous retrouve sur place. ${ask}`;
+  }
+  if (lang === "sw") {
+    const ask = title ? (slots.length === 2 ? `${slots[0]} au ${slots[1]}, ipi inakufaa?` : slots.length === 1 ? `${slots[0]} inakufaa?` : "Siku ipi inakufaa?") : "Unatafuta nini? Eneo, vyumba na bajeti yako.";
+    return `Ninashughulikia kila kitu hapa, uliza chochote. Ukiwa tayari kuiona ${title ? `"${title}"` : "nyumba uliyoipenda"}, mtu wa Mkan anakutana nawe hapo. ${ask}`;
   }
   const ask = title ? (slots.length === 2 ? `Does ${slots[0]} or ${slots[1]} suit you?` : slots.length === 1 ? `Does ${slots[0]} suit you?` : "Which day suits you?") : "What are you looking for? The area, the bedrooms and your budget.";
   return `I handle everything here, so ask me anything. When you're ready to see ${title ? `"${title}"` : "a home you like"}, someone from Mkan meets you at the house. ${ask}`;

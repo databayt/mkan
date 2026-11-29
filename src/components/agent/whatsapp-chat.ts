@@ -25,7 +25,7 @@ import { hashKey, type Viewer } from "./profile";
 import { startTurn, TURN_DEADLINE_MS } from "./run";
 import { loadTask, STUCK_AFTER_MS } from "./task-view";
 import type { AgentMessage, AgentTaskView } from "./types";
-import { busyText, checkText, formatWhatsApp, homeMedia, isFresh, readPick, readRef, retryPlan, takenIn, waLang, wantsViewing, type CheckOutcome, type HomeMedia, type WaDict, type WaLang } from "./whatsapp-format";
+import { busyText, checkText, formatWhatsApp, homeMedia, isFresh, panelLocale, readPick, readRef, retryPlan, takenIn, wantsViewing, type CheckOutcome, type HomeMedia, type WaDict, type WaLang } from "./whatsapp-format";
 import { askAroundText, botText, firstMessageKind, isBareYes, isThanks, lastAgent, MAX_HOMES, personAfterHello, asksForHome, readHomeRef, refSourceOf, shownHomes, thanksText, asksToTalk, talkText, whichOneText, withoutShareMarker, type RefSource } from "./whatsapp-format";
 import { afterHomesKind, chatText, helloText, unsureText, visitText } from "./whatsapp-format";
 import { hintsFromWords, resolveTikTokAd } from "./ad-match";
@@ -41,7 +41,12 @@ import { homeForRef } from "./home-ref";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { isPersonal } from "./personal";
 import { afterViewingFor, openViewingAsk, prepareDealSheet, proposeViewing, readViewingAsk, recordAfterViewing } from "./deal";
-import { askTimeMessage, readAfterViewing, readViewingTime, viewingLabel } from "./deal-pure";
+import { askTimeMessage, dealLang, readAfterViewing, readViewingTime, viewingLabel } from "./deal-pure";
+import { toLang } from "./language";
+import { notePersonWords } from "./prefer-lang";
+import { sentLinesFor, tenantNotice } from "./notice";
+import { withFreeViewing } from "./phrasebook-pure";
+import { isRepeat } from "./voice-pure";
 import { introFollowUpFor, introMode, introTenantAnswer, startIntro } from "./deal-intro";
 import { postSlackCard } from "./whatsapp";
 import { cleanHandle, isTtPhone } from "./tiktok-channel-pure";
@@ -76,7 +81,7 @@ const BUSY_WAIT_MS = 20_000;
 export const waDigits = (phone: string) => phone.replace(/[^\d]/g, "").replace(/^00/, "");
 
 async function waDict(lang: WaLang): Promise<WaDict> {
-  const a = (await getDictionary(lang)).agent as unknown as WaDict;
+  const a = (await getDictionary(panelLocale(lang))).agent as unknown as WaDict;
   return { reply: a.reply, ask: a.ask, demand: a.demand, refine: a.refine, clarify: a.clarify };
 }
 
@@ -171,7 +176,7 @@ export async function handleTenantWhatsApp(input: {
     const plan = retryPlan(takenIn((host.messages as unknown as AgentMessage[]) ?? [], input.msgId), host, !!input.retry, Date.now(), STUCK_AFTER_MS);
     if (plan === "duplicate") return { reply: null, why: "duplicate" };
     if (plan === "held") return { reply: null, why: "held" };
-    const rlang = (["en", "ar", "rw"].includes(host.locale) ? host.locale : "en") as WaLang;
+    const rlang = toLang(host.locale);
     const rd = await waDict(rlang);
     if (plan === "resend") {
       const view = await loadTask(viewer, host.id);
@@ -201,7 +206,8 @@ export async function handleTenantWhatsApp(input: {
   const fresh = isFresh(rest) || !!ref;
   let current: (CurrentTask & { locale: string }) | null = fresh ? null : latest;
   // A digit, a price, a code or an "ok" keeps the chat's language (whatsapp-format.ts isLanguageNeutral).
-  const lang: WaLang = waLang(rest || raw, (current ?? latest)?.locale);
+  // The person's language, read once for this message (prefer-lang.ts): stored per address, moved only by clear evidence.
+  const lang: WaLang = await notePersonWords(digits, rest || raw, (current ?? latest)?.locale);
   const d = await waDict(lang);
   if ((row?.turns ?? 0) >= MAX_TURNS_PER_HOUR) return { reply: busyText(d, "rate"), taskId: current?.id ?? null };
 
@@ -236,7 +242,9 @@ export async function handleTenantWhatsApp(input: {
       }
       await stampSeen(current.id, input.msgId, focus?.id ?? 0);
     }
-    return { reply: talkText(lang, { title, slots }), taskId: current?.id ?? null };
+    const said = talkText(lang, { title, slots });
+    // An offer to see a home carries "free for you" once per chat.
+    return { reply: title ? withFreeViewing(said, lang, await sentLinesFor(digits, current?.id)) : said, taskId: current?.id ?? null };
   };
   // With the conversational driver on, the driver answers it (and offers the viewing); this stays its fallback.
   const driverOn = driverEnabled();
@@ -246,7 +254,7 @@ export async function handleTenantWhatsApp(input: {
   // not a pick of home #1 (deal-intro.ts). A new search or a home code still runs as one.
   const followUp = !isFresh(rest) && !readHomeRef(rest) ? await introFollowUpFor(profile.waPhone).catch(() => null) : null;
   if (followUp) {
-    const reply = await introTenantAnswer(followUp, rest, lang).catch(() => null);
+    const reply = await introTenantAnswer(followUp, rest, dealLang(lang)).catch(() => null);
     if (reply) {
       if (followUp.deal.taskId) await stampSeen(followUp.deal.taskId, input.msgId, followUp.deal.listingId);
       return { reply, taskId: followUp.deal.taskId };
@@ -259,7 +267,7 @@ export async function handleTenantWhatsApp(input: {
   if (viewed) {
     const verdict = readAfterViewing(rest);
     if (verdict || !asksForHome(rest)) {
-      const reply = await recordAfterViewing(viewed, verdict, rest, profile.waPhone ?? `+${digits}`, lang);
+      const reply = await recordAfterViewing(viewed, verdict, rest, profile.waPhone ?? `+${digits}`, dealLang(lang));
       if (viewed.taskId) await stampSeen(viewed.taskId, input.msgId, viewed.listingId);
       return { reply, taskId: viewed.taskId };
     }
@@ -392,7 +400,10 @@ export async function handleTenantWhatsApp(input: {
     // A bare yes / ok / 👍 under homes, with no question pending: which one? (It used to re-run the search.)
     if (!pick && !refHome && view && lastAgent(view)?.kind === "shortlist" && view.shortlist.length > 0 && isBareYes(rest)) {
       await stampSeen(current.id, input.msgId, 0);
-      return { reply: whichOneText(lang, Math.min(MAX_HOMES, view.shortlist.length)), taskId: current.id };
+      const sent = await sentLinesFor(digits, current.id);
+      const which = whichOneText(lang, Math.min(MAX_HOMES, view.shortlist.length));
+      // The same "which one?" twice reads as a machine: the second time it is a light follow-up, written for this chat.
+      return { reply: isRepeat(which, sent) ? await tenantNotice("followUp", {}, { phone: digits, taskId: current.id, lang, lastMessage: rest, sent }) : which, taskId: current.id };
     }
   }
 
@@ -455,7 +466,7 @@ export async function handleTenantWhatsApp(input: {
         input.onAnswering?.();
         const view = await loadTask(viewer, current.id);
         const shown = (view?.shortlist ?? []).slice(0, MAX_HOMES);
-        const facts = writerFacts({ lang, requirements: EMPTY_REQUIREMENTS, relaxed: [], shortlist: shown });
+        const facts = writerFacts({ lang: panelLocale(lang), requirements: EMPTY_REQUIREMENTS, relaxed: [], shortlist: shown });
         const samples: RwSample[] = [];
         const written = shown.length > 0 && (await canAnswer(lang).catch(() => false)) ? await writeHomeAnswer(text, facts, undefined, undefined, (x) => samples.push(x)).catch(() => null) : null;
         void noteRwSamples(current.id, samples);
@@ -466,7 +477,11 @@ export async function handleTenantWhatsApp(input: {
         }
         return { reply: written ?? unsureText(lang), taskId: current.id };
       }
-      const reply = kind === "check" ? whichOneText(lang, n) : kind === "visit" ? visitText(lang, n) : kind === "about" ? botText(lang, viewingRep()) : chatText(lang);
+      const sent = await sentLinesFor(digits, current.id);
+      let reply = kind === "check" ? whichOneText(lang, n) : kind === "visit" ? visitText(lang, n) : kind === "about" ? botText(lang, viewingRep()) : chatText(lang);
+      if (kind === "visit") reply = withFreeViewing(reply, lang, sent);
+      // Small talk and "which one?" never repeat a line already said in this chat: the follow-up is written fresh.
+      if ((kind === "chat" || kind === "check") && isRepeat(reply, sent)) reply = await tenantNotice("followUp", {}, { phone: digits, taskId: current.id, lang, lastMessage: text, sent });
       return { reply, taskId: current.id };
     }
   }

@@ -81,7 +81,7 @@ describe("quietSweep", () => {
 
   it("with no new home it asks the one question that unblocks the search", async () => {
     await quietSweep(now);
-    expect(sent[0]!.body).toMatch(/budget fixed/);
+    expect(sent[0]!.body).toMatch(/Did any of those homes work for you\?/);
     expect(events[0]![1]).toMatchObject({ note: "first follow-up sent: asked one question (budget), no reply yet" });
   });
 
@@ -90,7 +90,7 @@ describe("quietSweep", () => {
     state.set("quiet:t1", { at: ago(50).toISOString(), n: 1 });
     expect(await quietSweep(now)).toBe(1);
     expect(sent[0]).toMatchObject({ label: "tenant-quiet-nudge-2" });
-    expect(sent[0]!.body).toMatch(/No rush\. I'll keep an eye out.*Say the word anytime/);
+    expect(sent[0]!.body).toMatch(/leave it here for now.*Write any time/);
     expect(newHomesFor).not.toHaveBeenCalled();
     expect(state.get("quiet:t1")).toMatchObject({ n: 2 });
     expect(events[0]![1]).toMatchObject({ n: 2 });

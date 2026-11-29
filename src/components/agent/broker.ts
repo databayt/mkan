@@ -25,7 +25,8 @@ import { lastTenantAt, reachedAt, REASK_GAP_DAYS, TENANT_REACH, tenantActive, te
 import { askedOnLabel, viewingLabel } from "./deal-pure";
 import { ALERT_LABEL, inSendWindow, phoneKey, REST_DAYS, brokerRest, startOfKigaliDay } from "../../../scripts/wa/outbox-pure";
 import { answerStats, dueForNext, MAX_BROKERS_PER_HOME, nudgeDue, rankBrokers, SILENT_LOOKBACK_DAYS, type BrokerSignal } from "./broker-rank";
-import { availabilityMessage, brokerAnswerMessage, brokerNumber, needLines, needSummary, noReplyMessage, nudgeMessage, takenNextMessage, tenantStatedBudget, viewingRep, type BrokerHomeLine, type BrokerVoice } from "./broker-message";
+import { tenantNotice } from "./notice";
+import { availabilityMessage, brokerAnswerMessage, brokerNumber, needLines, needSummary, nudgeMessage, takenNextMessage, tenantStatedBudget, viewingRep, type BrokerHomeLine, type BrokerVoice } from "./broker-message";
 import { storedLang } from "./broker-read-pure";
 import { detectLang } from "./language";
 import { askLinkFor } from "./home-path";
@@ -634,11 +635,12 @@ async function tellWhatsAppTenants(tasks: AnsweredTask[], listingId: number, ans
   }
   // Dynamic: demand.ts imports this module.
   const { chatLink } = await import("./demand");
-  const messages = tasks.flatMap((t) => {
+  const messages = (await Promise.all(tasks.map(async (t) => {
     const to = t.profile?.waPhone;
     if (!to) return [];
     const link = chatLink(t.id, t.locale);
-    if (answer === "NO_REPLY") return tenantActive(t.messages, now) ? [{ kind: "TENANT_ALERT" as const, to, body: noReplyMessage(t.locale, titleIn(t, listingId), link), label: ALERT_LABEL.brokerAnswer }] : [];
+    // The broker's silence is told once, in the person's language and never as the chat's last words again (notice.ts).
+    if (answer === "NO_REPLY") return tenantActive(t.messages, now) ? [{ kind: "TENANT_ALERT" as const, to, body: await tenantNotice("brokerPending", { home: titleIn(t, listingId) }, { phone: to, taskId: t.id, locale: t.locale }), label: ALERT_LABEL.brokerAnswer }] : [];
     // A day or more after they last wrote: name the day they asked, and ask whether they're still looking.
     const askedOn = askedOnLabel(lastTenantAt(t.messages), now, t.locale === "ar" || t.locale === "rw" ? t.locale : "en");
     // A pick that is taken goes on at once to the next best homes, never "your other homes are here: <link>".
@@ -651,7 +653,7 @@ async function tellWhatsAppTenants(tasks: AnsweredTask[], listingId: number, ans
       }
     }
     return [{ kind: "TENANT_ALERT" as const, to, body: brokerAnswerMessage(t.locale, titleIn(t, listingId), answer === "AVAILABLE", link, canPick, undefined, askedOn), label: ALERT_LABEL.brokerAnswer }];
-  });
+  }))).flat();
   if (messages.length) await sendMessages(messages, `Broker answered home #${listingId}`);
   return false;
 }

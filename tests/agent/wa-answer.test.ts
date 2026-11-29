@@ -179,7 +179,7 @@ describe("one reply per burst (2026-11-22)", () => {
   it("the slow-reply rule still applies to the oldest unanswered line", async () => {
     const out = await answerTenantBurst("250720000045", [line("f1", "Mwiriwe", 20 * 60), line("f2", "inzu remera", 5)]);
     expect(out).toBe("sent");
-    expect(sendText.mock.calls[0]![1]).toMatch(/^Sorry for the slow reply/);
+    expect(sendText.mock.calls[0]![1]).toMatch(/^Mbabarira gutinda kugusubiza/);
   });
 });
 

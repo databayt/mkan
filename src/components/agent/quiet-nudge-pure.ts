@@ -16,6 +16,7 @@
  */
 import { HUMAN_HOLD_MS } from "../../../scripts/wa/tenant-pure";
 import { offerHomeLine, type ConfirmLang, type OfferHome } from "./deal-pure";
+import { phrase } from "./phrasebook-pure";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
 import type { AgentMessage, ShortlistItem } from "./types";
 
@@ -129,33 +130,9 @@ export function followUpMessage(lang: ConfirmLang, plan: FollowUpPlan): string {
         return one ? `${hi} A new one just came in that fits what you asked for: ${offerHomeLine(lang, a!)}. Want me to check it's free? Send ${code}.` : `${hi} Two new ones fit what you asked for:\n${list}\nWant me to check one is free? Send its code, like ${code}.`;
     }
   }
-  if (plan.kind === "ask") {
-    const budget = plan.ask === "budget";
-    switch (lang) {
-      case "ar":
-        return `${hi} ${budget ? "هل ميزانيتك ثابتة، أم تقدر تزيد قليلاً للمنزل المناسب؟ أخبرني بالرقم وأبحث من جديد." : "هل تقبل بمناطق قريبة أيضاً؟ اذكر واحدة وأبحث فيها."}`;
-      case "rw":
-        return `${hi} ${budget ? "Amafaranga yawe ni ayo gusa, cyangwa wakongeraho gato ku nzu nziza? Mbwira umubare ndebe bundi bushya." : "Waba wemera n'uduce twegereye? Vuga kimwe ndebe ho."}`;
-      case "fr":
-        return `${hi} ${budget ? "Votre budget est-il fixe, ou pourriez-vous monter un peu pour le bon logement ? Donnez-moi le chiffre et je relance la recherche." : "Accepteriez-vous aussi des quartiers voisins ? Nommez-en un et je cherche là-bas."}`;
-      case "sw":
-        return `${hi} ${budget ? "Je, bajeti yako ni kikomo, au unaweza kuongeza kidogo kwa nyumba inayokufaa? Niambie kiasi, nitatafuta tena." : "Je, maeneo ya karibu pia yanakufaa? Taja moja, nitatafuta huko."}`;
-      default:
-        return `${hi} ${budget ? "Is your budget fixed, or could you stretch a little for the right home? Tell me the number and I'll look again." : "Would you consider nearby areas too? Name one and I'll look there."}`;
-    }
-  }
-  switch (lang) {
-    case "ar":
-      return `${hi} لا استعجال. سأبقى منتبهاً لأي منزل يناسبك وأكتب لك إن ظهر واحد. أرسل لي متى شئت وأبحث من جديد.`;
-    case "rw":
-      return `${hi} Nta kwihuta. Nzakomeza kureba inzu ikubereye, nkwandikire niboneye imwe. Umbwire igihe cyose nzongera ndebe.`;
-    case "fr":
-      return `${hi} Rien ne presse. Je garde l'œil ouvert et je vous écris si un logement correspond. Écrivez-moi quand vous voulez et je relance la recherche.`;
-    case "sw":
-      return `${hi} Hakuna haraka. Nitaendelea kutafuta nyumba inayokufaa na nitakuandikia ikipatikana. Niambie wakati wowote, nitatafuta tena.`;
-    default:
-      return `${hi} No rush. I'll keep an eye out for homes that fit and write if one comes up. Say the word anytime and I'll look again.`;
-  }
+  // No new home to show: the phrasebook's light question (first nudge) or its soft close (second) — the same lines
+  // voice.ts writes fresh for this chat; this is the fixed version (2026-11-29).
+  return plan.kind === "ask" ? phrase("followUp", lang) : phrase("softClose", lang, {}, 1);
 }
 
 /** What the FYI line to Mkan's person says the line did ("followed up with 2 new Kabeza homes"). */

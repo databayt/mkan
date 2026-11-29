@@ -56,6 +56,16 @@ export function notWithUsText(lang: WaLang, area?: string | null): string {
       ? `Iyo nzu ntiragera iwacu. Dore izisa na yo i ${area}, kandi dushobora kubaza uwayishyize kuri TikTok.`
       : "Iyo nzu ntiragera iwacu, kandi dushobora kubaza uwayishyize kuri TikTok. Mbwira agace n'amafaranga ufite maze nkwereke ebyiri zisa na yo.";
   }
+  if (lang === "fr") {
+    return area
+      ? `Celui-ci n'est pas encore chez nous. Voici des logements proches à ${area}, et nous pouvons interroger cet agent pour vous.`
+      : "Celui-ci n'est pas encore chez nous, et nous pouvons interroger cet agent pour vous. Dites-moi le quartier et votre budget, je vous en montre 2 comme celui-ci.";
+  }
+  if (lang === "sw") {
+    return area
+      ? `Hiyo bado haipo kwetu. Hizi ni nyumba zinazofanana nayo ${area}, na tunaweza kumuuliza dalali huyo kwa ajili yako.`
+      : "Hiyo bado haipo kwetu, na tunaweza kumuuliza dalali huyo kwa ajili yako. Niambie eneo na bajeti yako nikuonyeshe mbili zinazofanana nayo.";
+  }
   return area
     ? `That one isn't with us yet. Here are some like it in ${area}, and we can ask that broker for you.`
     : "That one isn't with us yet, and we can ask that broker for you. Tell me the area and your budget and I'll show you 2 like it.";

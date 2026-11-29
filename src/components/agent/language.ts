@@ -61,10 +61,11 @@ const FR_STRONG = words(`
   cherche cherchons voudrais aimerais souhaite disponible disponibles encore svp plait accord beaucoup très tres
   aussi où quand oui quartier prix mois par sur cette ces mon ma mes votre vos qui que quoi pas rien avez avons
   peut puis pouvez visite visiter voir demain aujourd'hui ça pouvoir être avoir faire bien alors donc
-  voulez veuillez cordialement une des les du au aux lieu étage salle bain cuisine
+  voulez veuillez cordialement une des les du aux lieu étage salle bain cuisine
   jardin parking gardien électricité eau compris charges caution garantie
 `);
-const FR_WEAK = words("le la de un et il elle en ou");
+// "au" is French "to the" and Swahili "or": weak, so a Swahili sentence with two of them is not read as half French.
+const FR_WEAK = words("le la de un et il elle en ou au");
 const FR_ELISION = /\b(?:j|l|d|qu|n|c|s|m|t)['’](?=\p{L})/giu;
 const FR_ACCENT = /[éèêàùçôîâûëï]/i;
 
@@ -200,3 +201,6 @@ export function asksLanguage(text: string): Lang | null {
   for (const [lang, re] of ASK_PATTERNS) if (re.test(t)) return lang;
   return null;
 }
+
+/** A stored locale string ("en", "fr", "sw"… or anything) as a Lang: the one place an unknown value becomes English. */
+export const toLang = (v: unknown): Lang => (isLang(v) ? v : "en");

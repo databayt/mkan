@@ -10,6 +10,7 @@
  */
 import { awakeMs } from "./broker-rank";
 import type { DealLang } from "./deal-pure";
+import type { Lang } from "./language";
 
 /** Intros were to last until this many deals are paid (Abdout, 2026-11-07). */
 export const INTRO_CAP = 10;
@@ -84,7 +85,9 @@ export function termsAskMessage(v: { ref: string; title: string; tenants: number
  * To the tenant while the broker agrees the terms. `askedOn` (deal-pure.ts askedOnLabel): the yes
  * came a day or more after they last wrote — name the day, and ask whether they're still looking.
  */
-export function introPendingMessage(lang: DealLang, title: string, askedOn: string | null = null): string {
+export function introPendingMessage(lang: Lang, title: string, askedOn: string | null = null): string {
+  if (lang === "fr") return askedOn ? `Vous avez demandé ${title} le ${askedOn} : bonne nouvelle, il est toujours libre ! Si vous cherchez encore, nous demandons à l'agent de vous contacter, vous recevrez son numéro ici très bientôt.` : `Bonne nouvelle : ${title} est libre ! Nous demandons à l'agent de vous contacter, vous recevrez son numéro ici très bientôt.`;
+  if (lang === "sw") return askedOn ? `Uliuliza kuhusu ${title} tarehe ${askedOn}: habari njema, bado ipo! Ukiwa bado unatafuta, tunamwomba dalali awasiliane nawe, utapata namba yake hapa hivi karibuni.` : `Habari njema: ${title} ipo! Tunamwomba dalali awasiliane nawe, utapata namba yake hapa hivi karibuni.`;
   if (askedOn) {
     if (lang === "ar") return `سألت عن ${title} يوم ${askedOn}: خبر جيد، ما زال متاحاً! إن كنت ما زلت تبحث، نطلب الآن من الوسيط التواصل معك، وسنرسل لك رقمه هنا قريبًا.`;
     if (lang === "rw") return `Wabajije ibya ${title} ku itariki ya ${askedOn}: inkuru nziza, iracyahari! Niba ugishaka inzu, turimo gusaba umukomisiyoneri kukuvugisha, turaguha nimero ye hano vuba.`;
@@ -96,7 +99,9 @@ export function introPendingMessage(lang: DealLang, title: string, askedOn: stri
 }
 
 /** To the tenant: the broker's name and WhatsApp. */
-export function introTenantMessage(lang: DealLang, v: { title: string; ref: string; broker: string; phone: string }): string {
+export function introTenantMessage(lang: Lang, v: { title: string; ref: string; broker: string; phone: string }): string {
+  if (lang === "fr") return `${v.broker} vous fera visiter ${v.title} (${v.ref}). Écrivez-lui sur WhatsApp : ${v.phone}, en disant que Mkan vous envoie. La visite est gratuite. Dites-nous ici comment ça s'est passé.`;
+  if (lang === "sw") return `${v.broker} atakuonyesha ${v.title} (${v.ref}). Mwandikie WhatsApp: ${v.phone}, useme Mkan imekutuma. Kuiona ni bure. Tuambie hapa jinsi ilivyokwenda.`;
   if (lang === "ar")
     return `${v.broker} سيُريك ${v.title} (${v.ref}). راسله على واتساب: ${v.phone} — وقل له إن مكان أرسلك. المعاينة مجانية. أخبرنا هنا كيف سارت الأمور.`;
   if (lang === "rw")

@@ -151,7 +151,7 @@ describe("the language of the reply", () => {
     expect(pure.replyLanguageOf("hey Ai, stop sending me messages", "en")).toBe("English");
     expect(pure.replyLanguageOf("Mwiriwe", "rw")).toBe("Kinyarwanda");
     expect(pure.replyLanguageOf("مرحبا", "ar")).toBe("Arabic");
-    expect(pure.replyLanguageOf("Il n'y a rien de meublé à ce niveau ?", "en")).toBe("French");
+    expect(pure.replyLanguageOf("Il n'y a rien de meublé à ce niveau ?", "fr")).toBe("French");
     expect(pure.replyLanguageOf("Hello, I need a room", "en")).toBe("English");
   });
 });

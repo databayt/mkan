@@ -14,7 +14,9 @@ import { lastTenantAt } from "./broker-gate";
 import { testPhones } from "./broker-sends";
 import { dealEvent } from "./deal-event";
 import { newHomesFor } from "./follow-homes";
-import { replyLang, type Lang } from "./language";
+import { replyLang, toLang, type Lang } from "./language";
+import { tenantNotice } from "./notice";
+import { preferredLang } from "./prefer-lang";
 import { isPersonal } from "./personal";
 import { followUpBlock, followUpMessage, followUpNote, planFollowUp, QUIET_LABEL, QUIET_MAX_MS, quietKey, quietNudgeOn, quietVerdict, sentCount, type QuietState } from "./quiet-nudge-pure";
 import { coerceRequirements } from "./requirements";
@@ -66,14 +68,14 @@ export async function quietSweep(now = new Date()): Promise<number> {
     if (followUpBlock({ test: false, stopped: false, humanAt: null, personal: await isPersonal(digits).catch(() => true), now })) continue;
 
     // The tenant's own language: what they write (language.ts), else the chat's stored one.
-    const lang: Lang = replyLang(messages as { text?: string | null; role?: string }[], (["en", "rw", "fr", "ar", "sw"] as const).find((l) => l === t.locale) ?? "en");
+    const lang: Lang = (await preferredLang(to).catch(() => null)) ?? replyLang(messages as { text?: string | null; role?: string }[], toLang(t.locale));
     const brief = coerceRequirements(t.requirements);
     const homes = verdict === "first" ? await newHomesFor({ id: t.id, profileId: t.profileId, requirements: t.requirements, shortlist: t.shortlist }, 2) : [];
     const plan = planFollowUp(verdict, homes, { maxPrice: brief.maxPrice ?? null, area: !!(brief.neighbourhood || brief.neighbourhoods?.length || brief.district || brief.area) });
     // Recorded first: a failed send is not retried, a follow-up is never sent twice.
     const count = sentCount(state) + 1;
     await writeState(quietKey(t.id), { at: now.toISOString(), n: count } satisfies QuietState);
-    await sendMessages([{ kind: "TENANT_ALERT", to, body: followUpMessage(lang, plan), label: count === 1 ? QUIET_LABEL : `${QUIET_LABEL}-2` }], `Quiet tenant follow-up ${count} of 2`);
+    await sendMessages([{ kind: "TENANT_ALERT", to, body: plan.kind === "homes" ? followUpMessage(lang, plan) : await tenantNotice(plan.kind === "ask" ? "followUp" : "softClose", {}, { phone: to, taskId: t.id, lang, variant: count - 1 }), label: count === 1 ? QUIET_LABEL : `${QUIET_LABEL}-2` }], `Quiet tenant follow-up ${count} of 2`);
     await db.agentTask.update({ where: { id: t.id }, data: { updatedAt: now } }).catch(() => {});
     // An FYI for Mkan's person, never a task: what the line did, and that it is still on it.
     const home = shortlist.find((s) => s.availability === "confirmed" || s.availability === "asked") ?? shortlist[0];

@@ -24,8 +24,11 @@ import { scrubTitle } from "@/lib/redact";
 
 import { phoneKey } from "../../../scripts/wa/outbox-pure";
 import { ALERT_LABEL, inSendWindow } from "../../../scripts/wa/outbox-pure";
-import { agreementOf, sendDealSheet, setDealStatus } from "./deal";
-import { askedOnLabel, expectedShare, type DealLang } from "./deal-pure";
+import { agreementOf, sendDealSheet, setDealStatus, slotsAskLineFor } from "./deal";
+import { toLang, type Lang } from "./language";
+import { sentLinesFor } from "./notice";
+import { withFreeViewing } from "./phrasebook-pure";
+import { askedOnLabel, dealLang, expectedShare, type DealLang } from "./deal-pure";
 import { lastTenantAt, reachedAt, TENANT_REACH } from "./broker-gate";
 import { brokerSendMode } from "./broker-sends";
 import {
@@ -64,7 +67,7 @@ import { postSlackCard, sendMessages } from "./whatsapp";
 
 /** A WaState row gone (a Json column cannot hold a bare null). */
 const clearState = (key: string) => db.waState.deleteMany({ where: { key } });
-const langOf = (l: string | null | undefined): DealLang => (l === "ar" || l === "rw" ? l : "en");
+const langOf = (l: string | null | undefined): Lang => toLang(l);
 const variants = (phone: string) => [`+${phoneKey(phone)}`, phoneKey(phone)];
 const plus = (phone: string) => `+${phoneKey(phone)}`;
 
@@ -81,7 +84,7 @@ export async function introMode(): Promise<ConnectionMode> {
 
 /** `messages`, when the caller has them: a yes a day or more after the tenant last wrote names the day they asked. */
 type IntroTask = { id: string; locale: string; shortlist: unknown; messages?: unknown; profile: { waPhone: string | null } | null };
-type Pending = { taskId: string; phone: string; lang: DealLang; /** "27 Oct" when the yes came a day or more after they last wrote. */ askedOn?: string | null };
+type Pending = { taskId: string; phone: string; lang: Lang; /** "27 Oct" when the yes came a day or more after they last wrote. */ askedOn?: string | null };
 
 /**
  * The usual way for an intro that will not happen (the broker said no to Mkan's terms, or let them wait):
@@ -211,7 +214,12 @@ export async function startIntro(tasks: IntroTask[], listingId: number, answered
         `No YES in ${TERMS_WAIT_AWAKE_HOURS} daytime hours → the tenant gets the deal sheet and a person books the viewing.`,
     ).catch(() => {});
   const mine = tenants.find((t) => t.taskId === opts.replyTo);
-  return { started: true, reply: mine ? introPendingMessage(mine.lang, title, mine.askedOn) : null };
+  if (!mine) return { started: true, reply: null };
+  // The yes lands with the same two times the deal sheet offers (2026-11-29): the first is what a bare "yes" books, the
+  // free-viewing line goes once per chat. Never a bare "you'll get their number shortly" with no next step.
+  const slots = await slotsAskLineFor(mine.phone, mine.taskId, listingId, mine.lang).catch(() => null);
+  const body = [introPendingMessage(mine.lang, title, mine.askedOn), slots].filter(Boolean).join("\n");
+  return { started: true, reply: withFreeViewing(body, mine.lang, await sentLinesFor(mine.phone, mine.taskId)) };
 }
 
 async function homeTitle(listingId: number, tasks: { shortlist: unknown }[] = []): Promise<string> {
@@ -492,7 +500,7 @@ export async function introSweep(now = new Date()): Promise<number> {
           );
         }
       } else if (d.tenantPhone && !(await saidStop(d.tenantPhone))) {
-        await sendMessages([{ kind: "TENANT_ALERT", to: d.tenantPhone, body: followUpTenantMessage(lang, mark, title), label: fuTenantLabel(mark, d.id) }], `Intro follow-up → tenant (home #${d.listingId})`);
+        await sendMessages([{ kind: "TENANT_ALERT", to: d.tenantPhone, body: followUpTenantMessage(dealLang(lang), mark, title), label: fuTenantLabel(mark, d.id) }], `Intro follow-up → tenant (home #${d.listingId})`);
       }
       await db.deal.update({ where: { id: d.id }, data: { introFollowUps: { push: mark } } });
       n += 1;

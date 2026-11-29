@@ -30,15 +30,15 @@ export async function preferredLang(who: Whom): Promise<Lang | null> {
   return (await readPref(who))?.lang ?? null;
 }
 
-/** Take the person's own words into account; returns the language to answer in now. Call once per inbound message. */
-export async function notePersonWords(address: string, text: string): Promise<Lang> {
+/** Take the person's own words into account; returns the language to answer in now. Call once per inbound message. `locale`: the chat's own, the last resort when nothing is stored and the words say nothing. */
+export async function notePersonWords(address: string, text: string, locale?: string | null): Promise<Lang> {
   try {
     const prev = await readPref(address);
     const next = noteWords(prev, text);
     if (next && next !== prev) for (const a of await addressesOf(address)) await mutateState<unknown>(key(a), null, () => next);
-    return resolveLang({ pref: next ?? prev, text });
+    return resolveLang({ pref: next ?? prev, text, locale });
   } catch {
-    return resolveLang({ text });
+    return resolveLang({ text, locale });
   }
 }
 

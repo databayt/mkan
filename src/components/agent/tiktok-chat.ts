@@ -16,8 +16,10 @@ import { cleanHandle, dmReply, turnOf, ttDigits, type TtLine } from "./tiktok-ch
 import { homeForVideoId } from "./tiktok-link";
 import { handleTenantWhatsApp, silenceTenant } from "./whatsapp-chat";
 import { postSlackCard } from "./whatsapp";
-import { saidJustNow, startText, stopConfirmText, stoppedAt, tenantDecision, textHash, type Sent } from "../../../scripts/wa/tenant-pure";
-import { waLang } from "./whatsapp-format";
+import { saidJustNow, stoppedAt, tenantDecision, textHash, type Sent } from "../../../scripts/wa/tenant-pure";
+import { langFor } from "./prefer-lang";
+import { phrase } from "./phrasebook-pure";
+import { startLine } from "./tenant-lines-pure";
 
 export type TtResult = { reply: string | null; why?: string; taskId?: string | null; /** What to `ack` once the reply is typed. */ ackId?: string };
 
@@ -62,15 +64,16 @@ export async function answerTikTok(input: { handle: string; lines: TtLine[] }): 
       phoneRepliesLastHour: 0,
       lineRepliesLastHour: 0,
     });
-    const lang = waLang(turn.text);
+    // Read only: handleTenantWhatsApp notes the words once per message (a second note would count one message twice).
+    const lang = await langFor({ address: digits, text: turn.text });
     if (decision === "stop") {
       await addToList("tenant-stop", digits);
       await silenceTenant(phone);
-      return held(turn.msgId, stopConfirmText(lang), claim.tries);
+      return held(turn.msgId, phrase("stopConfirm", lang), claim.tries);
     }
     if (decision === "start") {
       await removeFromList("tenant-stop", digits);
-      return held(turn.msgId, startText(lang), claim.tries);
+      return held(turn.msgId, startLine(lang), claim.tries);
     }
     if (decision !== "answer") {
       await settleMessage(turn.msgId);

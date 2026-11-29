@@ -74,9 +74,9 @@ describe("replyLang", () => {
 });
 
 describe("waLang delegates and keeps its return type", () => {
-  it("never returns fr or sw", () => {
-    expect(waLang("J'aimerais savoir si c'est meublé ?")).toBe("en");
-    expect(waLang("Habari, nataka nyumba")).toBe("en");
+  it("returns every language the line speaks — French and Swahili are not English", () => {
+    expect(waLang("J'aimerais savoir si c'est meublé ?")).toBe("fr");
+    expect(waLang("Habari, nataka nyumba")).toBe("sw");
     expect(waLang("Iyo apartment ya 120k ndayishaka")).toBe("rw");
     expect(waLang("Mwaramutse, nashakaga icyumba")).toBe("rw");
     expect(waLang("kimironko", "rw")).toBe("rw");
