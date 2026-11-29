@@ -9,6 +9,7 @@ import type { HomeType, MustHave, Requirements } from "./requirements";
 import { longStayCost, monthlyRent, shortStayCost, type CostEstimate, type PricedHome } from "./cost";
 import { inArea, inNeighbourhood, neighbourhoodNamed } from "./areas";
 import { recencyPoints } from "./recency-pure";
+import { tierRankPoints, type Tier } from "@/lib/trust/broker-score-pure";
 
 /** Standalone homes with their own compound. */
 const COMPOUND_TYPES = new Set(["Villa", "Townhouse", "Cottage"]);
@@ -64,6 +65,8 @@ export interface Candidate extends PricedHome {
   title?: string | null;
   /** When the ad was posted (the TikTok post date, else when Mkan first saw it): fresh ads rank first (recency-pure.ts). */
   adAt?: Date | null;
+  /** The best reliability tier among the home's brokers (src/lib/trust/broker-score-pure.ts); null/absent = not rated. */
+  brokerTier?: Tier | null;
 }
 
 /**
@@ -128,7 +131,9 @@ export type ReasonKey =
   | "unfurnished"
   | "homeType"
   | "waterIncluded"
-  | "noCommission";
+  | "noCommission"
+  /** The home's price check says good_deal (below the 80% range, not the too-good tail): set by the driver, never by ranking. */
+  | "goodPrice";
 
 export interface Ranked {
   id: number;
@@ -504,6 +509,8 @@ export function scoreCandidate(c: Candidate, r: Requirements, dupes = 0, now = n
     reasons.push("confirmed");
     score += 20;
   }
+  // A reliable broker breaks ties: Gold +6, Silver +3 (TIER_RANK_POINTS), far under a confirmed-free home (+20).
+  score += tierRankPoints(c.brokerTier);
   if (r.maxUpfront && cost.total > r.maxUpfront) {
     reasons.push("upfrontOver");
     score -= 25;

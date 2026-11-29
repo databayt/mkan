@@ -48,6 +48,7 @@ import type { Viewer } from "./profile";
 import { checkText, homeLines, homeMedia, isLanguageNeutral, MAX_HOMES, panelLocale, readHomeRef, type CheckOutcome, type HomeMedia, type WaLang } from "./whatsapp-format";
 import { offerSlots } from "./viewing-loop";
 import { noteRwSamples, writerFacts } from "./writer";
+import { noteFacts, priceNotesFor, priceToolResult, type PriceNote } from "./price-tool";
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -188,6 +189,8 @@ interface Turn {
   /** This turn's search found nothing within the budget. */
   noMatch: boolean;
   saved: boolean;
+  /** This turn's price checks of the candidates (price-tool.ts): a range and n, "good price" only for a real good_deal. */
+  prices: Map<number, PriceNote>;
   events: [EventKind, StepStatus, Record<string, unknown>][];
 }
 
@@ -255,6 +258,7 @@ function candidateFacts(items: ShortlistItem[], t: Turn) {
     ask_broker: facts[i]?.askBroker ?? [],
     confirmed_free: s.availability === "confirmed",
     broker_check: brokerCheckOf(t.verified.get(s.id)?.outcome, s.availability),
+    ...(t.prices.get(s.id) ? { price_for_area: noteFacts(t.prices.get(s.id)!) } : {}),
   }));
 }
 
@@ -307,6 +311,9 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
   const plan = nothing ? lowBudgetPlan(t.priorNoMatch, over.length) : "none";
   if (nothing) t.noMatch = true;
   t.pool = new Map((plan === "offer-closest" ? over.map((o) => o.item) : ordered.slice(0, 5)).map((s) => [s.id, s]));
+  // A rough price check of each candidate: "a good price for the area" is a reason only when it is a real good_deal.
+  t.prices = await priceNotesFor([...t.pool.values()]);
+  for (const [id, s] of t.pool) if (t.prices.get(id)?.verdict === "good_deal" && !t.prices.get(id)!.tooGood && !s.reasons.includes("goodPrice")) t.pool.set(id, { ...s, reasons: [...s.reasons, "goodPrice"] });
   // The best few are asked before any is shown (inside the broker caps): the tenant is told it is being checked.
   // Only a real brief (an area or a budget) earns a broker's time; small talk never does.
   if (t.pool.size && hasRealBrief(t.requirements)) await verifyTop(t, [...t.pool.values()].filter((s) => s.availability !== "rented")).catch((err) => console.warn(`[driver] ${t.taskId} pre-verify: ${(err as Error).message}`));
@@ -397,6 +404,23 @@ function answerTool(t: Turn, input: Record<string, unknown>) {
     confirmed_free_by_broker: f.confirmed,
     photos: "the photos were sent with the list; the viewing shows everything",
   };
+}
+
+async function priceTool(t: Turn, input: Record<string, unknown>) {
+  const home = typeof input.home_number === "number" ? homeByNumber(t, input.home_number) : null;
+  if (typeof input.home_number === "number" && !home) return { error: "no such home in the latest list" };
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  const price = num(input.price);
+  const res = await priceToolResult({
+    home: home ? { id: home.id, title: home.title, cost: { period: home.cost.period, headline: home.cost.headline } } : null,
+    price: price && price > 0 ? Math.round(price) : null,
+    area: typeof input.area === "string" ? input.area : null,
+    bedrooms: num(input.bedrooms),
+    homeType: typeof input.home_type === "string" ? input.home_type : null,
+    lang: t.lang,
+  });
+  t.events.push(["reply_written", "done", { tool: "price_check", home: input.home_number ?? null, ok: !("unavailable" in res) }]);
+  return res;
 }
 
 const OUTCOME_FOR_MODEL: Record<string, string> = {
@@ -560,6 +584,8 @@ async function exec(t: Turn, name: string, input: Record<string, unknown>): Prom
       return showTool(t, input);
     case "answer_from_listing":
       return answerTool(t, input);
+    case "price_check":
+      return priceTool(t, input);
     case "check_availability":
       return checkTool(t, input);
     case "offer_viewing_slots":
@@ -644,6 +670,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       priorNoMatch: (before.findLast((m) => m.role === "agent") as (DriverNote & { role: string }) | undefined)?.noMatch === true,
       noMatch: false,
       saved: false,
+      prices: new Map(),
       events: [],
     };
     // What a tap on a home's code carries (its own place, size and price) and what the rules read in this

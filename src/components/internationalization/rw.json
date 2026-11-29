@@ -5557,7 +5557,8 @@
         "unfurnished": "Nta bikoresho",
         "homeType": "Ubwoko wasabye",
         "waterIncluded": "Amazi ari mu bukode",
-        "noCommission": "Nta komisiyo"
+        "noCommission": "Nta komisiyo",
+        "goodPrice": "Igiciro cyiza ugereranyije n'agace"
       },
       "asked": "Twabajije komisiyoneri — dutegereje igisubizo",
       "rented": "Yakodeshejwe — ntikiboneka",
@@ -5641,7 +5642,21 @@
       "askChecking": "Twabyakiriye. Mkan irimo gusuzuma iyi nzu na komisiyoneri kandi izakwandikira kuri WhatsApp.",
       "askNoBroker": "Mkan ntishoboye kubona komisiyoneri w'iyi nzu ubu. Gerageza indi nzu, cyangwa ubwire Mkan icyo wahindura ishake izindi.",
       "checkWords": "Ese inzu {ref} iracyahari? Mbarize.",
-      "brokerAnswerHintPerson": "Ohereza ubutumwa bufunguka, umuntu wo muri Mkan abaze komisiyoneri. Igisubizo kizakugeraho kuri WhatsApp, kandi ni ubuntu."
+      "brokerAnswerHintPerson": "Ohereza ubutumwa bufunguka, umuntu wo muri Mkan abaze komisiyoneri. Igisubizo kizakugeraho kuri WhatsApp, kandi ni ubuntu.",
+      "priceCheck": {
+        "title": "Igenzura ry'igiciro",
+        "good_deal": "Igiciro cyiza",
+        "fair": "Igiciro gikwiye",
+        "above": "Kiri hejuru",
+        "rangeN": "Amazu asa nayo hafi akodeshwa {range} (amazu {n})",
+        "rangeArea": "Amazu nk'iyi muri ako gace akenshi akodeshwa {range}",
+        "tooGood": "Iri hasi cyane ugereranyije n'amazu asa nayo: baza broker impamvu",
+        "note": "Ni igereranya rya hafi rishingiye ku mazu asa nayo, ntabwo ari agaciro nyakuri."
+      },
+      "trust": {
+        "checkedToday": "Yagenzuwe uyu munsi",
+        "freeViewing": "Kureba ni ubuntu · umuntu wa Mkan arakwakira · ntukishyure utarabona inzu"
+      }
     },
     "entry": "Baza umukozi w'ubukode",
     "broker": {
@@ -7174,6 +7189,19 @@
         "moved": "→ WhatsApp",
         "noWords": "—"
       }
+    },
+    "pricing": {
+      "title": "Ibiciro",
+      "sub": "Icyitegererezo cy'ubukode bukwiye: intera gusa, ntabwo ari umubare umwe",
+      "mdape": "Ikosa risanzwe ku mazu mashya",
+      "within20": "Amazu mashya ari muri 20% y'igereranya",
+      "coverage": "Amazu mashya ari mu ntera ya 80%",
+      "homes": "Amazu ari mu cyitegererezo",
+      "areas": "Amazu menshi ku gace",
+      "trained": "Igihe giheruka kwiga",
+      "homesN": "Amazu {n}",
+      "months": "Amezi y'amatangazo",
+      "note": "Icyitegererezo gikosa hafi kimwe cya gatatu, bityo abakodesha babona intera n'umubare w'amazu iyishingiyeho."
     }
   },
   "tt": {

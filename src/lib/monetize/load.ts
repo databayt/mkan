@@ -26,6 +26,8 @@ import { pathToMoney, type PathView } from "./path";
 import { SETUP_STATE_KEY, type SetupState } from "./setup";
 import { loadInbound } from "./inbound";
 import type { InboundOverview } from "./inbound-pure";
+import { loadPriceModel } from "@/lib/pricing/price-check";
+import { pricingCard, type PricingCard } from "@/lib/pricing/model-card-pure";
 
 /**
  * Everything /monetize shows, read in one pass.
@@ -87,6 +89,8 @@ export interface MonetizeOverview {
   reach?: ReachView | null;
   /** The people who reach us, web alone and WhatsApp alone (inbound-pure.ts). Null = unreadable. */
   inbound?: InboundOverview | null;
+  /** The price model's holdout numbers (model-card-pure.ts); null until a model is saved. */
+  pricing?: PricingCard | null;
   /** Mkan's business setup, ticked by Abdout on /monetize (setup.ts; WaState `mkan-setup`). */
   setup?: SetupState | null;
   /** Direct intros until INTRO_CAP deals are paid, then Mkan in the middle (deal-intro.ts). */
@@ -458,6 +462,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
 
   // The cards' numbers ride in the cached overview (60 s); a failed read hides the cards, not the page.
   const inbound = await loadInbound(new Date(now)).catch(() => null);
+  const pricing = await loadPriceModel(db).then(pricingCard).catch(() => null);
 
   return {
     days,
@@ -494,6 +499,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
     firstShare,
     score,
     inbound,
+    pricing,
     reach: reachOf(postPoints(byBlock("post")), now),
     setup: (setupRow?.value as SetupState | null | undefined) ?? {},
     // The cap the line itself reads (MKAN_INTRO_CAP; 0 = Mkan in the middle from the first deal).

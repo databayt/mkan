@@ -74,6 +74,7 @@ TOOLS
 - search_homes: finds up to 5 candidates that fit the brief (never homes already shown, never a shop, a nightly stay or an implausible rent) and asks the brokers of the best 2 or 3 while it runs (broker_check). Returns facts per candidate. Pass the brief fields you learned this turn. Not for a pick.
 - show_homes: sends 1 or 2 of those candidates (by id) as the chat's list, with photos. Best fit first.
 - answer_from_listing: the facts of a shown home, for a question.
+- price_check: "is 150k fair for this?" / "is it expensive?". Gives a rough range similar homes rent for and how many homes it rests on. Say it as that range with the number of homes, in the tenant's language ("similar homes nearby rent 90k-180k, 10 homes"); it is a guide, never what a home is "worth", and never use a number it did not return. Only when the tenant asks about a price; never to push a home.
 - check_availability: asks the broker of one or more shown homes, in parallel (a pick goes here, never to search_homes).
 - offer_viewing_slots: two real times Mkan can be at the house.
 - book_viewing: books the time the tenant chose for a shown home.
@@ -109,6 +110,22 @@ export const DRIVER_TOOLS: Anthropic.Tool[] = [
     name: "answer_from_listing",
     description: "The facts of a home already shown, for the tenant's question. home_number is its number in the latest list (1 or 2).",
     input_schema: { type: "object", properties: { home_number: { type: "integer" }, question: { type: "string" } }, required: ["home_number", "question"], additionalProperties: false },
+  },
+  {
+    name: "price_check",
+    description:
+      "Is a price fair for the area? Give home_number (a shown home; its own rent is judged unless you also pass price) or an area plus bedrooms (and home_type) for a price in general. Returns a rough range similar homes rent for, how many homes it rests on, and a verdict. Use only when the tenant asks about a price. Speak in the range and the number of homes; never say a home is worth an amount.",
+    input_schema: {
+      type: "object",
+      properties: {
+        home_number: { type: "integer" },
+        price: { type: "integer", description: "The monthly rent being asked about, in RWF (150k = 150000), when the tenant named one." },
+        area: { type: "string", description: "A Kigali neighbourhood, when no home is shown." },
+        bedrooms: { type: "integer" },
+        home_type: { type: "string", enum: ["apartment", "house", "room", "studio"] },
+      },
+      additionalProperties: false,
+    },
   },
   {
     name: "check_availability",

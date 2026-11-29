@@ -80,6 +80,14 @@ at the end of this file and as the sprint lesson; keep the winner as the default
 9. **Sound.** Keep the broker's sound with spoken numbers muted, or test a Commercial Music Library
    track (business accounts may only use that library).
 10. **Trust line.** "Checked by Mkan: real home, real price, free viewing" on the end card.
+14. **"Guess the rent" series** (docs/engage.md). Our weakest numbers are comments (about 0.2%) and interaction
+    (about 2.2%). Post a home with its details but not its price on screen, ask "What is the rent? Guess in the
+    comments", and reveal the next day: the rent, and the area range from `priceCheck` ("similar homes in Gikondo
+    rent 90k-190k, 10 homes"; ranges only, never "worth X"). Rules: only a home a broker confirmed free in the last
+    72 h (the reveal must stay true), the reveal quotes the broker's real ask, and no reply to a comment goes
+    out automatically. Two posts a week, so it never crowds the daily homes. Text and the standing task only:
+    nothing here posts by itself. Metric: comments per 1,000 views and interaction rate on the series' posts
+    against the other posts of the same week; keep if comments per 1,000 views at least double over 10 posts, drop below 1.5x.
 
 ## Rules
 

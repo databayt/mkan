@@ -5557,7 +5557,8 @@
         "unfurnished": "Unfurnished",
         "homeType": "The home you asked for",
         "waterIncluded": "Water included",
-        "noCommission": "No commission"
+        "noCommission": "No commission",
+        "goodPrice": "Good price for the area"
       },
       "asked": "Asked the broker — waiting for an answer",
       "rented": "Rented — no longer available",
@@ -5641,7 +5642,21 @@
       "askChecking": "Got it. Mkan is checking this home with the broker and will message you on WhatsApp.",
       "askNoBroker": "Mkan can't reach this home's broker right now. Try another home, or tell Mkan what to change and it will find more.",
       "checkWords": "Check {ref} for me",
-      "brokerAnswerHintPerson": "Send the message that opens, and someone at Mkan checks with the broker. The answer comes to you on WhatsApp, and it's free."
+      "brokerAnswerHintPerson": "Send the message that opens, and someone at Mkan checks with the broker. The answer comes to you on WhatsApp, and it's free.",
+      "priceCheck": {
+        "title": "Price check",
+        "good_deal": "Good price",
+        "fair": "Fair price",
+        "above": "On the high side",
+        "rangeN": "Similar homes nearby rent {range} ({n} homes)",
+        "rangeArea": "Homes like this in the area usually rent {range}",
+        "tooGood": "Far below similar homes: ask the broker why",
+        "note": "A rough guide from similar homes, not a valuation."
+      },
+      "trust": {
+        "checkedToday": "Checked today",
+        "freeViewing": "Free viewing · someone from Mkan meets you · never pay before you see it"
+      }
     },
     "entry": "Ask the rental agent",
     "broker": {
@@ -7174,6 +7189,19 @@
         "moved": "→ WhatsApp",
         "noWords": "—"
       }
+    },
+    "pricing": {
+      "title": "Pricing",
+      "sub": "Fair-rent model: ranges only, never a single number",
+      "mdape": "Typical miss on newest homes",
+      "within20": "New homes within 20% of the estimate",
+      "coverage": "New homes inside the 80% range",
+      "homes": "Homes in the model",
+      "areas": "Most homes by area",
+      "trained": "Last trained",
+      "homesN": "{n} homes",
+      "months": "Months of ads",
+      "note": "The model misses by about a third, so tenants see a range and how many homes it rests on."
     }
   },
   "tt": {

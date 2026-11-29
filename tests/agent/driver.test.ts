@@ -302,7 +302,7 @@ describe("spend", () => {
 
 describe("the tools the model gets", () => {
   it("are the seven of the plan, each with a closed schema", () => {
-    expect(pure.DRIVER_TOOLS.map((t) => t.name)).toEqual(["update_brief", "search_homes", "show_homes", "answer_from_listing", "check_availability", "offer_viewing_slots", "book_viewing"]);
+    expect(pure.DRIVER_TOOLS.map((t) => t.name)).toEqual(["update_brief", "search_homes", "show_homes", "answer_from_listing", "price_check", "check_availability", "offer_viewing_slots", "book_viewing"]);
     for (const t of pure.DRIVER_TOOLS) expect((t.input_schema as { additionalProperties?: boolean }).additionalProperties).toBe(false);
   });
   it("the prompt carries the product rules", () => {

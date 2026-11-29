@@ -16,6 +16,8 @@ import type { ShortlistItem } from "./types";
 import { brokerAnswers } from "./broker";
 import { AREAS, boxAround, NEIGHBOURHOOD_RADIUS_KM, neighbourhoodNamed } from "./areas";
 import { scrubTitle } from "@/lib/redact";
+import { bestTier, loadTierBook } from "@/lib/trust/broker-stats";
+import type { Tier } from "@/lib/trust/broker-score-pure";
 
 const MAX_CANDIDATES = 400;
 /**
@@ -173,6 +175,7 @@ type CandidateRow = Prisma.ListingGetPayload<{ select: typeof CANDIDATE_SELECT }
 /** Rows → what ranking reads: homes a broker said are taken drop out, a broker's yes becomes a confirmation. */
 async function toCandidates(rows: CandidateRow[]): Promise<Candidate[]> {
   const answers = await brokerAnswers(rows.map((row) => row.id));
+  const tiers = await tiersFor(rows.map((row) => row.id));
   return rows
     .filter((row) => answers.get(row.id)?.status !== "RENTED")
     .map((row) => ({
@@ -214,7 +217,28 @@ async function toCandidates(rows: CandidateRow[]): Promise<Candidate[]> {
     // Imports stamp lastAvailabilityConfirmedAt at scrape time, so it is not
     // a confirmation. Only a broker's answer sets this.
     confirmedAt: answers.get(row.id)?.status === "AVAILABLE" ? answers.get(row.id)!.at : null,
+    brokerTier: tiers.get(row.id) ?? null,
   }));
+}
+
+/** The best broker tier per home (a ranking tie-break, never a filter): empty when the read fails. */
+async function tiersFor(ids: number[]): Promise<Map<number, Tier>> {
+  const out = new Map<number, Tier>();
+  if (ids.length === 0) return out;
+  try {
+    const book = await loadTierBook(db);
+    if (book.byUser.size === 0) return out;
+    const links = await db.listingBroker.findMany({ where: { listingId: { in: ids } }, select: { listingId: true, userId: true } });
+    const byHome = new Map<number, string[]>();
+    for (const l of links) byHome.set(l.listingId, [...(byHome.get(l.listingId) ?? []), l.userId]);
+    for (const [id, users] of byHome) {
+      const t = bestTier(users, book);
+      if (t) out.set(id, t);
+    }
+  } catch {
+    // No tier, no boost.
+  }
+  return out;
 }
 
 /**
