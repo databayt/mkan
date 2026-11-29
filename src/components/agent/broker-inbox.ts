@@ -37,6 +37,8 @@ import { answerTerms, introBrokerUpdate, introReplyFor } from "./deal-intro";
 import { readViewingTime, viewingLabel } from "./deal-pure";
 import { brokerViewingReply, noteMeetingPlace, type ViewingReply } from "./viewing-loop";
 import { readState, writeState } from "./wa-state";
+import { BRIEF_OFFER_KIND, brokerOfferLine, isBriefLabel, readsAsOffer, type BriefOfferPayload } from "./brief-pure";
+import { sendMessages } from "./whatsapp";
 
 /** An ask is still being answered this long after it went out. */
 const ASK_WINDOW_MS = 72 * 3_600_000;
@@ -448,6 +450,27 @@ async function answerAvailabilityAsk(read: Read, phone: string, text: string, ha
   return { kind: "none" };
 }
 
+/**
+ * A broker offered a home to a brief (brief-pure.ts): one AgentEvent on the tenant's chat — what /monetize counts as
+ * `briefsWithOffer` — and one line to the tenant, labelled as the broker's word and never as verified Mkan data. A broker's
+ * second message about the same brief adds nothing: one line per broker per brief.
+ */
+async function offerToTenant(
+  ask: { tenantRequestId: string | null; broker: { id: string } | null; tenantRequest: { taskId: string; phone: string | null; locale: string } | null },
+  offered: BriefOfferPayload["offered"],
+): Promise<void> {
+  if (!ask.tenantRequest || !ask.broker || !ask.tenantRequestId) return;
+  const { taskId, phone, locale } = ask.tenantRequest;
+  const label = `brief-offer:${ask.broker.id}`;
+  const told = await db.outboundMessage.count({ where: { tenantRequestId: ask.tenantRequestId, label } });
+  if (told > 0) return;
+  const payload: BriefOfferPayload = { brief: true, briefId: ask.tenantRequestId, brokerId: ask.broker.id, offered: { ...offered, text: offered.text.slice(0, 300) } };
+  await appendTaskEvent(taskId, BRIEF_OFFER_KIND, "done", payload as unknown as Record<string, unknown>);
+  if (!phone) return;
+  const lang = locale === "ar" || locale === "rw" ? locale : "en";
+  await sendMessages([{ kind: "TENANT_ALERT", to: phone, body: brokerOfferLine(lang, offered), label, tenantRequestId: ask.tenantRequestId }], "Brief → a broker offered a home");
+}
+
 /** The reply to a no-home ask: a home, a question back, or photos still missing their price. */
 async function answerDemandAsk(brokerId: string, text: string, photoUrls: string[], at: Date): Promise<InboxAction> {
   const r: BrokerReply = parseBrokerReply(text);
@@ -462,17 +485,19 @@ async function answerDemandAsk(brokerId: string, text: string, photoUrls: string
     orderBy: { sentAt: "desc" },
     select: {
       id: true,
+      label: true,
       tenantRequestId: true,
       broker: { select: { id: true, name: true, userId: true, phones: true, visitFee: true } },
       tenantRequest: { select: { id: true, taskId: true, requirements: true, locale: true, phone: true, matchedListingIds: true, status: true, expiresAt: true } },
     },
-  })) as (AskForHome & { tenantRequestId: string | null; broker: AskForHome["broker"] & { visitFee: number | null } }) | null;
+  })) as (AskForHome & { label: string | null; tenantRequestId: string | null; broker: AskForHome["broker"] & { visitFee: number | null } }) | null;
 
   if (ask?.tenantRequest && ask.broker) {
     const wanted = mergeRequirements(EMPTY_REQUIREMENTS, coerceRequirements(ask.tenantRequest.requirements));
     const price = r.price;
     if (price != null && (isOffer(r) || photoUrls.length > 0)) {
       const place = r.place ?? wanted.neighbourhood ?? (wanted.district ? wanted.district.charAt(0) + wanted.district.slice(1).toLowerCase() : "Kigali");
+      const brief = isBriefLabel(ask.label);
       const res = await createBrokerHome(ask, {
         priceMonth: price,
         bedrooms: r.bedrooms ?? wanted.bedrooms ?? 1,
@@ -483,9 +508,18 @@ async function answerDemandAsk(brokerId: string, text: string, photoUrls: string
         homeType: wanted.homeType ?? undefined,
         viewingFee: r.visitFee ?? ask.broker.visitFee ?? undefined,
         photoUrls,
-      });
-      if (res.ok) return { kind: "home", listingId: res.listingId, matched: res.matched };
+      }, { quiet: brief });
+      if (res.ok) {
+        if (brief) await offerToTenant(ask, { place, bedrooms: r.bedrooms ?? wanted.bedrooms ?? null, priceMonth: price, link: null, text }).catch((err) => console.warn(`[agent] brief offer: ${(err as Error).message}`));
+        return { kind: "home", listingId: res.listingId, matched: res.matched };
+      }
       return { kind: "none" };
+    }
+    // A brief's answer that is only a link, a video or photos (no rent yet): counted as an offer and put to the tenant as
+    // the broker's word; the one "what's the rent, and where?" below still asks for the rest.
+    if (isBriefLabel(ask.label)) {
+      const offer = readsAsOffer(text, photoUrls.length, r);
+      if (offer) await offerToTenant(ask, { place: r.place, bedrooms: r.bedrooms, priceMonth: r.price, link: offer.link, text }).catch((err) => console.warn(`[agent] brief offer: ${(err as Error).message}`));
     }
     const label = r.question ? "auto-answer" : photoUrls.length ? "auto-photos" : null;
     if (label) {

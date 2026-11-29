@@ -55,9 +55,22 @@
     close); never after STOP, within 12 h of Abdout typing, in a personal chat, or to a team number. The feed line is an FYI.
   - After the viewing: liked → terms + "which day to sign?" and the broker is told; the day they name is asked of the
     broker; not → the next best homes. His words (signed / paid / lost) still override.
-- **Owed:** the broker agent calls `settleViewingTime({by:"broker", …})` after recording an availability yes with a time;
+- **Owed:** ~~the broker agent calls `settleViewingTime({by:"broker", …})` after recording an availability yes with a time~~ (done:
+  `broker-inbox.ts handTime`, since 372acd0e; pinned by `tests/agent/broker-yes-time.test.ts` on 2026-11-29);
   the driver agent's `book_viewing` already goes through `proposeViewing` (now `settleViewingTime`); fr/sw native review of
   the new strings; deploy.
+
+## 2026-11-29 — Fresh homes, responsive brokers, a demand-led brief (not committed, not deployed)
+
+- **Why:** 11-15 to 11-29: 27 broker availability asks, 0 "available" (8 taken, 15 silent). The median home was ~10 days
+  old when asked while 61 fresh ones landed in 3 days; 23 of 33 brokers ever answered.
+- **Built:** `recency-pure.ts` (ad-age points in `rank.ts`: ≤3 d +14, 4–7 d +6, >14 d −25; the newest 100 monthly ads always
+  reach ranking; a duplicate group keeps its freshest ad; pre-verify `preverifyTargets` = fresh first, then the broker's answer
+  rate, never a broker with 3+ sent asks and 0 answers, `broker.ts brokerQualityFor`); `brief-pure.ts` + `brief.ts` (one batched
+  BROKER_ASK to ≤5 responsive brokers of the area when a real brief has <2 confirmed homes, through the outbox with every gate;
+  a broker's offer becomes a lead and one line to the tenant, labelled as the broker's word); `broker-inbox.ts` reads a brief's
+  reply (priced home, link, video or photos). Counts: `briefCounts` (events `broker_contact_started` / `broker_replied`, `brief: true`).
+- **Owed:** deploy; watch `briefsSent` / `briefsWithOffer` for a week; fr/sw review of the brief and offer lines.
 
 ## 2026-11-21 — The chat funnel: sell a viewing, not a list
 

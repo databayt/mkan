@@ -8,6 +8,7 @@ import { KIGALI_ZONE_BY_SLUG, zoneWithin } from "@/lib/geo/kigali-zones";
 import type { HomeType, MustHave, Requirements } from "./requirements";
 import { longStayCost, monthlyRent, shortStayCost, type CostEstimate, type PricedHome } from "./cost";
 import { inArea, inNeighbourhood, neighbourhoodNamed } from "./areas";
+import { recencyPoints } from "./recency-pure";
 
 /** Standalone homes with their own compound. */
 const COMPOUND_TYPES = new Set(["Villa", "Townhouse", "Cottage"]);
@@ -61,6 +62,8 @@ export interface Candidate extends PricedHome {
   zone?: string | null;
   /** The ad's title: a shop or a nightly stay is told apart by its words (`notAHome`). */
   title?: string | null;
+  /** When the ad was posted (the TikTok post date, else when Mkan first saw it): fresh ads rank first (recency-pure.ts). */
+  adAt?: Date | null;
 }
 
 /**
@@ -233,7 +236,7 @@ export function groupDuplicates(cands: Candidate[], pin?: number): { kept: Candi
   const dupCount = new Map<number, number>();
   for (const arr of groups.values()) {
     // The home a tenant's ref named stands for its group: its own ad, its own broker.
-    arr.sort((a, b) => Number(b.id === pin) - Number(a.id === pin) || (b.averageRating ?? 0) - (a.averageRating ?? 0) || (b.numberOfReviews ?? 0) - (a.numberOfReviews ?? 0));
+    arr.sort((a, b) => Number(b.id === pin) - Number(a.id === pin) || (b.averageRating ?? 0) - (a.averageRating ?? 0) || (b.numberOfReviews ?? 0) - (a.numberOfReviews ?? 0) || (b.adAt?.getTime() ?? 0) - (a.adAt?.getTime() ?? 0));
     const best = arr[0]!;
     kept.push(best);
     dupCount.set(best.id, arr.length - 1);
@@ -495,6 +498,8 @@ export function scoreCandidate(c: Candidate, r: Requirements, dupes = 0, now = n
   const reviews = c.numberOfReviews ?? 0;
   if (rating >= 4.7 && reviews >= 5) reasons.push("wellRated");
   score += rating * 2 + Math.min(Math.log10(reviews + 1) * 4, 8);
+  // A days-old ad is far likelier to be free than a fortnight-old one (2026-11-29: 0 of 27 asks said available).
+  score += recencyPoints(c.adAt, now);
   if (isFresh(c.confirmedAt, now)) {
     reasons.push("confirmed");
     score += 20;

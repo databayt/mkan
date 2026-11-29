@@ -163,6 +163,8 @@ export interface ShortlistItem {
   place?: { name: string; km: number };
   /** One line, written by Claude from this card's facts: why it fits. */
   why?: string;
+  /** When the ad was posted (ISO): the TikTok post date, else when Mkan first saw it. */
+  adAt?: string | null;
 }
 
 export interface ViewingView {

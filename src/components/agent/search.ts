@@ -23,6 +23,8 @@ const MAX_CANDIDATES = 400;
  * best-rated 400 (all nightly apartments in most of Kigali) shut them out.
  */
 const MAX_MONTHLY = 200;
+/** The newest monthly ads always loaded beside the two capped pools. */
+const MAX_FRESH = 100;
 /** Deepest monthly discount we assume when pre-filtering nightly homes for a monthly budget. */
 const MAX_MONTHLY_DISCOUNT = 0.5;
 
@@ -56,6 +58,9 @@ const CANDIDATE_SELECT = {
   viewingFee: true,
   waterIncluded: true,
   electricityIncluded: true,
+  // The ad's age ranks fresh homes first (recency-pure.ts).
+  postedDate: true,
+  createdAt: true,
   location: { select: { state: true, address: true, latitude: true, longitude: true, sector: true, neighbourhood: true } },
   // An owner posting their own home: no broker, no commission.
   brokers: { where: { role: "OWNER" }, select: { id: true }, take: 1 },
@@ -84,6 +89,8 @@ const DISPLAY_SELECT = {
   sourceUrl: true,
   propertyType: true,
   furnished: true,
+  postedDate: true,
+  createdAt: true,
   host: { select: { sourceHostId: true } },
   location: { select: { state: true, city: true, address: true, country: true, sector: true, neighbourhood: true } },
 } satisfies Prisma.ListingSelect;
@@ -192,6 +199,7 @@ async function toCandidates(rows: CandidateRow[]): Promise<Candidate[]> {
     isParkingIncluded: row.isParkingIncluded,
     furnished: row.furnished,
     zone: row.location?.neighbourhood ?? row.location?.sector ?? null,
+    adAt: row.postedDate ?? row.createdAt,
     terms: {
       depositMonths: row.depositMonths,
       commissionPct: row.commissionPct,
@@ -248,7 +256,7 @@ export async function searchKigali(
     ...(excludeIds.length ? { id: { notIn: excludeIds } } : {}),
     ...(createdAfter ? { createdAt: { gt: createdAfter } } : {}),
   };
-  const [rated, monthly] = await Promise.all([
+  const [rated, monthly, fresh] = await Promise.all([
     db.listing.findMany({
       where,
       select: CANDIDATE_SELECT,
@@ -259,9 +267,14 @@ export async function searchKigali(
     r.stay === "short"
       ? []
       : db.listing.findMany({ where: { AND: [where, { rentPeriod: "MONTHLY" }] }, select: CANDIDATE_SELECT, orderBy: { priceMonth: "asc" }, take: MAX_MONTHLY }),
+    // The newest ads always reach ranking: the two pools above are cut by rating and by price, and a home posted
+    // this week would otherwise be missing from a pool that is full of older ones (recency-pure.ts).
+    r.stay === "short" || createdAfter
+      ? []
+      : db.listing.findMany({ where: { AND: [where, { rentPeriod: "MONTHLY" }] }, select: CANDIDATE_SELECT, orderBy: { createdAt: "desc" }, take: MAX_FRESH }),
   ]);
   const seen = new Set(rated.map((row) => row.id));
-  const rows = [...rated, ...monthly.filter((row) => !seen.has(row.id))];
+  const rows = [...rated, ...[...monthly, ...fresh].filter((row) => (seen.has(row.id) ? false : (seen.add(row.id), true)))];
   const candidates = await toCandidates(rows);
   // Either pool at its cap may be missing rows — the monthly one too (it fed the typical-price median).
   return { candidates, truncated: rated.length >= take || monthly.length >= MAX_MONTHLY };
@@ -311,6 +324,7 @@ export async function toShortlist(ranked: Ranked[], lang: Locale, near?: string 
         cost: rk.cost,
         duplicates: rk.duplicates,
         availability: rk.reasons.includes("confirmed") ? "confirmed" : "unconfirmed",
+        adAt: (row.postedDate ?? row.createdAt).toISOString(),
         ...(rk.mustHaves ? { mustHaves: rk.mustHaves } : {}),
         ...(rk.ask ? { ask: rk.ask } : {}),
         ...(near && rk.km != null ? { place: { name: near, km: rk.km } } : {}),

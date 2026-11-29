@@ -19,7 +19,9 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { publicAppUrl } from "../../../scripts/crm/public-links";
 import { appendUserMessage, type CurrentTask } from "./append";
-import { appendTaskEvents } from "./broker";
+import { appendTaskEvents, brokerQualityFor } from "./broker";
+import { briefDue } from "./brief-pure";
+import { preverifyTargets, type HomeBrokerQuality } from "./recency-pure";
 import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availability";
 import { canSpend, claudeClient, DRIVER_MODEL, noteFailure, recordSpend } from "./claude";
 import { openDemand, optInDemand } from "./demand";
@@ -288,6 +290,11 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
   // The best few are asked before any is shown (inside the broker caps): the tenant is told it is being checked.
   // Only a real brief (an area or a budget) earns a broker's time; small talk never does.
   if (t.pool.size && hasRealBrief(t.requirements)) await verifyTop(t, [...t.pool.values()].filter((s) => s.availability !== "rented")).catch((err) => console.warn(`[driver] ${t.taskId} pre-verify: ${(err as Error).message}`));
+  // Fewer than two homes a broker confirmed: one batched brief to the brokers likeliest to have one (brief.ts).
+  const confirmed = [...t.pool.values()].filter((s) => s.availability === "confirmed" || t.verified.get(s.id)?.outcome === "confirmed").length;
+  if (briefDue(confirmed, hasRealBrief(t.requirements))) {
+    await import("./brief").then((m) => m.queueDemandBrief(t.taskId)).catch((err) => console.warn(`[driver] ${t.taskId} brief: ${(err as Error).message}`));
+  }
   t.events.push(["search_done", "done", { tool: "search_homes", candidates: candidates.length, returned: t.pool.size, relaxed: relaxedKeys }]);
   let saved = false;
   if (t.pool.size === 0 && !t.saved) {
@@ -423,7 +430,11 @@ async function checkTool(t: Turn, input: Record<string, unknown>) {
  * best (nextBestAfterTaken). A home a broker already confirmed is not asked again.
  */
 async function verifyTop(t: Turn, items: ShortlistItem[]): Promise<void> {
-  const targets = items.slice(0, PREVERIFY);
+  // Fresh ads whose brokers answer, never a broker who went silent (recency-pure.ts); a read that fails keeps the ranking's order.
+  const quality: Map<number, HomeBrokerQuality> = await Promise.resolve()
+    .then(() => brokerQualityFor(items.map((s) => s.id)))
+    .catch(() => new Map<number, HomeBrokerQuality>());
+  const targets = preverifyTargets(items, quality, new Date(), PREVERIFY);
   if (!targets.length) return;
   const onDisk = await db.agentTask.findUnique({ where: { id: t.taskId }, select: { shortlist: true } }).catch(() => null);
   const disk = (onDisk?.shortlist as unknown as ShortlistItem[] | null) ?? [];

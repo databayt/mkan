@@ -52,7 +52,7 @@ export type BrokerHomeResult = { ok: true; listingId: number; matched: boolean }
 
 const PROPERTY_TYPE: Record<NonNullable<BrokerOffer["homeType"]>, PropertyType> = { apartment: "Apartment", house: "Villa", room: "Rooms", studio: "Apartment" };
 
-export async function createBrokerHome(ask: AskForHome, offer: BrokerOffer): Promise<BrokerHomeResult> {
+export async function createBrokerHome(ask: AskForHome, offer: BrokerOffer, opts: { quiet?: boolean } = {}): Promise<BrokerHomeResult> {
   if (!ask.broker || !ask.tenantRequest) return { ok: false, error: "invalid" };
   if (ask.tenantRequest.expiresAt < new Date() || !["OPEN", "MATCHED"].includes(ask.tenantRequest.status)) return { ok: false, error: "expired" };
   const prefix = `broker:${ask.id}:`;
@@ -141,7 +141,7 @@ export async function createBrokerHome(ask: AskForHome, offer: BrokerOffer): Pro
         })
       : null,
   ]);
-  const ids = await matchRequest(ask.tenantRequest as Parameters<typeof matchRequest>[0], new Date(listing.createdAt.getTime() - 1000));
+  const ids = await matchRequest(ask.tenantRequest as Parameters<typeof matchRequest>[0], new Date(listing.createdAt.getTime() - 1000), { quiet: opts.quiet });
   return { ok: true, listingId: listing.id, matched: ids.includes(listing.id) };
 }
 

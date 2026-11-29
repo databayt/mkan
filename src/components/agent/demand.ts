@@ -144,6 +144,7 @@ export async function optInDemand(taskId: string, phone: string): Promise<boolea
 export async function matchRequest(
   request: { id: string; taskId: string; requirements: Prisma.JsonValue; locale: string; phone: string | null; matchedListingIds: number[] },
   since: Date,
+  opts: { quiet?: boolean } = {},
 ): Promise<number[]> {
   const r = mergeRequirements(EMPTY_REQUIREMENTS, coerceRequirements(request.requirements));
   const query: Requirements = r.stay ? r : { ...r, stay: "long" };
@@ -170,7 +171,8 @@ export async function matchRequest(
   ]);
   const events: [EventKind, StepStatus, Record<string, unknown>][] = [["shortlist_ready", "done", { count: cards.length, demand: true }]];
   await appendTaskEvents(request.taskId, events);
-  if (request.phone) {
+  // `quiet`: the caller tells the tenant itself (a broker-offered home, brief-pure.ts brokerOfferLine).
+  if (request.phone && !opts.quiet) {
     await sendMessages(
       [{ kind: "TENANT_ALERT", to: request.phone, body: tenantAlertMessage(lang, cards.length, chatLink(request.taskId, lang)), label: ALERT_LABEL.match, tenantRequestId: request.id }],
       `Rental agent → tenant alert (${cards.length} new)`,

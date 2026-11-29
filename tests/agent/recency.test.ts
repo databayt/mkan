@@ -1,0 +1,94 @@
+/**
+ * Fresh ads first, and who is worth a pre-verify ask (recency-pure.ts, 2026-11-29): 0 of 27 asks said "available"
+ * because the median home was ~10 days old and many brokers never answered.
+ */
+import { describe, expect, it } from "vitest";
+import { homeBrokerQuality, neverAnswers, preverifyTargets, recencyPoints, type HomeBrokerQuality } from "@/components/agent/recency-pure";
+import { rankCandidates, type Candidate } from "@/components/agent/rank";
+import { EMPTY_REQUIREMENTS, type Requirements } from "@/components/agent/requirements";
+
+const now = new Date("2026-11-29T10:00:00Z");
+const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000);
+const req: Requirements = { ...EMPTY_REQUIREMENTS, stay: "long", maxPrice: 150_000 };
+const home = (over: Partial<Candidate>): Candidate =>
+  ({ id: 1, hostId: "h", rentPeriod: "MONTHLY", priceMonth: 130_000, pricePerNight: null, monthlyDiscount: null, cleaningFee: null, bedrooms: 1, guestCount: 2, district: "Gasabo", averageRating: null, numberOfReviews: null, confirmedAt: null, latitude: -1.953, longitude: 30.093, ...over }) as Candidate;
+
+describe("recency points", () => {
+  it("≤3 days strong, 4–7 mild, 8–14 none, >14 strongly negative, unknown neutral", () => {
+    expect(recencyPoints(daysAgo(1), now)).toBeGreaterThan(recencyPoints(daysAgo(5), now));
+    expect(recencyPoints(daysAgo(5), now)).toBeGreaterThan(0);
+    expect(recencyPoints(daysAgo(10), now)).toBe(0);
+    expect(recencyPoints(daysAgo(20), now)).toBeLessThan(0);
+    expect(recencyPoints(null, now)).toBe(0);
+    expect(recencyPoints("not a date", now)).toBe(0);
+    expect(recencyPoints(daysAgo(3), now)).toBe(recencyPoints(daysAgo(0), now));
+  });
+});
+
+describe("ranking by the ad's age", () => {
+  it("a 2-day-old home beats an equivalent 10-day-old one, which still beats a 30-day-old one", () => {
+    const ranked = rankCandidates([home({ id: 10, hostId: "a", adAt: daysAgo(10) }), home({ id: 2, hostId: "b", adAt: daysAgo(2) }), home({ id: 30, hostId: "c", adAt: daysAgo(30) })], req, 6, now).ranked;
+    expect(ranked.map((x) => x.id)).toEqual([2, 10, 30]);
+  });
+
+  it("one home posted twice keeps its freshest ad", () => {
+    const ranked = rankCandidates([home({ id: 1, adAt: daysAgo(12) }), home({ id: 2, adAt: daysAgo(1) })], req, 6, now).ranked;
+    expect(ranked.map((x) => x.id)).toEqual([2]);
+  });
+
+  it("a stale home is still eligible when nothing fresher fits", () => {
+    const ranked = rankCandidates([home({ id: 30, adAt: daysAgo(30) })], req, 6, now).ranked;
+    expect(ranked.map((x) => x.id)).toEqual([30]);
+  });
+
+  it("a stale home loses to a fresh one even when it fits the budget a little better", () => {
+    const ranked = rankCandidates([home({ id: 1, hostId: "a", priceMonth: 127_500, adAt: daysAgo(20) }), home({ id: 2, hostId: "b", priceMonth: 110_000, adAt: daysAgo(1) })], req, 6, now).ranked;
+    expect(ranked[0]!.id).toBe(2);
+  });
+});
+
+const q = (over: Partial<HomeBrokerQuality> = {}): HomeBrokerQuality => ({ hasBroker: true, allSilent: false, rate: 0.5, ...over });
+
+describe("who is a pre-verify target", () => {
+  it("a broker asked 3 times with no answer is never a target", () => {
+    expect(neverAnswers({ askedLong: 3, answeredLong: 0 })).toBe(true);
+    expect(neverAnswers({ askedLong: 2, answeredLong: 0 })).toBe(false);
+    expect(neverAnswers({ askedLong: 9, answeredLong: 1 })).toBe(false);
+    const items = [{ id: 1, adAt: daysAgo(1) }, { id: 2, adAt: daysAgo(2) }, { id: 3, adAt: daysAgo(3) }];
+    const quality = new Map([[1, q({ allSilent: true, rate: 0.1 })], [2, q()], [3, q()]]);
+    expect(preverifyTargets(items, quality, now, 2).map((x) => x.id)).toEqual([2, 3]);
+    expect(preverifyTargets([items[0]!], quality, now, 2)).toEqual([]);
+  });
+
+  it("a home with one silent broker and one who answers is still askable, on the one who answers", () => {
+    const quality = homeBrokerQuality([
+      { asked: 4, answered: 0, askedLong: 4, answeredLong: 0 },
+      { asked: 4, answered: 3, askedLong: 4, answeredLong: 3 },
+    ]);
+    expect(quality.allSilent).toBe(false);
+    expect(quality.rate).toBeCloseTo(4 / 6);
+    expect(homeBrokerQuality([{ asked: 3, answered: 0, askedLong: 3, answeredLong: 0 }]).allSilent).toBe(true);
+    expect(homeBrokerQuality([]).hasBroker).toBe(false);
+  });
+
+  it("fresh first, then the broker who answers more; a confirmed home keeps the front", () => {
+    const items = [
+      { id: 1, adAt: daysAgo(12) },
+      { id: 2, adAt: daysAgo(1) },
+      { id: 3, adAt: daysAgo(2) },
+      { id: 4, adAt: daysAgo(12), availability: "confirmed" },
+    ];
+    const quality = new Map([[1, q({ rate: 0.9 })], [2, q({ rate: 0.3 })], [3, q({ rate: 0.8 })], [4, q()]]);
+    expect(preverifyTargets(items, quality, now, 3).map((x) => x.id)).toEqual([4, 3, 2]);
+  });
+
+  it("a day-old home with a so-so broker beats a stale one whose broker answers", () => {
+    const quality = new Map([[1, q({ rate: 0.95 })], [2, q({ rate: 0.4 })]]);
+    expect(preverifyTargets([{ id: 1, adAt: daysAgo(25) }, { id: 2, adAt: daysAgo(1) }], quality, now, 1).map((x) => x.id)).toEqual([2]);
+  });
+
+  it("keeps the ranking's order on a tie and when nothing is known", () => {
+    const items = [{ id: 7 }, { id: 8 }, { id: 9 }];
+    expect(preverifyTargets(items, new Map(), now, 2).map((x) => x.id)).toEqual([7, 8]);
+  });
+});

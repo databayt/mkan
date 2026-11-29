@@ -37,6 +37,7 @@ import { homeLines, nextBestAfterTaken, reorderAfterTaken } from "./whatsapp-for
 import { postSlackCard, sendMessages, sendToBroker } from "./whatsapp";
 import { handOffFailedChat } from "./failed-handoff";
 import { dealEvent } from "./deal-event";
+import { homeBrokerQuality, type HomeBrokerQuality } from "./recency-pure";
 
 export const REQUEST_TTL_HOURS = 24;
 const json = (v: unknown) => v as Prisma.InputJsonValue;
@@ -263,6 +264,23 @@ async function brokerSignals(links: BrokerLink[], now: Date): Promise<Map<string
       replyMinutes: l.broker?.replyMinutes ?? null,
       held: busy.has(key) || brokerRest(sent.get(key) ?? [], lastReplyAt, now) != null,
     });
+  }
+  return out;
+}
+
+/**
+ * Per home, how good its brokers are to ask now (recency-pure.ts homeBrokerQuality): whether anyone can be asked,
+ * whether every broker who posted it went silent (3+ sent asks, no answer), and the best answer rate among the rest.
+ * Pre-verify (driver.ts verifyTop) reads it to spend the one ask a day a broker gets on a home that can answer.
+ */
+export async function brokerQualityFor(listingIds: number[], now = new Date()): Promise<Map<number, HomeBrokerQuality>> {
+  const out = new Map<number, HomeBrokerQuality>();
+  if (listingIds.length === 0) return out;
+  const byHome = await brokersFor(listingIds, now);
+  const signals = await brokerSignals([...byHome.values()].flat(), now);
+  for (const id of listingIds) {
+    const list = byHome.get(id) ?? [];
+    out.set(id, homeBrokerQuality(list.map((l) => signals.get(l.userId) ?? { asked: 0, answered: 0, askedLong: 0, answeredLong: 0 })));
   }
   return out;
 }
