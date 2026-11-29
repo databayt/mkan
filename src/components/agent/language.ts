@@ -8,8 +8,9 @@
  * sentence — "apartment" — must not flip it). A message with no evidence ("kimironko, remera",
  * "150k", "K6823", "ok") keeps `prev`, the chat's language.
  *
- * `waLang` (whatsapp-format.ts) delegates here and maps fr / sw to "en" until its callers have
- * French and Swahili strings. `replyLang` picks the language to answer in.
+ * `waLang` (whatsapp-format.ts) delegates here and maps fr / sw to "en" until its callers move to
+ * `canTalk` + phrasebook-pure.ts (every language below now has real strings: fr and sw are not "en").
+ * `replyLang` picks the language to answer in; prefer-lang.ts stores the person's preferred one.
  */
 
 export type Lang = "en" | "rw" | "fr" | "ar" | "sw";
@@ -43,6 +44,10 @@ const RW_STRONG = words(`
   ndagusaba ndabisaba mwakoze mwarakoze komeza komeza nyuma mbere ahubwo
   nibyo ibi ibyo uko nikoko ngaho agaciro
   akazi umukozi nyirinzu umucuruzi abandi benshi gake bwije bwacya ejo
+  mbabarira gutinda kugusubiza ndacyategereje turacyategereje ndakubwira ansubije ako kanya wakunze nkomeze gushaka nkurebera
+  indi yamaze gufatwa yareberwa byakunogeye biracyakunogeye byemejwe wibuke urareba turahari nta cyihutirwa wandikire nubona
+  wandike igihe wifuza kongera kutwumva ntabwo nzongera kukwandikira ubuntu azajyana umuntu arahahurira kwandikira ikitagenze
+  hari muri zo nzu
 `);
 const RW_WEAK = words("ni na ku mu ya wa ba ko se ese bite ubu salon");
 /** Verb forms with the speaker's prefix: ndash-, ndayish-, nash-, nkenye-, ntab-... */
@@ -70,6 +75,9 @@ const SW_STRONG = words(`
   tafadhali unaweza ninatafuta natafuta nina yako wapi gani ngapi sana mzuri nzuri jambo mambo vipi
   shilingi elfu laki mia samani fenicha wiki leo kesho hii huu hiyo poa pole mimi wewe sisi
   ninataka ningependa unapatikana inapatikana bado inapatikana choo jiko maji umeme
+  hakuna haraka ukiwa tayari niandikie tuendelee andika nasimama nitatafuta samahani imeshachukuliwa dalali nasubiri
+  nitakuambia imethibitishwa kumbusho unaiona kuiona bure ataenda mmoja wetu hitilafu tuma tena tutakuwepo baada
+  uliyoipenda kuvutia niendelee kutafuta nikutafutie nyingine tukaiangalie inakufaa ipi kuonekana inaweza ataenda
 `);
 const SW_WEAK = words("kwa ya la wa");
 const SW_STEM = /^(?:nata|nitaka|ninat|unataka|tunataka|ninahit|nahit|ninge|nina[a-z]{3,})\p{L}*$/u;
@@ -166,4 +174,29 @@ export function replyLang(history: Said[], fallback: Lang = "en"): Lang {
     if (!read.neutral) return read.lang;
   }
   return fallback;
+}
+
+// ── talking back (2026-11-29) ─────────────────────────────────────────────────
+
+export const LANGS: readonly Lang[] = ["en", "rw", "fr", "ar", "sw"];
+
+/** Whether Mkan has fluent fixed strings in this language (phrasebook-pure.ts): all five. fr and sw are real, not "en". */
+export const canTalk = (lang: unknown): lang is Lang => isLang(lang);
+
+/** The raw weights each language earned in the text (0 everywhere = no evidence). For eval checks and mixed-language reads. */
+export const langScores = (text: string): Record<Lang, number> => score(text);
+
+const ASK_PATTERNS: [Lang, RegExp][] = [
+  ["en", /\b(?:speak|talk|reply|answer|write|respond|chat)\s+(?:to me\s+)?(?:with me\s+)?(?:in\s+)?english\b|\bin english\b|\benglish\s+(?:please|pls|plz|only)\b|\bwrite in english\b/i],
+  ["rw", /\bmvugishe\s+(?:mu\s+)?(?:ikinyarwanda|kinyarwanda)\b|\bmu\s+kinyarwanda\b|\bikinyarwanda\s+(?:gusa|plz|please|pls)\b|\b(?:speak|talk|reply|answer|write)\s+(?:to me\s+)?(?:in\s+)?kinyarwanda\b|\bin kinyarwanda\b/i],
+  ["fr", /\ben\s+fran[cç]ais\b|\b(?:speak|talk|reply|answer|write|respond)\s+(?:to me\s+)?(?:in\s+)?french\b|\bin french\b|\bparle[zr]?[- ]moi en\s+fran/i],
+  ["sw", /\bkwa\s+kiswahili\b|\b(?:ongea|zungumza|nijibu)\s+(?:na mimi\s+)?(?:kwa\s+)?kiswahili\b|\b(?:speak|talk|reply|answer|write)\s+(?:to me\s+)?(?:in\s+)?swahili\b|\bin swahili\b/i],
+  ["ar", /بالعربي|بالعربية|بالعرب\b|تكلم(?:ي|وا)? عربي|\b(?:speak|talk|reply|answer|write)\s+(?:to me\s+)?(?:in\s+)?arabic\b|\bin arabic\b/i],
+];
+
+/** A person asking for a language outright ("speak English", "mvugishe Ikinyarwanda", "en français", "kwa Kiswahili", "بالعربي"). */
+export function asksLanguage(text: string): Lang | null {
+  const t = text.normalize("NFC");
+  for (const [lang, re] of ASK_PATTERNS) if (re.test(t)) return lang;
+  return null;
 }
