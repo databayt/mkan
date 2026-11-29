@@ -179,6 +179,9 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
   const newest = (status: string) => new Map((answers ?? []).filter((a) => a.status === status && a._max.respondedAt).map((a) => [a.listingId, a._max.respondedAt!.toISOString()]));
   const yes = newest('AVAILABLE');
   const gone = newest('RENTED');
+  // The scam/bait scores `pnpm pricing:risk --apply` stored; a missing store holds nothing back.
+  const riskRow = await db.waState.findUnique({ where: { key: 'listing-risk:v1' } }).catch(() => null);
+  const risk = (riskRow?.value as { scores?: Record<string, { s: number }> } | null)?.scores ?? null;
   const rows = await db.listing.findMany({
     where: { rentPeriod: 'MONTHLY', location: { country: 'Rwanda' }, ...where },
     select: {
@@ -203,6 +206,7 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
     // A broker lead's own video date beats these (sourcePostedAt reads it from the frames' video id).
     postedAt: (r.postedDate ?? r.createdAt).toISOString(),
     lostAt: r.lostAt?.toISOString() ?? null,
+    ...(risk ? { risk: risk[String(r.id)]?.s ?? 0 } : {}),
     // Without the answers (the table did not answer) the check is skipped, never failed closed on a database blip.
     ...(answers ? { confirmedAt: yes.get(r.id) ?? null, rentedAt: gone.get(r.id) ?? null } : {}),
   }));

@@ -39,6 +39,11 @@ export interface PostRow {
    */
   confirmedAt?: string | null;
   rentedAt?: string | null;
+  /**
+   * Scam/bait score 0-100 (src/lib/pricing/risk-pure.ts, stored by `pnpm pricing:risk --apply` in WaState
+   * `listing-risk:v1`). Undefined = no score stored: the home is not held back (fail open on a missing store).
+   */
+  risk?: number | null;
   /** Its TikTokPost row (set at pick; carried in queue.json to render and upload). */
   postId?: string;
   /** Lever 4 experiment: this post's caption carries the follow ask (set at pick, by postNumber parity). */
@@ -131,8 +136,12 @@ export function unconfirmedReason(r: PostRow, now = Date.now()): string | null {
   return `not confirmed free in the last ${CONFIRM_DAYS} days — its broker is asked again first`;
 }
 
+/** A home scoring this or more on the scam/bait scan is never picked (= UNVERIFIED_AT in pricing/risk-pure.ts). */
+export const RISK_HOLD_AT = 40;
+
 export function ineligibleReason(r: PostRow, consented: ReadonlySet<string>, now = Date.now()): string | null {
   if (r.lostAt) return 'taken, or its ad is gone';
+  if ((r.risk ?? 0) >= RISK_HOLD_AT) return `scam risk ${r.risk} — unverified until a broker confirms`;
   if (brokerSaidTaken(r)) return 'a broker said it is taken';
   if (!r.priceMonth || r.priceMonth < 50_000) return 'no monthly price';
   if (r.priceMonth > MAX_MONTHLY_RENT) return 'price looks like a sale';

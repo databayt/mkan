@@ -41,6 +41,8 @@ function phonePhotos(): Map<string, boolean> {
 async function main(): Promise<void> {
   const { db } = await import('../../src/lib/db');
   const phones = phonePhotos();
+  const riskRow = await db.waState.findUnique({ where: { key: 'listing-risk:v1' } }).catch(() => null);
+  const risk = (riskRow?.value as { scores?: Record<string, { s: number }> } | null)?.scores ?? {};
   const rows = await db.listing.findMany({
     where: only ? { source: only as never } : {},
     select: {
@@ -71,6 +73,7 @@ async function main(): Promise<void> {
       hasPlace: !!loc && (!!(loc.state || loc.sector || loc.neighbourhood || loc.address) || (loc.latitude != null && loc.longitude != null)),
       photosShowPhone: phones.get(r.sourceListingId ?? '') ?? false,
       hasVideo: !!r.videoUrl,
+      riskScore: risk[String(r.id)]?.s ?? null,
     });
     const key = r.source ?? 'HOST';
     const t = by.get(key) ?? { total: 0, ok: 0, shown: 0, publish: 0, hide: 0, reasons: {} };

@@ -11,7 +11,7 @@
 export const MAX_MONTHLY_RENT = 15_000_000;
 export const MIN_PHOTOS = 3;
 
-export type GateReason = "lost" | "no-contact" | "no-price" | "for-sale" | "no-place" | "few-photos" | "photo-phone";
+export type GateReason = "lost" | "no-contact" | "no-price" | "for-sale" | "no-place" | "few-photos" | "photo-phone" | "scam-risk";
 
 export interface GateContact {
   phones: string[];
@@ -37,7 +37,12 @@ export interface GateHome {
   photosShowPhone: boolean;
   /** A TikTok home plays its enhanced video instead of photos (Listing.videoUrl): the photo checks do not apply. */
   hasVideo?: boolean;
+  /** Scam/bait score (pricing/risk-pure.ts); at RISK_PULL_AT or more the home stays off the site. Omitted = not scored. */
+  riskScore?: number | null;
 }
+
+/** = PULL_AT in src/lib/pricing/risk-pure.ts, kept literal so this file stays dependency-free. */
+export const RISK_PULL_AT = 70;
 
 const reachable = (c: GateContact) => !c.optOut && !c.mergedIntoId && (c.phones.some((p) => p.trim()) || !!c.whatsapp?.trim());
 
@@ -49,6 +54,7 @@ export function gateOf(h: GateHome): { ok: boolean; reasons: GateReason[] } {
   if (!price || price <= 0) reasons.push("no-price");
   else if (h.rentPeriod === "MONTHLY" && price > MAX_MONTHLY_RENT) reasons.push("for-sale");
   if (!h.hasPlace) reasons.push("no-place");
+  if ((h.riskScore ?? 0) >= RISK_PULL_AT) reasons.push("scam-risk");
   if (!h.hasVideo) {
     if (h.photoUrls.filter((u) => u?.trim()).length < MIN_PHOTOS) reasons.push("few-photos");
     if (h.photosShowPhone) reasons.push("photo-phone");

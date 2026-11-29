@@ -190,7 +190,9 @@
     "crm:airbnb-match": "tsx scripts/crm/airbnb-match.ts",
     "pricing:dataset": "tsx scripts/pricing/dataset.ts",
     "pricing:train": "uv run --with scikit-learn --with numpy --with pandas python scripts/pricing/train.py",
-    "pricing:report": "tsx scripts/pricing/report.ts"
+    "pricing:report": "tsx scripts/pricing/report.ts",
+    "trust:tiers": "tsx scripts/trust/tiers.ts",
+    "pricing:risk": "tsx scripts/pricing/risk-scan.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.137.0",
