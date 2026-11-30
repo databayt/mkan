@@ -27,7 +27,7 @@ const road = buildRoadToDeal({
 describe("RoadToDealSection", () => {
   it("shows the logged-out alert and the one fix, in English", () => {
     render(<RoadToDealSection road={road} labels={en.monetize} locale="en" />);
-    expect(screen.getByRole("alert").textContent).toContain("scan the QR in the vault Chrome");
+    expect(screen.getByRole("alert").textContent).toContain("pnpm tt:login");
     expect(screen.getByText(en.monetize.roadToDeal.fix.scanQr, { exact: false })).toBeTruthy();
     expect(screen.getByText(en.monetize.roadToDeal.ladder.title)).toBeTruthy();
     expect(screen.getByText(en.monetize.roadToDeal.arrival.callsSoon)).toBeTruthy();
