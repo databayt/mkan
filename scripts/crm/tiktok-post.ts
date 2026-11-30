@@ -134,8 +134,11 @@ import {
   type PageVideo,
   type PostRow,
 } from './tiktok-post-pure';
+import { shortCodeFor, loadPool } from './tiktok-short-code';
+import { shortCodeOn, shortLabel } from './tiktok-short-code-pure';
 import { cardStills } from './tiktok-v2-card';
-import { CARD, TAKEN, cardLines, cardTint, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
+import { CARD, CARD_V3, TAKEN, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, quantile, type CardGeom, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
+import { cardStillsV3 } from './tiktok-v3-card';
 
 const argv = (n: string, d = ''): string => {
   const h = process.argv.find((a) => a.startsWith(`--${n}=`));
@@ -185,7 +188,7 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
   const rows = await db.listing.findMany({
     where: { rentPeriod: 'MONTHLY', location: { country: 'Rwanda' }, ...where },
     select: {
-      id: true, code: true, source: true, priceMonth: true, bedrooms: true, bathrooms: true, propertyType: true, photoUrls: true,
+      id: true, code: true, source: true, priceMonth: true, bedrooms: true, bathrooms: true, propertyType: true, photoUrls: true, amenities: true,
       postedDate: true, createdAt: true, lostAt: true,
       location: { select: { address: true, state: true } },
       host: { select: { sourceHostId: true } },
@@ -200,6 +203,7 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
     bathrooms: r.bathrooms,
     propertyType: r.propertyType,
     photoUrls: r.photoUrls,
+    kitchen: r.amenities.includes('Kitchen'),
     area: r.location?.address ?? null,
     district: r.location?.state || null,
     hostSourceId: r.host?.sourceHostId ?? null,
@@ -1063,16 +1067,18 @@ function frameVideo(cut: string, work: string): string {
 }
 
 /** The brightest tenth (luminance 0–1) of the picture where the card will sit, over a few frames. */
-async function underCard(body: string, dur: number, work: string): Promise<number> {
+async function underCardLums(body: string, dur: number, work: string, card: CardGeom = CARD): Promise<number[]> {
   const lums: number[] = [];
   for (const t of [0.2, 0.35, 0.5, 0.65, 0.8].map((k) => k * dur)) {
     const f = join(work, `under-${t.toFixed(2)}.png`);
-    ffmpeg(['-ss', t.toFixed(2), '-i', body, '-frames:v', '1', '-vf', `crop=${CARD.w}:${CARD.h}:${CARD.x}:${CARD.y},scale=${Math.round(CARD.w / 4)}:${Math.round(CARD.h / 4)}`, f]);
+    ffmpeg(['-ss', t.toFixed(2), '-i', body, '-frames:v', '1', '-vf', `crop=${card.w}:${card.h}:${card.x}:${card.y},scale=${Math.round(card.w / 4)}:${Math.round(card.h / 4)}`, f]);
     const { data, info } = await sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true });
     for (let i = 0; i < data.length; i += info.channels) lums.push(luminance(data[i]!, data[i + 1]!, data[i + 2]!));
   }
-  lums.sort((a, b) => a - b);
-  return lums[Math.floor(lums.length * 0.9)] ?? 0.5;
+  return lums.sort((a, b) => a - b);
+}
+async function underCard(body: string, dur: number, work: string): Promise<number> {
+  return quantile(await underCardLums(body, dur, work), 0.9);
 }
 
 /** Before | after at three moments, for a person to see what was removed (and that nothing else was). */
@@ -1091,7 +1097,7 @@ function qaSheet(norm: string, cut: string, plan: CleanPlan, out: string): void 
   for (const f of shots) rmSync(f, { force: true });
 }
 
-async function renderV2(r: PostRow, dir: string, phone: string, work: string): Promise<{ out: string; note: string }> {
+async function renderV2(r: PostRow, dir: string, phone: string, work: string, short: number | null = null): Promise<{ out: string; note: string }> {
   const ref = refOf(r);
   const out = join(dir, `${ref}.mp4`);
   const t0 = Date.now();
@@ -1126,20 +1132,35 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string): P
   if (left.length) throw new Rejected(`added text still on it after cleaning: ${left.slice(0, 2).join(' · ')}`);
   const body = frameVideo(cut, work);
   const dur = probe(body)?.dur || c.dur;
-  // The card: one ink glass, as dark as the brightest tenth under it needs.
-  const tint = cardTint(await underCard(body, dur, work));
-  const stills = await cardStills(work, cardLines(r, phone), tint);
+  // The card. v2 (default): one ink glass, as dark as the brightest tenth under it needs. v3 (TIKTOK_CARD=v3): a light
+  // glass at the top whose white veil follows the darkest tenth and the middle of what is under it.
+  const v3 = cardV3On();
+  const geom: CardGeom = v3 ? CARD_V3 : CARD;
+  const codeLabel = short != null ? shortLabel(short) : undefined;
+  let tint: number;
+  let stills: Awaited<ReturnType<typeof cardStills>>;
+  let graph: string;
+  if (v3) {
+    const lums = await underCardLums(body, dur, work, CARD_V3);
+    tint = cardTintV3(quantile(lums, 0.1), quantile(lums, 0.5));
+    stills = await cardStillsV3(work, cardLinesV3(r, phone, codeLabel), tint);
+    graph = glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad: stills.shadowPad, sat: 1.25, bright: 0.04 }, CARD_V3);
+  } else {
+    tint = cardTint(await underCard(body, dur, work));
+    stills = await cardStills(work, cardLines(r, phone, codeLabel), tint);
+    graph = glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad: stills.shadowPad });
+  }
   const mezz = join(work, 'carded.mp4');
   ffmpeg([
     '-i', body,
     '-loop', '1', '-i', stills.shadow, '-loop', '1', '-i', stills.dx, '-loop', '1', '-i', stills.dy, '-loop', '1', '-i', stills.mask, '-loop', '1', '-i', stills.face,
-    '-filter_complex', glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad: stills.shadowPad }),
+    '-filter_complex', graph,
     '-map', '[v]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-c:a', 'copy', '-t', String(dur), mezz,
   ]);
   const voiced = audioGuard(ref, { path: mezz, dur }, work);
   reelEncode(voiced.path, out);
-  meta.edit = editProject(ref, dir, body, stills.face, voiced.path, dur);
-  meta.card = { tint };
+  meta.edit = editProject(ref, dir, body, stills.face, voiced.path, dur, geom);
+  meta.card = { tint, ...(v3 ? { format: 'v3' } : {}), ...(short != null ? { short } : {}) };
   meta.seconds = Math.round((Date.now() - t0) / 1000);
   writeFileSync(join(dir, `${ref}.meta.json`), JSON.stringify(meta, null, 2));
   const note = `v2 ${plan.mode}${plan.mode === 'fill' ? ` (${plan.masks.length} region${plan.masks.length === 1 ? '' : 's'})` : ''}; card tint ${tint}; ${voiced.note}; ${meta.seconds} s`;
@@ -1153,7 +1174,7 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string): P
  * Best effort: no FilmCraft, or any failure, and the reel still posts. The glass blur under the
  * card is an ffmpeg effect, so the project's card is the face alone.
  */
-function editProject(ref: string, dir: string, body: string, face: string, sound: string, dur: number): string | null {
+function editProject(ref: string, dir: string, body: string, face: string, sound: string, dur: number, geom: CardGeom = CARD): string | null {
   const cli = process.env.FILMCRAFT_CLI || join(homedir(), '.local/bin/filmcraft-cli');
   if (!existsSync(cli) || process.env.TIKTOK_FCPROJ === 'off') return null;
   const clean = join(dir, `${ref}.clean.mp4`);
@@ -1174,7 +1195,7 @@ function editProject(ref: string, dir: string, body: string, face: string, sound
     fc('clip.fillFrame', { clips: body1.clips });
     const cardClip = fc('timeline.place', { item: c, track: 'new', seconds: 0, duration: Math.round(dur * TPS) });
     // Where the reel's glassGraph puts it (CARD is its top-left; motion position is the centre).
-    fc('effects.setParam', { clip: cardClip.clips[0], effect: 'motion', param: 'position', value: [CARD.x + CARD.w / 2, CARD.y + CARD.h / 2] });
+    fc('effects.setParam', { clip: cardClip.clips[0], effect: 'motion', param: 'position', value: [geom.x + geom.w / 2, geom.y + geom.h / 2] });
     fc('timeline.place', { item: a, track: 'A1', seconds: 0, video: false });
     return proj;
   } catch (e) {
@@ -1212,8 +1233,17 @@ async function renderOne(r: PostRow, dir: string, phone: string): Promise<{ out:
     // Format v2: preview renders only (tt:render --id=…) until Abdout has seen them; then the default.
     if (formatV2On()) {
       if (!argv('id') && process.env.TIKTOK_V2_LIVE !== '1') throw new Error('format v2 is preview-only until approved (tt:render --id=…)');
-      const v2 = await renderV2(r, dir, phone, work);
-      writeFileSync(join(dir, `${ref}.txt`), captionV2(r, phone));
+      // Lever 14: the 2-digit code. A look (--id) or a dry run reserves nothing; no number, or no store: the K code stays.
+      let short: number | null = null;
+      if (shortCodeOn()) {
+        try {
+          short = await shortCodeFor(r, { persist: !argv('id') && !flag('dry') });
+        } catch (e) {
+          console.warn(`  … ${ref}: no short code (${firstLine(e)}) — the K code stays`);
+        }
+      }
+      const v2 = await renderV2(r, dir, phone, work, short);
+      writeFileSync(join(dir, `${ref}.txt`), captionV2(r, phone, { short }));
       return v2;
     }
     const video = flag('slideshow') && r.source !== 'TIKTOK' ? null : await videoBody(r, work);
@@ -1596,6 +1626,8 @@ async function stats(): Promise<void> {
   const raw = await readPage(target);
   const entries = ((JSON.parse(raw) as { entries?: Record<string, unknown>[] }).entries ?? []);
   const ledger = loadLedger();
+  // Lever 14: a caption that says only "send 72" names its home through the pool.
+  const shortPool = shortCodeOn() ? await loadPool().catch(() => null) : null;
   let matched = 0;
   let rows = 0;
   // Studio's extras for the posts of the last 7 days (the public feed has views, likes, comments, shares).
@@ -1603,7 +1635,7 @@ async function stats(): Promise<void> {
   const studio = await studioNumbers(entries.filter((v) => Number(v.timestamp ?? 0) * 1000 >= weekAgo).map((v) => String(v.id ?? '')).filter(Boolean));
   const perPost: { ref: string; views: number; likes: number; comments: number; shares: number; saves: number }[] = [];
   for (const v of entries) {
-    const ref = refInText((v.description as string) ?? (v.title as string));
+    const ref = refInText((v.description as string) ?? (v.title as string), shortPool ? { pool: shortPool, at: Number(v.timestamp ?? 0) * 1000 } : undefined);
     const id = String(v.id ?? '');
     const url = (v.url as string) || `https://www.tiktok.com/@${PAGE}/video/${id}`;
     const views = Number(v.view_count ?? 0);

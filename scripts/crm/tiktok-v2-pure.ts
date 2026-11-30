@@ -24,8 +24,29 @@ export const FRAME = { w: 1080, h: 1920 } as const;
  */
 export const SAFE = { top: 130, bottom: 1920 - 480, left: 40, right: 1080 - 150 } as const;
 
+/** A card's rectangle on the frame, its corner radius, and when it comes in (`rise`: px it travels while coming in; negative = down from above). */
+export interface CardGeom {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  r: number;
+  inAt: number;
+  inFor: number;
+  rise: number;
+}
+
 /** The card's rectangle on the frame, its corner radius, and when it comes in. */
 export const CARD = { x: 56, y: 1166, w: 868, h: 258, r: 48, inAt: 0.6, inFor: 0.4, rise: 24 } as const;
+
+/**
+ * Card v3 (lever 12, flag TIKTOK_CARD=v3): a light "Liquid Glass" banner pinned to the top, full width with an equal
+ * 48 px margin each side (x 48..1032), 20 px under TikTok's own top bar (SAFE.top 130). It drops in from above.
+ */
+export const CARD_V3: CardGeom = { x: 48, y: 150, w: 984, h: 268, r: 40, inAt: 0.6, inFor: 0.4, rise: -24 };
+
+/** Lever 12 switch, read each time (a module-level read runs before dotenv). v2 stays the default. */
+export const cardV3On = (env: Record<string, string | undefined> = process.env): boolean => env.TIKTOK_CARD?.trim() === 'v3';
 
 /** Brand colours (kun brand-kit, production.mkan). */
 export const BRAND = { ink: '#1a2530', canvas: '#faf8f5', accent: '#e05638' } as const;
@@ -52,7 +73,7 @@ export const placeName = (s: string): string =>
  * What the card says (Abdout, 2026-11-09: price, home, area, then WhatsApp and the code). Short
  * enough to read in the second a viewer gives it; no emoji, no logo, no photo.
  */
-export function cardLines(r: PostRow, whatsapp: string): CardLines {
+export function cardLines(r: PostRow, whatsapp: string, code?: string): CardLines {
   const beds = r.bedrooms ? `${r.bedrooms}-bedroom ` : '';
   const kind = kindEn(r);
   const where = r.area?.trim() || r.district?.trim() || 'Kigali';
@@ -60,8 +81,52 @@ export function cardLines(r: PostRow, whatsapp: string): CardLines {
     price: `${formatRwf(r.priceMonth ?? 0)} / month`,
     home: `${beds}${kind} · ${placeName(where)}`,
     contact: `WhatsApp ${whatsapp} · send`,
-    code: refOf(r),
+    code: code ?? refOf(r),
   };
+}
+
+/** 300000 → "300K", 85000 → "85K", 1250000 → "1.25M", 1000000 → "1M": the rent the way a Kigali renter says it. */
+export function formatRwfShort(n: number): string {
+  const v = Math.round(Number.isFinite(n) ? n : 0);
+  const trim = (x: number, d: number): string => String(Number(x.toFixed(d)));
+  if (v >= 999_950) return `${trim(v / 1_000_000, 2)}M`;
+  if (v >= 1000) {
+    const k = trim(v / 1000, 1);
+    return k === '1000' ? '1M' : `${k}K`;
+  }
+  return String(v);
+}
+
+export interface CardLinesV3 {
+  /** "2-bedroom house in Kimihurura" */
+  title: string;
+  /** "2 bedrooms · 1 kitchen · 1 bathroom" — only what the listing has; '' when it has none of it */
+  details: string;
+  /** "300K / mo" (the franc sign is drawn beside it) */
+  price: string;
+  /** "WhatsApp +250 780 984 777", or null: it is drawn only if it fits the price row beside the code */
+  contact: string | null;
+  /** "No. 72" or "K6527", in the accent pill */
+  code: string;
+}
+
+const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+/**
+ * What card v3 says, in the order of Mkan's listing page title block: the home as a title, its facts, then the rent.
+ * Nothing is invented: a kitchen only when the listing has the Kitchen amenity, a bathroom only when it has a count.
+ */
+export function cardLinesV3(r: PostRow, whatsapp: string, code?: string): CardLinesV3 {
+  const kind = kindEn(r);
+  const where = placeName(r.area?.trim() || r.district?.trim() || 'Kigali');
+  const whole = kind === 'room' || kind === 'studio'; // "2-bedroom room" reads wrong: the kind says it
+  const title = r.bedrooms && !whole ? `${r.bedrooms}-bedroom ${kind} in ${where}` : `${kind[0]!.toUpperCase()}${kind.slice(1)} in ${where}`;
+  const facts = [
+    r.bedrooms ? plural(r.bedrooms, 'bedroom') : '',
+    r.kitchen ? '1 kitchen' : '',
+    r.bathrooms ? plural(r.bathrooms, 'bathroom') : '',
+  ].filter(Boolean);
+  return { title, details: facts.join(' · '), price: `${formatRwfShort(r.priceMonth ?? 0)} / mo`, contact: whatsapp ? `WhatsApp ${whatsapp}` : null, code: code ?? refOf(r) };
 }
 
 /** sRGB 0–255 → relative luminance 0–1 (WCAG). */
@@ -86,6 +151,42 @@ export function cardTint(p90: number): number {
   const target = 0.3; // white on L ≤ 0.30 holds (1.05 / 0.35) = 3:1
   const need = p90 <= target ? 0 : (p90 - target) / (p90 - INK_LUM);
   return Math.round(Math.min(0.62, Math.max(0.22, need)) * 100) / 100;
+}
+
+/** sRGB-encoded 0–1 level of a relative luminance (the inverse of luminance's per-channel curve). */
+const srgbOf = (lin: number): number => (lin <= 0.0031308 ? lin * 12.92 : 1.055 * lin ** (1 / 2.4) - 0.055);
+const linOf = (s: number): number => (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
+
+/** WCAG contrast of the ink on a grey picture of relative luminance `bg` under a white veil of opacity `a` (veil mixed as ffmpeg does, in sRGB). */
+export function inkContrast(a: number, bg: number): number {
+  const L = linOf((1 - a) * srgbOf(bg) + a);
+  return (L + 0.05) / (INK_LUM + 0.05);
+}
+
+/** The q-quantile (0–1) of an ascending list. */
+export const quantile = (sorted: readonly number[], q: number): number => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * q)))] ?? 0.5;
+
+/**
+ * How opaque card v3's white glass is over a picture whose darkest tenth under the card has luminance `p10` and whose
+ * middle has `p50` (0–1). Dark ink needs a light ground: the floor is the veil that lifts the DARK end of the picture to
+ * 4.5:1 against #1a2530 (the dark footage is the case that fails, not the bright one); on top of that, brighter footage
+ * gets a more opaque veil (0.42 + 0.30 × p50) so the card does not dissolve into a white room and the busy detail
+ * behind it is frosted out of the text's way. Never under 0.42 (it must still be glass) nor over 0.90.
+ */
+export function cardTintV3(p10: number, p50: number): number {
+  let need = 0;
+  if (inkContrast(0, p10) < 4.5) {
+    let lo = 0;
+    let hi = 0.95;
+    for (let i = 0; i < 24; i++) {
+      const mid = (lo + hi) / 2;
+      if (inkContrast(mid, p10) >= 4.5) hi = mid;
+      else lo = mid;
+    }
+    need = hi;
+  }
+  // Rounded UP to a hundredth, so rounding never takes the contrast back under 4.5.
+  return Math.min(0.9, Math.ceil(Math.max(0.42, need, 0.42 + 0.3 * p50) * 100 - 1e-9) / 100);
 }
 
 /** Signed distance from (x, y) to the edge of a w × h rounded rectangle at the origin (negative inside). */
@@ -131,6 +232,9 @@ export interface GlassInputs {
   shadowPad: number;
   /** Frosted backdrop blur (sigma). */
   sigma?: number;
+  /** The frost's colour lift (defaults: the v2 glass, 1.35 and 0.02). */
+  sat?: number;
+  bright?: number;
 }
 
 /**
@@ -139,14 +243,16 @@ export interface GlassInputs {
  * the rim (displace), given the card's face (tint, rim light, text: one still) and cut to the
  * rounded shape (alphamerge); then the soft shadow and the card fade and rise in at CARD.inAt.
  */
-export function glassGraph(i: GlassInputs, card: typeof CARD = CARD): string {
+export function glassGraph(i: GlassInputs, card: CardGeom = CARD): string {
   const { x, y, w, h, inAt, inFor, rise } = card;
   const pad = 24; // frost a little beyond the card so its edge has picture to blur from
   const sigma = i.sigma ?? 16;
-  const yAt = `${y}+${rise}*max(0\\,1-(t-${inAt})/${inFor})`;
+  const dir = rise < 0 ? '-' : '+'; // a card that drops in from above (v3) has a negative rise
+  const mag = Math.abs(rise);
+  const yAt = `${y}${dir}${mag}*max(0\\,1-(t-${inAt})/${inFor})`;
   return [
     `[0:v]split=2[base][under]`,
-    `[under]crop=${w + 2 * pad}:${h + 2 * pad}:${x - pad}:${y - pad},gblur=sigma=${sigma},eq=saturation=1.35:brightness=0.02,crop=${w}:${h}:${pad}:${pad},format=yuv444p[frost]`,
+    `[under]crop=${w + 2 * pad}:${h + 2 * pad}:${x - pad}:${y - pad},gblur=sigma=${sigma},eq=saturation=${i.sat ?? 1.35}:brightness=${i.bright ?? 0.02},crop=${w}:${h}:${pad}:${pad},format=yuv444p[frost]`,
     `[${i.dx}:v]format=gray,scale=${w}:${h},format=yuv444p[dx]`,
     `[${i.dy}:v]format=gray,scale=${w}:${h},format=yuv444p[dy]`,
     `[frost][dx][dy]displace=edge=smear,format=rgba[lens]`,
@@ -154,7 +260,7 @@ export function glassGraph(i: GlassInputs, card: typeof CARD = CARD): string {
     `[${i.mask}:v]format=gray,scale=${w}:${h}[m]`,
     `[faced][m]alphamerge,fade=t=in:st=${inAt}:d=${inFor}:alpha=1[card]`,
     `[${i.shadow}:v]format=rgba,fade=t=in:st=${inAt}:d=${inFor}:alpha=1[sh]`,
-    `[base][sh]overlay=x=${x - i.shadowPad}:y='${y - i.shadowPad}+${rise}*max(0\\,1-(t-${inAt})/${inFor})':eval=frame:shortest=1[b1]`,
+    `[base][sh]overlay=x=${x - i.shadowPad}:y='${y - i.shadowPad}${dir}${mag}*max(0\\,1-(t-${inAt})/${inFor})':eval=frame:shortest=1[b1]`,
     `[b1][card]overlay=x=${x}:y='${yAt}':eval=frame:shortest=1,format=yuv420p[v]`,
   ].join(';');
 }

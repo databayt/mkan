@@ -17,6 +17,10 @@
  * than 12 h is answered; the pass does nothing while Abdout is at the keyboard (HID idle < 120 s) and never outside
  * 07:00–22:00 Kigali. Reading is always silent; only acting waits for idle.
  *
+ * Comments (lever 15, TIKTOK_COMMENTS=1, off by default): after the DMs, the same hidden page reads the comments under our
+ * last 10 posts and answers each price / place / "still free?" question ONCE with the code and the WhatsApp number — at most
+ * 20 a Kigali day, state in WaState `tt-comments` (tiktok-comments-pure.ts). `--dry` lists what it would answer and types nothing.
+ *
  * Env: TIKTOK_INBOX_CDP (default http://127.0.0.1:9222), MKAN_TT_URL (default https://www.mkan.sd), MKAN_TT_SECRET
  * (else MKAN_WA_BRIDGE_SECRET; both also read from the Keychain cf-mkan-<name>), TIKTOK_PAGE_HANDLE (mkan.rw).
  */
@@ -28,6 +32,8 @@ import { execFileSync, execSync } from 'node:child_process';
 import type { BrowserContext, Page } from 'playwright';
 import { chromium } from 'playwright';
 import { ownTikTok } from './tiktok-pure';
+import { COMMENTS_KEY, COMMENT_POSTS, afterReply, commentRoom, commentsOn, emptyCommentState, planReplies, type CommentState, type SeenComment } from './tiktok-comments-pure';
+import { liveCodeOf, shortCodeOn, type ShortPool } from './tiktok-short-code-pure';
 import {
   chatVerdict,
   drainPlan,
@@ -470,6 +476,15 @@ async function main(): Promise<void> {
         } else log(`  ! @${r.handle}: [${r.label}] did not appear — left queued`);
         await sleep(jitter(3_000, 8_000));
       }
+
+      // Lever 15: the comments. Its own try, so a TikTok page that changed never costs the DM pass above.
+      if (commentsOn()) {
+        try {
+          await commentsPass(page, { readState, writeState, db });
+        } catch (err) {
+          log(`  ! comments: ${(err as Error).message.split('\n')[0]}`);
+        }
+      }
     } finally {
       await page.close().catch(() => {});
       await browser.close().catch(() => {});
@@ -479,6 +494,94 @@ async function main(): Promise<void> {
   } finally {
     await db.$disconnect().catch(() => {});
   }
+}
+
+// ── comments (lever 15) ──────────────────────────────────────────────────────────────────────────
+
+/**
+ * The comments under one video, read from its page. UNVERIFIED against the live page: the selectors are the ones TikTok's
+ * web comment list carried when this was written (data-e2e comment-level-1 / comment-username-1); run `--dry` with the
+ * flag on and read the log before trusting a pass. A level-2 reply is marked so it is never answered.
+ */
+async function readComments(page: Page, videoId: string): Promise<SeenComment[]> {
+  await page.goto(`https://www.tiktok.com/@${OWN}/video/${videoId}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+  await page.waitForSelector('[data-e2e="comment-level-1"]', { timeout: 15_000 }).catch(() => {});
+  await sleep(1_500);
+  return page.evaluate((vid) => {
+    const out: { videoId: string; author: string; text: string; isReply?: boolean }[] = [];
+    for (const el of document.querySelectorAll('[data-e2e="comment-level-1"], [data-e2e="comment-level-2"]')) {
+      const item = el.closest('[class*="CommentItemContainer"]') ?? el.parentElement;
+      const author = (item?.querySelector('[data-e2e^="comment-username"]') as HTMLElement | null)?.innerText?.trim().replace(/^@/, '') ?? '';
+      const text = (el as HTMLElement).innerText?.trim() ?? '';
+      if (author && text) out.push({ videoId: vid, author, text, ...(el.getAttribute('data-e2e') === 'comment-level-2' ? { isReply: true } : {}) });
+    }
+    return out;
+  }, videoId);
+}
+
+/** Types one reply under the comment (its "Reply" button, then the comment box) and waits until the words show on the page. */
+async function typeReply(page: Page, c: SeenComment, text: string): Promise<boolean> {
+  const item = page
+    .locator('[class*="CommentItemContainer"]')
+    .filter({ has: page.locator('[data-e2e="comment-level-1"]', { hasText: c.text.slice(0, 60) }) })
+    .filter({ has: page.locator('[data-e2e^="comment-username"]', { hasText: c.author }) })
+    .first();
+  if (!(await item.count())) return false;
+  await item.locator('[data-e2e="comment-reply-1"], [data-e2e^="comment-reply"]').first().click({ timeout: 8_000 });
+  const editor = page.locator('[data-e2e="comment-input"] [contenteditable="true"], [contenteditable="true"][data-e2e="comment-input"]').first();
+  await editor.click({ timeout: 8_000 });
+  await page.keyboard.insertText(text);
+  await sleep(500);
+  await page.keyboard.press('Enter');
+  for (let i = 0; i < 20; i++) {
+    await sleep(500);
+    if (await page.locator('[data-e2e="comment-level-2"]', { hasText: text.slice(0, 30) }).count()) return true;
+  }
+  return false;
+}
+
+/** The pass: the last COMMENT_POSTS posts' comments → at most the day's budget of one-line answers. */
+async function commentsPass(
+  page: Page,
+  io: { readState: <T>(key: string, empty: T) => Promise<T>; writeState: (key: string, value: unknown) => Promise<void>; db: typeof import('../../src/lib/db').db },
+): Promise<void> {
+  const posts = await io.db.tikTokPost.findMany({
+    where: { status: 'POSTED', tiktokId: { not: null } },
+    orderBy: { postedAt: 'desc' },
+    take: COMMENT_POSTS,
+    select: { tiktokId: true, ref: true, listingId: true },
+  });
+  // The code a viewer should send: the 2-digit one while the home holds it (lever 14), else the K code.
+  const pool = shortCodeOn() ? await io.readState<ShortPool>('tt-short-codes', {}) : {};
+  const codes = new Map(posts.map((p) => [p.tiktokId!, String(liveCodeOf(pool, p.listingId) ?? p.ref)]));
+  let state = await io.readState<CommentState>(COMMENTS_KEY, emptyCommentState());
+  let answered = 0;
+  for (const p of posts) {
+    if (!commentRoom(state)) break; // the day's budget is spent
+    const seen = await readComments(page, p.tiktokId!).catch((err) => {
+      log(`  ! comments of ${p.ref}: ${(err as Error).message.split('\n')[0]}`);
+      return [] as SeenComment[];
+    });
+    const picks = planReplies(seen, state, { own: OWN, codeOf: (v) => codes.get(v) ?? null });
+    log(`comments ${p.ref}: ${seen.length} read, ${picks.length} to answer`);
+    for (const pick of picks) {
+      if (dry) {
+        log(`  → would reply to @${pick.comment.author} [${pick.kind}] "${pick.comment.text.slice(0, 80).replace(/\n/g, ' ')}": ${pick.text}`);
+        continue;
+      }
+      if (!mayAct(hidIdle()) && !force) return log('Abdout is back at the keyboard — stopping the comments');
+      if (!(await typeReply(page, pick.comment, pick.text).catch(() => false))) {
+        log(`  ! @${pick.comment.author}: the reply did not appear — left for the next pass`);
+        continue;
+      }
+      state = afterReply(state, pick.key);
+      await io.writeState(COMMENTS_KEY, state);
+      answered += 1;
+      log(`  ✓ replied to @${pick.comment.author} [${pick.kind}]`);
+      await sleep(jitter(8_000, 20_000));
+    }
+  }
+  if (answered) log(`comments: ${answered} answered`);
 }
 
 /** POST to the agent; null on a transport error or a non-2xx (the lines are tried again next pass). */

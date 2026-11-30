@@ -7,6 +7,7 @@ import "server-only";
  * 2026-11-01). Its own district and size, and up to 15% over its rent.
  */
 import { db } from "@/lib/db";
+import { SHORT_KEY, listingOfCode, shortCodeOfText, type ShortPool } from "../../../scripts/crm/tiktok-short-code-pure";
 import { DISTRICT_CODES } from "./fields";
 
 export interface HomeRef {
@@ -16,6 +17,20 @@ export interface HomeRef {
   taken?: boolean;
   /** The home's own rent: a yardstick for "similar", never the tenant's budget (ref-budget-pure.ts). */
   rent?: number;
+}
+
+/**
+ * The live home a message that is ONLY a 2-digit number names ("72", "#72", "no 72", "رقم 72") — the code a TikTok post
+ * shows when TIKTOK_SHORT_CODE is on (scripts/crm/tiktok-short-code-pure.ts); null for anything else, a number nobody
+ * holds, or a home whose number was given back. `answering`: the agent's last line asked a question, so a bare number
+ * is its answer ("budget?" → "50") unless the person marked it as a code ("#72", "no 72"). The old K refs resolve as ever.
+ */
+export async function homeForShortCode(text: string, opts: { answering?: boolean } = {}): Promise<HomeRef | null> {
+  const parsed = shortCodeOfText(text);
+  if (!parsed || (parsed.bare && opts.answering)) return null;
+  const row = await db.waState.findUnique({ where: { key: SHORT_KEY }, select: { value: true } }).catch(() => null);
+  const entry = listingOfCode(row?.value as ShortPool | null | undefined, parsed.code);
+  return entry ? homeForRef(entry.listingId) : null;
 }
 
 export async function homeForRef(id: number): Promise<HomeRef | null> {

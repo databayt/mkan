@@ -2,16 +2,16 @@
  * The v2 glass card's stills, made with sharp (tiktok-v2-pure.ts glassGraph lays them on the
  * video): the face (ink tint, a soft sheen, the rim light, the three lines and the code capsule),
  * the rounded mask, the soft shadow, and the two refraction maps. Fonts are the brand kit's Latin
- * face, Geist (SIL OFL 1.1, scripts/crm/assets/fonts) — read from the repo, never the system, so a
+ * face, Geist (SIL OFL 1.1, scripts/crm/assets/fonts; card v3's faces are in tiktok-v3-card.ts) — read from the repo, never the system, so a
  * missing font fails the render instead of silently swapping in another.
  */
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import sharp, { type OverlayOptions } from 'sharp';
 
-import { BRAND, CARD, type CardLines, displacementMaps } from './tiktok-v2-pure';
+import { BRAND, CARD, type CardGeom, type CardLines, displacementMaps } from './tiktok-v2-pure';
 
-const FONTS = join(__dirname, 'assets', 'fonts');
+export const FONTS = join(__dirname, 'assets', 'fonts');
 const SEMI = join(FONTS, 'Geist-SemiBold.ttf');
 const MEDIUM = join(FONTS, 'Geist-Medium.ttf');
 // libvips' pango finds fonts through fontconfig, which has no config of its own on this Mac
@@ -19,10 +19,10 @@ const MEDIUM = join(FONTS, 'Geist-Medium.ttf');
 // card's own folder before the first text is drawn (fontconfig reads this lazily).
 process.env.FONTCONFIG_FILE = join(FONTS, 'fonts.conf');
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** One line of text as an RGBA still, shrunk until it fits `maxW` (a long place name). */
-async function line(text: string, opts: { file: string; face: string; size: number; color: string; alpha?: number; maxW: number }): Promise<{ png: Buffer; w: number; h: number; size: number }> {
+export async function line(text: string, opts: { file: string; face: string; size: number; color: string; alpha?: number; maxW: number }): Promise<{ png: Buffer; w: number; h: number; size: number }> {
   if (!existsSync(opts.file)) throw new Error(`card font missing: ${opts.file}`);
   for (let size = opts.size; ; size -= 2) {
     const alpha = Math.round((opts.alpha ?? 1) * 100);
@@ -43,7 +43,7 @@ async function line(text: string, opts: { file: string; face: string; size: numb
 }
 
 /** A still's soft drop shadow, for legibility over a busy picture. */
-async function softShadow(png: Buffer, w: number, h: number, blur = 5, opacity = 0.45): Promise<Buffer> {
+export async function softShadow(png: Buffer, w: number, h: number, blur = 5, opacity = 0.45): Promise<Buffer> {
   const pad = blur * 3;
   const alphaOnly = await sharp(png).ensureAlpha().extractChannel(3).toBuffer();
   const black = await sharp({ create: { width: w, height: h, channels: 3, background: '#000000' } })
@@ -68,7 +68,7 @@ export interface CardStills {
 }
 
 /** Writes the card's stills into `dir` for these lines and this tint; returns their paths. */
-export async function cardStills(dir: string, lines: CardLines, tint: number, card: typeof CARD = CARD): Promise<CardStills> {
+export async function cardStills(dir: string, lines: CardLines, tint: number, card: CardGeom = CARD): Promise<CardStills> {
   const { w, h, r } = card;
   const padX = 44;
 

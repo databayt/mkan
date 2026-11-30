@@ -37,7 +37,7 @@ import { canAnswer, noteRwSamples, writeHomeAnswer, writerFacts, type RwSample }
 import { askAround } from "./demand";
 import { viewingRep } from "./broker-message";
 import { parseBrokerReply } from "./broker-reply";
-import { homeForRef } from "./home-ref";
+import { homeForRef, homeForShortCode } from "./home-ref";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { isPersonal } from "./personal";
 import { afterViewingFor, openViewingAsk, prepareDealSheet, proposeViewing, readViewingAsk, recordAfterViewing } from "./deal";
@@ -312,7 +312,10 @@ export async function handleTenantWhatsApp(input: {
   // of another account that Mkan scraped is that home's pin (2026-11-29).
   const ad = hasLink ? await resolveTikTokAd(rest).catch(() => null) : null;
   const linkedHome = ad?.home ?? null;
-  const refHome = homeRef ? await homeForRef(homeRef) : linkedHome ? await homeForRef(linkedHome) : null;
+  // The 2-digit code a TikTok card shows when TIKTOK_SHORT_CODE is on ("72", "no 72"): a live home, read only when the
+  // whole message is that code, and never as the answer to the agent's own question (home-ref.ts, 2026-11-30).
+  const shortHome = homeRef == null && !hasLink ? await homeForShortCode(rest, { answering: lastKind === "ask" || lastKind === "clarify" }) : null;
+  const refHome = homeRef ? await homeForRef(homeRef) : shortHome ? shortHome : linkedHome ? await homeForRef(linkedHome) : null;
   // A link to no home Mkan knows: never "no code". It says the ad isn't ours yet, shows homes like it (the turn below,
   // with that line in front) and offers to ask that broker; with no area to search, it asks for the area and budget.
   const beside = hasLink && !refHome ? withoutTikTokLink(rest) : "";
@@ -331,6 +334,8 @@ export async function handleTenantWhatsApp(input: {
   // A ref's prefilled words are ours, not the tenant's: the web chat's own words run instead.
   let text = ref && !refHome ? "" : rest;
   // The turn reads words, not a URL: what was said beside the link, else the home's own code.
+  // A short code reads as the home's own K code, so "72" is never taken for a budget.
+  if (shortHome) text = `K${shortHome.id}`;
   if (hasLink) text = withoutTikTokLink(text) || (linkedHome ? `K${linkedHome}` : notOursArea ? `homes in ${notOursArea}` : text);
   // The conversational driver (driver.ts, MKAN_DRIVER=on): one Claude turn holds the chat. A web hand-off, a first
   // message that is not about a home and a driver that cannot run fall through to the Phase 1 path below, unchanged.

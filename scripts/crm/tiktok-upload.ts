@@ -48,6 +48,8 @@ import { postToMkan, recordRun } from './notify';
 import { CADENCE, clock, dayPieces, errorText, kigaliMinute, postsInWindow, refInText, settlePending, slotQuota, studioLostTheForm, uploadInProgress, uploadTimeoutMs, windowRoom, type Ledger, type PagePost, type Settled } from './tiktok-post-pure';
 import { readPage } from './tiktok-page-read';
 import { ownTikTok } from './tiktok-pure';
+import { loadPool } from './tiktok-short-code';
+import { shortCodeOn } from './tiktok-short-code-pure';
 import { parseSoundRow, pickSound, type SoundUse } from './tiktok-v2-pure';
 
 const argv = (n: string, d = ''): string => {
@@ -543,8 +545,10 @@ async function pagePosts(): Promise<PagePost[] | null> {
     const raw = await readPage(secUid ? `tiktokuser:${secUid}` : `https://www.tiktok.com/@${PAGE}`, PAGE);
     const entries = (JSON.parse(raw) as { entries?: Record<string, unknown>[] }).entries ?? [];
     const out: PagePost[] = [];
+    // Lever 14: a caption that says only "send 72" names its home through the pool.
+    const shortPool = shortCodeOn() ? await loadPool().catch(() => null) : null;
     for (const v of entries) {
-      const ref = refInText((v.description as string) ?? (v.title as string));
+      const ref = refInText((v.description as string) ?? (v.title as string), shortPool ? { pool: shortPool, at: Number(v.timestamp ?? 0) * 1000 } : undefined);
       const id = String(v.id ?? '');
       if (!ref) continue;
       out.push({ ref, at: Number(v.timestamp ?? 0) * 1000, id, url: (v.url as string) || `https://www.tiktok.com/@${PAGE}/video/${id}` });

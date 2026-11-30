@@ -11,6 +11,8 @@
  * home's ref ("K5771", or the `NNNN-NN` code a listing already has) on WhatsApp.
  */
 
+import { refOfShortCode, type ShortPool } from './tiktok-short-code-pure';
+
 export interface PostRow {
   id: number;
   code: string | null;
@@ -20,6 +22,8 @@ export interface PostRow {
   bathrooms: number | null;
   propertyType: string | null;
   photoUrls: string[];
+  /** The listing carries the Kitchen amenity (card v3 says "1 kitchen" only when it does). Undefined = not loaded. */
+  kitchen?: boolean;
   /** Neighbourhood (Location.address) and district (Location.state). */
   area: string | null;
   district: string | null;
@@ -593,17 +597,33 @@ export const formatV2On = (env: Record<string, string | undefined> = process.env
  * searches, the WhatsApp line second (lever 8 — it shows before "more"), the broker's credit, two tags.
  * "send K6527" stays bare: refInText reads it without the quotes.
  */
-export function captionV2(r: PostRow, whatsapp: string): string {
+export function captionV2(r: PostRow, whatsapp: string, opts: { short?: number | null; tags?: boolean } = {}): string {
   const beds = r.bedrooms ? `${r.bedrooms}-bedroom ` : '';
   const place = r.area?.trim() || r.district?.trim() || 'Kigali';
   const broker = brokerHandle(r.hostSourceId);
   return [
     `${beds}${kindEn(r)}, ${place}, ${formatRwf(r.priceMonth ?? 0)} a month`,
-    `WhatsApp ${whatsapp} and send ${refOf(r)}`,
+    // Lever 14: the 2-digit number when one was reserved for this home (the K code stays its identity everywhere else).
+    `WhatsApp ${whatsapp} and send ${opts.short != null ? opts.short : refOf(r)}`,
     // The broker agreed to reposts with their name on them: credited here.
     ...(broker ? [`Video: @${broker}`] : []),
-    '#kigali #houseforrent',
+    (opts.tags ?? tagsV3On()) ? tagsV3(r).join(' ') : '#kigali #houseforrent',
   ].join('\n');
+}
+
+/** Lever 13 switch: the wider hashtag set. OFF unless TIKTOK_TAGS_V3=1. */
+export const tagsV3On = (env: Record<string, string | undefined> = process.env): boolean => env.TIKTOK_TAGS_V3 === '1';
+
+/**
+ * Lever 13: the v2 caption's hashtags, at most 6, no repeats, most specific search first: the home's own type
+ * (#apartmentforrent, #roomforrent), #houseforrent, #kigali, its area, then the local-language and country tags.
+ * A house's type tag IS #houseforrent, so it is listed once.
+ */
+export function tagsV3(r: Pick<PostRow, 'propertyType' | 'area' | 'district'>): string[] {
+  const kind = kindEn(r);
+  const type = kind === 'apartment' ? '#apartmentforrent' : kind === 'room' || kind === 'studio' ? '#roomforrent' : '#houseforrent';
+  const area = r.area?.trim() || r.district?.trim() || '';
+  return [...new Set([type, '#houseforrent', '#kigali', area ? tag(area) : '', '#inzuikodeshwa', '#rwanda'].filter((t) => t.length > 1))].slice(0, 6);
 }
 
 /** The text pasted under the video: English, one Kinyarwanda line, the ask, hashtags. */
@@ -1353,9 +1373,12 @@ export function timeline(n: number, slide = 2.6, fade = 0.4, end = 3): { offsets
 }
 
 /** Ref quoted in one of our own posts' descriptions, if any. */
-export function refInText(text: string | null | undefined): string | null {
+export function refInText(text: string | null | undefined, short?: { pool: ShortPool | null | undefined; at?: number }): string | null {
   const m = (text ?? '').match(/"(K\d+|\d{4}-\d{2})"/) ?? (text ?? '').match(/\b(K\d{2,}|\d{4}-\d{2})\b/);
-  return m?.[1] ?? null;
+  if (m?.[1]) return m[1];
+  // Lever 14: a caption that says only "send 72" names its home through the pool (and the time the post went up).
+  const s = short ? (text ?? '').match(/\bsend\s+(?:no\.?\s*)?(\d{2})\b/i) : null;
+  return s ? refOfShortCode(short!.pool, Number(s[1]), short!.at) : null;
 }
 
 // Moved to its own module (2026-11-02) so the directory and demand scripts share it.
