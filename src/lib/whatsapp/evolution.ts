@@ -193,11 +193,11 @@ export async function mediaBytes(messageId: string, name = INSTANCE): Promise<{ 
   return { bytes: Buffer.from(res.base64.replace(/^data:[^;]+;base64,/, ""), "base64"), mimetype: res.mimetype ?? "image/jpeg" };
 }
 
-/** Point the instance's MESSAGES_UPSERT events (each new message, both directions) at `url`. */
+/** Point the instance's MESSAGES_UPSERT events (each new message, both directions) and CALL events (a call to the line: call-nudge.ts) at `url`. */
 export async function setWebhook(url: string, name = INSTANCE): Promise<unknown> {
   return request(`/webhook/set/${encodeURIComponent(name)}`, {
     method: "POST",
-    body: JSON.stringify({ webhook: { enabled: true, url, byEvents: false, base64: false, events: ["MESSAGES_UPSERT"] } }),
+    body: JSON.stringify({ webhook: { enabled: true, url, byEvents: false, base64: false, events: ["MESSAGES_UPSERT", "CALL"] } }),
   });
 }
 

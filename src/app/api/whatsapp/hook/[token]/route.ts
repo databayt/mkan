@@ -8,6 +8,8 @@ import { mediaAsText } from "@/components/agent/media-in";
 import { addBurstLine, burstTail, claimMessage, markHeard, phoneOfLid, rememberAlias, settleMessage, takeBurst } from "@/components/agent/wa-state";
 import { postSlackCard } from "@/components/agent/whatsapp";
 import { db } from "@/lib/db";
+import { handleCall } from "@/components/agent/call-nudge";
+import { callsOf } from "@/components/agent/call-nudge-pure";
 import { hookToken, INSTANCE, type EvoMessage } from "@/lib/whatsapp/evolution";
 
 /**
@@ -17,6 +19,9 @@ import { hookToken, INSTANCE, type EvoMessage } from "@/lib/whatsapp/evolution";
  * ONE turn answers them all (a digit pick, STOP and START go at once); a person
  * at Mkan typing in a tenant's chat pauses the agent there. Brokers are left to the outbox poll, which reads an
  * album and its caption as one reply (wa-outbox.ts).
+ *
+ * A "call" event (someone rang the line; Evolution's CALL webhook, docs/calls.md) gets one chat message
+ * (call-nudge.ts); the call itself keeps ringing — rejectCall / msgCall stay off.
  *
  * The path token comes from MKAN_WA_BRIDGE_SECRET (evolution.ts hookToken).
  */
@@ -160,6 +165,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (typeof instance === "string" && instance && instance !== INSTANCE) return NextResponse.json({ ok: true });
   // Answer the bridge at once; the agent's turn takes seconds.
   after(async () => {
+    for (const c of callsOf(payload)) await handleCall(c, isBroker).catch((err) => console.error(`[wa] hook call: ${(err as Error).message}`));
     for (const m of messagesOf(payload)) await handle(m).catch((err) => console.error(`[wa] hook: ${(err as Error).message}`));
   });
   return NextResponse.json({ ok: true });
