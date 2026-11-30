@@ -3,6 +3,7 @@
  * the chat eval reuses. voice.ts owns the model call; nothing here touches a network or a db.
  */
 import { detectLang, langScores, LANG_NAMES, LANGS, type Lang } from "./language";
+import { FILLER_RE } from "./filler-pure";
 import { phraseVariants, type PhraseFacts, type PhraseKind } from "./phrasebook-pure";
 
 // ── repeats ──────────────────────────────────────────────────────────────────
@@ -96,7 +97,7 @@ export function allowedNumbersIn(...sources: unknown[]): Set<string> {
 }
 
 const LINK_RE = /https?:\/\/|www\.|wa\.me|@[a-z0-9_.]{3,}|\b\+?\d[\d\s-]{8,}\d\b/i;
-const OLD_STYLE_RE = /#\s?\d{3,}|\b(?:cards?|cartes?|kadi)\b|\beach (?:listing|home|property)\b|\bfeel free\b|\bhappy to help\b|\bn['’]hésitez pas\b|\bhere (?:are|is) (?:the |some |your )?(?:\d+ )?(?:homes?|listings?|options)\b|\bi found \d+\b/i;
+const OLD_STYLE_RE = /#\s?\d{3,}|\b(?:cards?|cartes?|kadi)\b|\beach (?:listing|home|property)\b|\bhere (?:are|is) (?:the |some |your )?(?:\d+ )?(?:homes?|listings?|options)\b|\bi found \d+\b/i;
 const SELF_ID_RE = /\b(?:i(?:'m| am)|this is)\s+(?:an?\s+|the\s+|mkan['’]s\s+)?(?:virtual\s+|ai\s+)*(?:assistant|ai|bot|chatbot)\b|\bas an ai\b/i;
 const PERSON_PROMISE_RE = /\b(?:someone|a person|an agent|our team)\s+(?:will|is going to)\s+(?:call|reply|get back|contact|reach)\b/i;
 const CLAIMS_FREE_RE = /\b(?:is|it'?s|are|still)\s+(?:still\s+|now\s+)?(?:available|free|vacant)\b|\best\s+(?:toujours\s+)?disponible\b|\birahari\b|متاح/i;
@@ -123,13 +124,17 @@ export interface NoticeFacts extends PhraseFacts {
 export type NoticeGuard = { ok: true; text: string } | { ok: false; reason: string };
 
 const MAX_LEN = 320;
+/** WhatsApp lines at most (2026-11-30: one or two, like a person texting). */
+export const MAX_LINES = 2;
+/** What the prompt asks for; MAX_LEN stays the hard guard. */
+export const TARGET_LEN = 220;
 
 /** The model's notice, or why it cannot go out. Facts are the only source of numbers. */
 export function guardNotice(raw: string, facts: NoticeFacts, ctx: NoticeContext): NoticeGuard {
   const text = raw.replace(/^["“«]+|["”»]+$/g, "").replace(/\n{3,}/g, "\n\n").trim();
   if (!text) return { ok: false, reason: "empty" };
   if (text.length > MAX_LEN) return { ok: false, reason: "too long" };
-  if (text.split("\n").filter(Boolean).length > 3) return { ok: false, reason: "more than three lines" };
+  if (text.split("\n").filter(Boolean).length > MAX_LINES) return { ok: false, reason: "more than two lines" };
   if (text.includes("[[") || /^\s*(?:note|message)\s*:/im.test(text)) return { ok: false, reason: "notes, not a message" };
   const plain = ascii(text);
   const allowed = allowedNumbersIn(facts, ctx.firstName);
@@ -139,6 +144,7 @@ export function guardNotice(raw: string, facts: NoticeFacts, ctx: NoticeContext)
     if (!allowed.has(v) && !(thousand && allowed.has(thousand))) return { ok: false, reason: `number ${m[0].trim()} is not in the facts` };
   }
   if (LINK_RE.test(plain)) return { ok: false, reason: "link or phone number" };
+  if (FILLER_RE.test(plain)) return { ok: false, reason: "filler wording" };
   if (OLD_STYLE_RE.test(plain)) return { ok: false, reason: "form-letter wording" };
   if (SELF_ID_RE.test(plain)) return { ok: false, reason: "describes itself" };
   if (PERSON_PROMISE_RE.test(plain)) return { ok: false, reason: "promises a person" };
@@ -174,8 +180,11 @@ export function buildVoicePrompt(kind: PhraseKind, facts: NoticeFacts, ctx: Noti
   const language = LANG_NAMES[ctx.lang];
   const system = [
     `You write one short WhatsApp message as Mkan, a Kigali rental agency. Write it in ${language} only: natural, local, the way a friendly Kigali agent texts.`,
-    "1 to 3 short lines, at most 300 characters. Mirror the tenant's tone: relaxed if they are relaxed, brief if they are brief. Speak as \"we\"/\"I\"; never say you are an assistant, an AI or a bot.",
-    "Name a home by its name and K-code from the facts, never as \"#1234\" and never as a \"card\". No links, no phone numbers, no emoji spam (at most one), no sign-off, no \"feel free to\", no summary of what you already said.",
+    `1 or 2 short lines, about ${TARGET_LEN} characters (never more than 300). Mirror the tenant's tone: relaxed if they are relaxed, brief if they are brief. Speak as \"we\"/\"I\"; never say you are an assistant, an AI or a bot.`,
+    ctx.sent.length === 0
+      ? "This is the first message of the chat: one warm greeting in their language is fine, then the point."
+      : "This chat is already going: no greeting and no opener (no \"Hi\", no \"Hello\", no thanks for waiting), go straight to the point.",
+    "Name a home by its name and K-code from the facts, never as \"#1234\" and never as a \"card\". No links, no phone numbers, no emoji spam (at most one), no sign-off, no summary of what you already said. Never write filler: no \"great question\", \"I'd be happy to\", \"feel free\", \"don't hesitate\", \"certainly!\" (in French no \"n'hésitez pas\", \"avec plaisir\", \"bien sûr !\"). If you ask, ask ONE short question, with a guess of what they want when you can.",
     "Numbers, prices, times and availability come ONLY from the facts. Never invent one. Never promise that a person will call or reply.",
     "Never repeat a sentence from alreadySent. Do not copy the plain version word for word; it only shows the meaning.",
     "Reply with the message text only.",

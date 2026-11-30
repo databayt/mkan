@@ -21,6 +21,8 @@ import { publicAppUrl } from "../../../scripts/crm/public-links";
 import { appendUserMessage, type CurrentTask } from "./append";
 import { appendTaskEvents, brokerQualityFor } from "./broker";
 import { briefDue } from "./brief-pure";
+import { carryOverBrief } from "./carry-pure";
+import { clarifyTurn } from "./clarify-pure";
 import { preverifyTargets, type HomeBrokerQuality } from "./recency-pure";
 import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availability";
 import { canSpend, claudeClient, DRIVER_MODEL, noteFailure, recordSpend } from "./claude";
@@ -29,7 +31,7 @@ import { proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
 import { phrase } from "./phrasebook-pure";
 import { dealLang, moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
 import { converse } from "./driver-loop";
-import { brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, DRIVER_SYSTEM, driverEnabled, guardDriverText, guardNumbers, hasRealBrief, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, PREVERIFY, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
+import { brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, DRIVER_SYSTEM, driverEnabled, guardDriverText, guardNumbers, hasRealBrief, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { findChatMessages } from "@/lib/whatsapp/evolution";
 import { messageText } from "../../../scripts/wa/outbox-pure";
@@ -482,7 +484,7 @@ async function checkTool(t: Turn, input: Record<string, unknown>) {
 }
 
 /**
- * Before the tenant sees any home: the brokers of the best PREVERIFY candidates are asked, in parallel, inside the
+ * Before the tenant sees any home: the brokers of the best preverifyCount() candidates (3; AGENT_PREVERIFY) are asked, in parallel, inside the
  * same caps and gates as a tenant's own pick (askAvailabilityFor). The shortlist on disk holds the homes shown so far
  * first, then these, so a broker's answer lands on the list (broker.ts applyAnswer) and a "taken" goes on to the next
  * best (nextBestAfterTaken). A home a broker already confirmed is not asked again.
@@ -492,7 +494,7 @@ async function verifyTop(t: Turn, items: ShortlistItem[]): Promise<void> {
   const quality: Map<number, HomeBrokerQuality> = await Promise.resolve()
     .then(() => brokerQualityFor(items.map((s) => s.id)))
     .catch(() => new Map<number, HomeBrokerQuality>());
-  const targets = preverifyTargets(items, quality, new Date(), PREVERIFY);
+  const targets = preverifyTargets(items, quality, new Date(), preverifyCount());
   if (!targets.length) return;
   const onDisk = await db.agentTask.findUnique({ where: { id: t.taskId }, select: { shortlist: true } }).catch(() => null);
   const disk = (onDisk?.shortlist as unknown as ShortlistItem[] | null) ?? [];
@@ -676,6 +678,9 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     // What a tap on a home's code carries (its own place, size and price) and what the rules read in this
     // message that is plainly a field: the brief the model starts from. It may correct any of it.
     // Its price is the home's, not the tenant's budget: it never enters the brief (ref-budget-pure.ts).
+    // What the home they came from suggests (area, size, a rent band): worded as a guess in the first question, never as a stated budget.
+    const rf = input.refHome?.filters as { district?: unknown; bedrooms?: unknown } | undefined;
+    const { assumed } = carryOverBrief(t.requirements, input.refHome ? { district: typeof rf?.district === "string" ? rf.district : null, bedrooms: typeof rf?.bedrooms === "number" ? rf.bedrooms : null, rent: input.refHome.rent ?? null } : null);
     if (input.refHome?.filters) t.requirements = { ...mergeRequirements(t.requirements, coerceRequirements(withoutListingBudget(input.refHome.filters))), stay: "long" };
     t.pick = resolvePick(
       message.text,
@@ -711,6 +716,9 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       earlierHomesShown: Math.max(0, t.shownIds.size - t.shown.length),
       viewing: viewingAsk || t.lastOffered ? { homeNumber: t.shown.findIndex((s) => s.id === (viewingAsk?.listingId ?? t.lastOffered?.id)) + 1 || null, slotsOffered: t.lastOffered ? t.lastOffered.at.map((a) => viewingLabel(new Date(a), lang)) : [], requested: !!viewingAsk?.proposedAt } : null,
       replyLanguage: replyLanguageOf(basisText, lang),
+      firstTurn: !before.some((m) => m.role === "user"),
+      ...(assumed ? { assumed: { ...assumed } } : {}),
+      suggestedAsk: t.pick || t.shown.length ? null : clarifyTurn(t.requirements, assumed, lang),
       pick: t.pick ? { number: t.pick.number, id: t.pick.id, title: t.pick.title, how: t.pick.how, sure: t.pick.sure } : null,
       ...(humanInChat ? { humanInChat } : {}),
       refHome: input.refHome ? { code: `K${input.refHome.id}`, found: true, ...(input.refHome.taken ? { taken: true } : {}) } : readHomeRef(message.text) ? { code: `K${readHomeRef(message.text)}`, found: false } : null,
@@ -723,6 +731,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
         anyConfirmed: t.shown.some((s) => s.availability === "confirmed") || t.checks.some((c) => c.outcome === "confirmed"),
         budgetKnown: budgetKnown || !!t.requirements.maxPrice,
         replyLanguage: state.replyLanguage,
+        firstTurn: state.firstTurn,
         said,
         noChangeAsk: t.priorNoMatch,
       });

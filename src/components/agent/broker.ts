@@ -281,7 +281,7 @@ export async function brokerQualityFor(listingIds: number[], now = new Date()): 
   const signals = await brokerSignals([...byHome.values()].flat(), now);
   for (const id of listingIds) {
     const list = byHome.get(id) ?? [];
-    out.set(id, homeBrokerQuality(list.map((l) => signals.get(l.userId) ?? { asked: 0, answered: 0, askedLong: 0, answeredLong: 0 })));
+    out.set(id, homeBrokerQuality(list.map((l) => signals.get(l.userId) ?? { asked: 0, answered: 0, askedLong: 0, answeredLong: 0 }), list[0]?.userId));
   }
   return out;
 }

@@ -8,7 +8,7 @@ import { KIGALI_ZONE_BY_SLUG, zoneWithin } from "@/lib/geo/kigali-zones";
 import type { HomeType, MustHave, Requirements } from "./requirements";
 import { longStayCost, monthlyRent, shortStayCost, type CostEstimate, type PricedHome } from "./cost";
 import { inArea, inNeighbourhood, neighbourhoodNamed } from "./areas";
-import { recencyPoints } from "./recency-pure";
+import { confirmedRecentPoints, recencyPoints } from "./recency-pure";
 import { tierRankPoints, type Tier } from "@/lib/trust/broker-score-pure";
 
 /** Standalone homes with their own compound. */
@@ -508,6 +508,8 @@ export function scoreCandidate(c: Candidate, r: Requirements, dupes = 0, now = n
   if (isFresh(c.confirmedAt, now)) {
     reasons.push("confirmed");
     score += 20;
+    // A yes from the last 72 hours leads the list: the freshest proof a home is free (2026-11-30).
+    score += confirmedRecentPoints(c.confirmedAt, now);
   }
   // A reliable broker breaks ties: Gold +6, Silver +3 (TIER_RANK_POINTS), far under a confirmed-free home (+20).
   score += tierRankPoints(c.brokerTier);

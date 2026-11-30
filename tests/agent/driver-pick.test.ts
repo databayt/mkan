@@ -66,8 +66,13 @@ describe("before showing: the best few are asked, confirmed-free first", () => {
   it("puts brokers' yeses first, each group in its order", () => {
     expect(pure.confirmedFirst(items).map((x) => x.id)).toEqual([2, 4, 1, 3]);
   });
-  it("asks the top two", () => {
-    expect(pure.PREVERIFY).toBe(2);
+  it("asks the top three, in parallel; AGENT_PREVERIFY switches it", () => {
+    expect(pure.PREVERIFY).toBe(3);
+    expect(pure.preverifyCount(undefined)).toBe(3);
+    expect(pure.preverifyCount("2")).toBe(2);
+    expect(pure.preverifyCount("0")).toBe(0);
+    expect(pure.preverifyCount("9")).toBe(3);
+    expect(pure.preverifyCount("junk")).toBe(3);
   });
   it("asks only for a real brief: an area or a budget, never small talk", () => {
     expect(pure.hasRealBrief({})).toBe(false);

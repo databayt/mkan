@@ -24,6 +24,20 @@ export const FRESH_POINTS = 14;
 export const RECENT_POINTS = 6;
 export const STALE_POINTS = -25;
 
+/** A home a broker confirmed free this recently ranks before every other home (2026-11-30). */
+export const CONFIRMED_RECENT_HOURS = 72;
+export const CONFIRMED_RECENT_POINTS = 40;
+
+/** Whether a broker's yes is still fresh: confirmed within CONFIRMED_RECENT_HOURS. */
+export function confirmedRecently(confirmedAt: Date | string | null | undefined, now: Date): boolean {
+  if (!confirmedAt) return false;
+  const t = confirmedAt instanceof Date ? confirmedAt.getTime() : Date.parse(confirmedAt);
+  return !Number.isNaN(t) && now.getTime() - t >= -3_600_000 && now.getTime() - t < CONFIRMED_RECENT_HOURS * 3_600_000;
+}
+
+/** The ranking points on top of "confirmed": a yes from the last 72 hours outranks everything else; an older yes keeps its plain bonus. */
+export const confirmedRecentPoints = (confirmedAt: Date | string | null | undefined, now: Date): number => (confirmedRecently(confirmedAt, now) ? CONFIRMED_RECENT_POINTS : 0);
+
 /** Sent asks without a single answer before a broker is never a pre-verify target. */
 export const SILENT_ASKS = 3;
 
@@ -56,16 +70,19 @@ export interface HomeBrokerQuality {
   allSilent: boolean;
   /** The best 30-day answer rate among the brokers who are not silent, smoothed (0..1). */
   rate: number;
+  /** The first-ranked broker of the home (broker-rank.ts): two homes of one broker share his one ask a day. */
+  brokerId?: string;
 }
 
 /** A broker's counts: asked SILENT_ASKS+ times (sent), answered none. */
 export const neverAnswers = (s: { askedLong: number; answeredLong: number }): boolean => s.askedLong >= SILENT_ASKS && s.answeredLong === 0;
 
 /** The quality of a home's brokers from their signals: silent ones do not count; the best of the rest sets the rate. */
-export function homeBrokerQuality(signals: readonly { asked: number; answered: number; askedLong: number; answeredLong: number }[]): HomeBrokerQuality {
+export function homeBrokerQuality(signals: readonly { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean }[], brokerId?: string): HomeBrokerQuality {
   const usable = signals.filter((s) => !neverAnswers(s));
-  const rate = usable.reduce((best, s) => Math.max(best, (s.answered + 1) / (s.asked + 2)), 0);
-  return { hasBroker: signals.length > 0, allSilent: signals.length > 0 && usable.length === 0, rate };
+  // A broker whose last two asks went unanswered counts half: he is still asked when nobody else posted the home.
+  const rate = usable.reduce((best, s) => Math.max(best, ((s.answered + 1) / (s.asked + 2)) * (s.lastTwoSilent ? 0.5 : 1)), 0);
+  return { hasBroker: signals.length > 0, allSilent: signals.length > 0 && usable.length === 0, rate, ...(brokerId ? { brokerId } : {}) };
 }
 
 /** What target selection reads about one candidate home. */
@@ -73,6 +90,8 @@ export interface PreverifyCandidate {
   id: number;
   adAt?: Date | string | null;
   availability?: string;
+  /** When a broker said it is free (Listing.confirmedAt); a yes under 72 hours old leads. */
+  confirmedAt?: Date | string | null;
 }
 
 /**
@@ -84,9 +103,21 @@ export function preverifyTargets<T extends PreverifyCandidate>(items: readonly T
   const confirmed = (x: T) => x.availability === "confirmed";
   const askable = items.filter((x) => confirmed(x) || !quality.get(x.id)?.allSilent);
   const weight = (x: T) => recencyPoints(x.adAt, now) + (quality.get(x.id)?.rate ?? 0.5) * 20;
-  return askable
-    .map((x, i) => ({ x, i, c: confirmed(x), w: weight(x) }))
-    .sort((a, b) => Number(b.c) - Number(a.c) || b.w - a.w || a.i - b.i)
-    .slice(0, n)
-    .map((e) => e.x);
+  const sorted = askable
+    .map((x, i) => ({ x, i, c: confirmed(x), r: confirmedRecently(x.confirmedAt, now), w: weight(x) }))
+    .sort((a, b) => Number(b.c) - Number(a.c) || Number(b.r) - Number(a.r) || b.w - a.w || a.i - b.i);
+  // Up to n asks go out together, so they must reach different brokers: a broker gets one message a day (outbox-pure.ts),
+  // and a second home of his would only wait in the outbox. A confirmed home costs no ask and always keeps its place.
+  const taken = new Set<string>();
+  const out: T[] = [];
+  for (const e of sorted) {
+    if (out.length >= n) break;
+    const broker = quality.get(e.x.id)?.brokerId;
+    if (!e.c && broker) {
+      if (taken.has(broker)) continue;
+      taken.add(broker);
+    }
+    out.push(e.x);
+  }
+  return out;
 }

@@ -493,7 +493,8 @@ export function clarifyFields(r: Requirements, { first, tapped }: { first: boole
   if (!first || tapped) return null;
   if (SPECIFIC_FIELDS.some((k) => r[k] != null)) return null;
   const missing = CLARIFY_FIELDS.filter((k) => r[k] == null);
-  return missing.length >= 2 ? missing : null;
+  // ONE question, the most result-changing (2026-11-30): never a form of three.
+  return missing.length >= 2 ? [missing[0]!] : null;
 }
 
 /**

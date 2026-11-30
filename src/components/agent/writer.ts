@@ -3,6 +3,7 @@ import "server-only";
 import { z } from "zod";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { AGENT_MODEL, canSpend, claudeClient, noteFailure, recordSpend, type SpendLane } from "./claude";
+import { FILLER_RE } from "./filler-pure";
 import { KNOWLEDGE } from "./knowledge";
 import { districtName } from "@/lib/geo/rwanda-places";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
@@ -80,9 +81,9 @@ export interface WriterFacts {
 
 const SYSTEM = `You write Mkan's short reply to a tenant looking for a home in Kigali, Rwanda, from facts Mkan gives you as JSON. Mkan's code found and ranked the homes; you only put it into words.
 
-Write in the language given by "lang" (en English, ar Arabic, rw Kinyarwanda). Sound like a helpful local friend: warm, plain, brief. No marketing words, no emojis, no lists.
+Write in the language given by "lang" (en English, ar Arabic, rw Kinyarwanda). Sound like a helpful local friend: warm, plain, brief. No marketing words, no emojis, no lists. No greeting or opener, and never filler ("great question", "I'd be happy to", "feel free", "don't hesitate", "certainly!"): say the point.
 
-reply: 1–2 sentences, under 280 characters. Say what was found for their search. If "widened" is not empty, say what Mkan widened to find homes. If "unplaced" is set, ask which neighbourhood that place is in. If "followUp" is set, end by asking about it naturally.
+reply: 1–2 short sentences, about 200 characters (never over 280). Say what was found for their search. If "widened" is not empty, say what Mkan widened to find homes. If "unplaced" is set, ask which neighbourhood that place is in. If "followUp" is set, end by asking about it naturally: a short guess of what they want, then ONE question with 2 or 3 short options. Never two questions.
 why: one entry per home, with its ref, under 100 characters: why it fits, from its facts — neighbourhood or area, type, size, furnishing, its "terms", the must-haves it "has", its "distance", a "typicalPrice" or "inBudget". For "askBroker" items, say to ask the broker about them. The first home leads the list: say why.
 
 Hard rules:
@@ -101,7 +102,7 @@ This reply goes to WhatsApp, which lists the homes itself: write only "reply" an
 /** Room for an Arabic reply: 400 cut one mid-string in production ("Unterminated string … 597"), 2026-11-08. */
 const REPLY_ONLY_MAX_TOKENS = 800;
 
-const ANSWER_SYSTEM = `You answer one question from a tenant looking for a home in Kigali, Rwanda, for Mkan, a rental app. Answer ONLY from the knowledge lines given; never add facts, prices or promises they do not contain. Write in the language given by "lang" (en English, ar Arabic, rw Kinyarwanda): 2–3 plain sentences, under 400 characters, warm, no lists, no emojis. If the knowledge does not cover the question, say you are not sure and that Mkan can find homes, estimate move-in costs and ask brokers. Put the answer in "reply" and leave "why" empty.
+const ANSWER_SYSTEM = `You answer one question from a tenant looking for a home in Kigali, Rwanda, for Mkan, a rental app. Answer ONLY from the knowledge lines given; never add facts, prices or promises they do not contain. Write in the language given by "lang" (en English, ar Arabic, rw Kinyarwanda): 1–2 plain sentences, about 220 characters (never over 400), warm, no lists, no emojis, no greeting, no filler ("great question", "I'd be happy to", "feel free", "don't hesitate", "certainly!"). If the knowledge does not cover the question, say you are not sure and that Mkan can find homes, estimate move-in costs and ask brokers. Put the answer in "reply" and leave "why" empty.
 
 Knowledge:
 ${KNOWLEDGE.map((k) => `- ${k}`).join("\n")}`;
@@ -117,7 +118,7 @@ const HOME_ANSWER_SYSTEM = `You are Mkan's assistant on WhatsApp. Mkan helps peo
 
 You get JSON: "lang", "message" (what they wrote) and "homes" — the homes they were shown, in the list's order, each with its number, title, area, neighbourhood, type, furnishing, bedrooms, bathrooms, the "terms" its ad states, the features it "has", what the ad does "notSay", and "confirmed" (a broker said it is still free).
 
-Write in the language given by "lang" (en English, ar Arabic, rw Kinyarwanda), the way a helpful local person texts: 1–3 short sentences, under 320 characters, warm and plain. No lists, no emojis, no marketing words.
+Write in the language given by "lang" (en English, ar Arabic, rw Kinyarwanda), the way a helpful local person texts: 1–2 short sentences, about 220 characters (never over 320), warm and plain. No greeting, no lists, no emojis, no marketing words, no filler ("great question", "I'd be happy to", "feel free", "don't hesitate", "certainly!"). If you must ask, ask ONE question after a short guess, with 2 or 3 short options.
 
 - A question about a home (furnished? how many bathrooms? water? where is it?): answer from that home's facts. If its facts do not say, say the ad does not say, and that it is confirmed with the broker at the viewing.
 - A general question about renting in Kigali: answer from the knowledge lines below only.
@@ -223,6 +224,7 @@ export function guardText(
     if (!allowMoney && Number(v) >= 1000) return null;
   }
   if (!allowMoney && MONEY_RE.test(plain)) return null;
+  if (FILLER_RE.test(plain)) return null;
   if (!anyConfirmed && AVAILABLE_RE.test(plain)) return null;
   if (lang === "ar" ? !ARABIC_RE.test(t) : ARABIC_RE.test(t)) return null;
   if (lang === "rw" && !looksKinyarwanda(t)) return null;

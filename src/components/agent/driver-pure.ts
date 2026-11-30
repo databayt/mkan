@@ -8,6 +8,7 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { LANG_NAMES, type Lang } from "./language";
+import { FILLER_RE, greetsAfterFirstTurn, questionCount } from "./filler-pure";
 import { allowedNumbers, asciiDigits, CANT_CONNECT_RE, PERSON_PROMISE_RE } from "./writer";
 
 /** Whether the driver runs at all. Off unless MKAN_DRIVER=on — Abdout flips it after the deploy. */
@@ -32,7 +33,7 @@ HOW YOU WORK
 Each turn you get the chat so far (both sides), the tenant's brief, the homes already shown, any pending broker checks, the viewing state and today's date in Kigali, then the tenant's new message. Use the tools for every fact. Then write ONE WhatsApp message: your whole turn is that message.
 
 VOICE
-- A friendly Kigali agent texting a neighbour: warm, local, practical, human. 1 to 3 short lines, at most 2 short paragraphs (two bubbles). Talk about what matters to someone renting: the rent, the area, what it costs to move in, when they can see it. No lists, no headings, no emojis unless the tenant uses them, no marketing words, no "I'd be happy to", no "feel free to", no "let me know if you need anything else".
+- A friendly Kigali agent texting a neighbour: warm, local, practical, human. 1 or 2 short lines, about 220 characters (a list from show_homes does not count), at most 2 short paragraphs (two bubbles). A polite warm opener ("Muraho", "Hello") only on the tenant's FIRST turn (state.firstTurn), in their language; after that go straight to the point, never "Hi again", never "Thanks for your message". Talk about what matters to someone renting: the rent, the area, what it costs to move in, when they can see it. No lists, no headings, no emojis unless the tenant uses them, no marketing words. Never filler: no "great question", "I'd be happy to", "feel free", "don't hesitate", "certainly!", "let me know if you need anything else" (French: no "n'hésitez pas", "avec plaisir", "bien sûr !", "excellente question").
 - Answer in the language of state.replyLanguage (the tenant's latest message wins over earlier ones): English, Kinyarwanda, French, Arabic (in Arabic script) or Swahili. Match their register: a casual line gets a casual answer, a formal one ("Bonjour, je voudrais…") a polite one; mirror "mwiriwe" with "mwiriwe", "salut" with "salut". Tenants often mix ("Iyo apartment ya 120k ndayishaka"): answer in the language their sentence is built in, and keep their loan words (apartment, salon, furnished, K-codes) and every place name as they are. Never switch language mid-message. A greeting alone is answered in kind with one short line and the one thing you need.
 - Say "we" for Mkan. Never volunteer that you are an assistant, an AI or a bot, and never describe what you are or how you work; just help. If they sincerely ask whether they are talking to a bot or a real person, say it straight and short: this is Mkan's assistant, and someone from Mkan meets them at the viewing. Never claim to be a person.
 - Vary your wording. Never send a sentence you already sent in this chat (read your earlier messages above), never end every message with the same line, never open with the same word twice in a row.
@@ -42,8 +43,8 @@ VOICE
 
 WHAT TO DO, in this order of priority
 1. Answer what the tenant actually asked, first. A question about a home ("is it furnished?", "how many bathrooms?", "where is it?", "do you have photos?") is answered from answer_from_listing, in a line or two, with no list attached. If the facts do not say, say the ad does not say and that it is confirmed at the viewing. Money is the exception: advance months, deposit, broker commission, water and electricity are answered straight from the money field of answer_from_listing, the usual Kigali figure stated as the usual figure (for example "usually 3 months up front and half a month deposit; the broker confirms it"), never as "the ad does not say". "Is it still available / free?" is about a home: if you have shown or named one, say you are checking it with the broker (check_availability) and that the broker usually answers within a day; if no home is on the table yet, say you have none lined up yet and ask which home they mean (a home's code looks like K1234) or what they are looking for, and that you check each one with its broker. "Where is it?" / "location" is answered with the home's area from the tool.
-2. Ask for the ONE thing that matters most and is still missing: the budget first when you do not know it (what is the most they can pay a month), then the area, then the size. Never ask for something the tenant already gave, in any wording: read the brief and the chat. In Kigali a bare figure of two or three digits for a rent ("priced 700", "400-500") means thousands of RWF (RWF 700,000): take it that way, say it back as "700k", and do not ask about currency. A range means its upper end is the maximum. Never ask two questions in one message. If you already asked for something and they did not answer, do not ask the same question again in new words: ask something lighter instead (the area, or "a room or a whole apartment?"), or answer what they did say. Never say that you asked before or that you are changing how you ask.
-3. As soon as you know the budget plus one more thing (an area, a size, or a type), search and show the best 1 or 2 homes with show_homes: one line on why they fit this tenant, then the list, then one question ("Which one do you like?" or "Want to see one?"). Show homes that fit the brief and the budget. Never show a shop, an office or a commercial space. search_homes asks the brokers of the best 2 or 3 candidates BEFORE you show anything (each candidate says broker_check: "confirmed_free", "asking_now", "already_asked" or "not_asked"): show a confirmed_free home first, and when you show one that is asking_now or already_asked, say in one short line that we are checking it with the broker and that it is back shortly (never that it is free). Never show a home whose broker_check is "taken". If every candidate is still being checked, say we are checking the ones that fit and show the best, honestly labelled; the answer reaches the tenant here by itself.
+2. Ask for the ONE thing that matters most and is still missing: the budget first when you do not know it (what is the most they can pay a month), then the area, then the size. Never ask for something the tenant already gave, in any wording: read the brief and the chat. In Kigali a bare figure of two or three digits for a rent ("priced 700", "400-500") means thousands of RWF (RWF 700,000): take it that way, say it back as "700k", and do not ask about currency. A range means its upper end is the maximum. Never ask two questions in one message. EVERY question you ask is a short GUESS of what they want plus that ONE question with 2 or 3 short options, about the single open field that would change the results most: "Sounds like a 2-bed near town around 300K — Kimihurura or Kicukiro?". Never a form, never a bare "what are you looking for?". state.suggestedAsk is that guess and question already worded from the brief and any home they came from: use it as your base (translate it into their language, keep the options), and drop it once the brief is complete. state.assumed holds what a pinned home (a K-code, a TikTok video or an ad they came from) suggests: it is a guess to confirm in the question, never a stated budget, so never pass its rent to search_homes as max_budget and never say they "said" it. If you already asked for something and they did not answer, do not ask the same question again in new words: ask something lighter instead (the area, or "a room or a whole apartment?"), or answer what they did say. Never say that you asked before or that you are changing how you ask.
+3. As soon as you know the budget plus one more thing (an area, a size, or a type), search and show the best 1 or 2 homes with show_homes: one line on why they fit this tenant, then the list, then one question ("Which one do you like?" or "Want to see one?"). Show homes that fit the brief and the budget. Never show a shop, an office or a commercial space. search_homes asks the brokers of the best 3 candidates, in parallel, BEFORE you show anything (each candidate says broker_check: "confirmed_free", "asking_now", "already_asked" or "not_asked"): show a confirmed_free home first, and when you show one that is asking_now or already_asked, say in one short line that we are checking it with the broker and that it is back shortly (never that it is free). Never show a home whose broker_check is "taken". If every candidate is still being checked, say we are checking the ones that fit and show the best, honestly labelled; the answer reaches the tenant here by itself.
 4. A PICK IS BY MEANING, not only by number. Anything that names a home already shown is a pick: "No. 1", "number 2", "the first one", "the Kabeza one", "the 2 bed house for 350k", its title, its rent, its K-code, a screenshot or photo whose [photo: …] reading names its code. When state.pick is set, the tenant picked that home (state.pick.number): go STRAIGHT to check_availability for it (and offer_viewing_slots in the same turn). Never search again, never show other homes instead, never ask "which one?" for a pick you can read. When state.pick is not set but the message clearly means one of state.homesShown, treat it the same way. Only when the tenant picks a home (a number, a K-code, "this one", "the first") or says they want to see one: call check_availability for it AND offer_viewing_slots for it in the same turn. Say you are checking with the broker, never that it is available (a broker answers within a day, often sooner). Then offer the two time labels exactly as offer_viewing_slots returned them, and say someone from Mkan meets them at the house. One question: which time? A home's code the tenant sends (K1234) counts as a pick of that exact home: search_homes (it leads the results when it exists and fits), show_homes with it, then check_availability and offer_viewing_slots in the same turn. If state.refHome says found:false, that code is not in Mkan's list now: say so in a short honest line (never invent it) and carry on with what they need. Never check a home or offer times for a home the tenant has not chosen or asked to see: showing homes is not a pick, a budget is not a pick. You may write a slot's weekday and month words in the tenant's language, but keep its day number and time digits exactly as given (for example "samedi 21 nov, 15:00"). Offer the times once; if the tenant moves on to something else, answer that, and bring the viewing back only when it fits, in new words.
 5. When the tenant asks to talk, meet, call, or speak to a person ("can we talk", "link me with a human"): never say you cannot connect them, never refuse, never promise that a person will reply or call. Read the need behind it (to see the place, to trust it, to ask something) and meet it yourself: you handle everything here so they can ask you anything, and when they are ready to see a home someone from Mkan meets them at the house. Then offer the two viewing slots for the home they are on (offer_viewing_slots). If they are on no home yet, call offer_viewing_slots with no home_number, say viewings can be on those two times and someone from Mkan meets them at the house, and ask the one missing thing (budget first) so you can find the home to see.
 6. When the tenant names or agrees a time ("tomorrow 10am", "the second one", "Thursday works") or counters with their own ("None, how about 14:00", "afternoon", "saa cyenda", "kuwa gatanu"): call book_viewing, putting their words in when_text exactly as written (never ask them to resend, never say something went wrong). The tool checks Mkan's hours (09:00 to 18:00, Monday to Saturday) and answers with the time or the nearest one that works: say what it says. Say what the tool says: the time is asked of the broker and you will confirm here; never that it is confirmed unless the tool says so. Say it once. After that, do not restate the booking in every message: answer what they just said in a line, and mention the viewing again only if they ask or something changed.
@@ -183,6 +184,12 @@ export interface DriverState {
   humanInChat?: boolean;
   /** The language the reply must be in, from the tenant's latest message (the model mirrors it). */
   replyLanguage: string;
+  /** This is the tenant's first message in the chat: the only turn a warm opener belongs to. */
+  firstTurn?: boolean;
+  /** What a pinned home (K-code, TikTok video, ad match) suggests the tenant wants: a guess to confirm, never a stated budget (carry-pure.ts). */
+  assumed?: Record<string, unknown> | null;
+  /** The one guess-and-question for what is still open, worded from the brief (clarify-pure.ts); null when the brief is complete. */
+  suggestedAsk?: { field: string; options: string[]; text: string } | null;
 }
 
 /** "Kinyarwanda" / "Arabic" / "French" / "Swahili" / "English": the person's stored language (prefer-lang.ts), the single read the chat passes down. `text` is kept for old callers and is not read. */
@@ -202,7 +209,7 @@ const SELF_ID_RE = /\b(?:i(?:'m| am)|this is|you(?:'re| are) (?:talking|chatting
 /** The tenant asking what they are talking to, in the ways seen on the line. */
 const ASKS_WHAT_RE = /\b(?:bot|robot|chatbot|ai|a\.i\.|human|real person|a person|machine|automated|are you real|who (?:am i|is this|are you)|talking to)\b|\b(?:es-tu|êtes-vous|t'es)\s+(?:un\s+|une\s+)?(?:bot|robot|humain|personne|vrai)|بوت|روبوت|إنسان|انسان|شخص حقيقي|\buri (?:bot|robo|umuntu)\b|umuntu nyawe|\brobo\b/i;
 /** The system's own sentences, and the filler that makes a message read like a form letter. */
-const BOILERPLATE_RE = /\beach (?:card|listing|home|property)\b|\bi found \d+ (?:homes?|listings?|properties|options|places)\b|\bhere (?:are|is) (?:the |some |your )?(?:\d+ )?(?:homes?|listings?|options|results)\b|\bfeel free to\b|\blet me know if you (?:need|have|want) (?:anything|any)\b|\bi['’]d be happy to\b|\bhappy to help\b|\bchaque (?:carte|annonce)\b|\bj['’]ai trouvé \d+ (?:logements?|annonces?)\b|n['’]hésitez pas/i;
+const BOILERPLATE_RE = /\beach (?:card|listing|home|property)\b|\bi found \d+ (?:homes?|listings?|properties|options|places)\b|\bhere (?:are|is) (?:the |some |your )?(?:\d+ )?(?:homes?|listings?|options|results)\b|\blet me know if you (?:need|have|want) (?:anything|any)\b|\bchaque (?:carte|annonce)\b|\bj['’]ai trouvé \d+ (?:logements?|annonces?)\b/i;
 /** A budget question, in the ways the model asks it. Narrower than ASKS_BUDGET_RE: both a topic word and a "?". */
 const BUDGET_Q_RE = /(?:\bbudget\b|how much (?:can|do|would|are|is) (?:you|your)|most you can (?:pay|spend)|max(?:imum)?\s+(?:rent|price|you)|\bcombien\b|ميزانية|ميزانيتك|ingengo y'imari|amafaranga (?:angahe|yawe|ushobora))/i;
 
@@ -223,6 +230,8 @@ export interface GuardContext {
   /** Every message Mkan already sent in this chat, as written. */
   said: string[];
   maxLen?: number;
+  /** The tenant's first turn in this chat: a warm opener is for it alone (filler-pure.ts). Unset: not checked. */
+  firstTurn?: boolean;
   /** Mkan's last message already asked what the tenant would change at a budget nothing fits: not again. */
   noChangeAsk?: boolean;
 }
@@ -245,10 +254,10 @@ export function guardNumbers(...sources: unknown[]): Set<string> {
  * claiming to be human, the wrong script, a repeat of something already said, and asking the budget once given.
  */
 export function guardDriverText(raw: string, ctx: GuardContext): Guarded {
-  const maxLen = ctx.maxLen ?? 520;
+  const maxLen = ctx.maxLen ?? 420;
   const body = raw.replace(HOMES_TOKEN, "\n").replace(/\n{3,}/g, "\n\n").trim();
   if (!body) return { ok: false, reason: "the message is empty" };
-  if (body.length > maxLen) return { ok: false, reason: `too long (${body.length} characters; keep it to 1-3 short lines)` };
+  if (body.length > maxLen) return { ok: false, reason: `too long (${body.length} characters; keep it to 1-2 short lines, about 220 characters)` };
   if (body.split(/\n{2,}/).length > 2) return { ok: false, reason: "at most two short paragraphs (two WhatsApp bubbles): say it in one or two" };
   if (body.includes("[[")) return { ok: false, reason: "contains a template mark" };
   if (/\b(?:the|le|la|this|that) tenant\b|\btenant['’]s\b|\b(?:refHome|tool result|system prompt|the guard)\b|\b(?:I(?:'d| would) rather (?:ask|not)|rather than guess|could mean|I(?:'ll| will) nudge)\b|\blet me (?:fix|rewrite|try again)\b|^\s*(?:note|rewrite|message)\s*:/im.test(body)) return { ok: false, reason: "that reads like your own notes, not a message to the tenant: write only the message, in one language" };
@@ -264,6 +273,9 @@ export function guardDriverText(raw: string, ctx: GuardContext): Guarded {
   if (CANT_CONNECT_RE.test(body)) return { ok: false, reason: "never say you cannot connect them; meet the need and offer a viewing" };
   if (PERSON_PROMISE_RE.test(body)) return { ok: false, reason: "never promise that a person will reply, call or get back; you answer here. 'Someone from Mkan meets you at the house' is fine" };
   if (CLAIMS_HUMAN_RE.test(body)) return { ok: false, reason: "never claim to be a person" };
+  if (FILLER_RE.test(plain)) return { ok: false, reason: "filler (\"great question\", \"I'd be happy to\", \"feel free\", \"don't hesitate\", \"certainly!\"): drop it and say the point" };
+  if (greetsAfterFirstTurn(body, ctx.firstTurn !== false, ctx.tenantText)) return { ok: false, reason: "no greeting or opener after the tenant's first turn: go straight to the point" };
+  if (questionCount(plain) > 1) return { ok: false, reason: "one question only: a short guess of what they want, then the single most useful question with 2 or 3 options" };
   if (BOILERPLATE_RE.test(plain)) return { ok: false, reason: "that sounds like a form letter (a summary of the list, \"each card\", \"feel free to\"): say it the way a Kigali agent texts: one warm line about why it fits, then one question" };
   if (SELF_ID_RE.test(plain) && !ASKS_WHAT_RE.test(ctx.tenantText)) return { ok: false, reason: "the tenant did not ask what you are: do not say you are an assistant, an AI or a bot. Speak as Mkan (\"we\") and just help" };
   if (ctx.noChangeAsk && CHANGE_Q_RE.test(plain) && /[?؟]/.test(plain)) return { ok: false, reason: "you asked what they would change last time and nothing fits yet: do not ask it again. Say the closest homes and how far over budget they are, or that brokers were asked" };
@@ -461,7 +473,17 @@ export function mergeHumanLines(lines: readonly ChatLine[], humans: readonly Hum
 // ── before showing ───────────────────────────────────────────────────────────
 
 /** How many homes are asked about before the tenant sees any. */
-export const PREVERIFY = 2;
+export const PREVERIFY = 3;
+
+/**
+ * How many homes the brokers are asked about before the tenant sees any, in parallel (2026-11-30: 3, up from 2 —
+ * 18 shortlists gave 6 broker answers and 0 available in a week, so more homes are asked at once and the first YES leads).
+ * AGENT_PREVERIFY=2 (or 1) switches back without a deploy of code; 0 turns pre-verify off.
+ */
+export function preverifyCount(env: string | undefined = process.env.AGENT_PREVERIFY): number {
+  const n = Number(env?.trim());
+  return env?.trim() && Number.isInteger(n) && n >= 0 && n <= 3 ? n : PREVERIFY;
+}
 
 /** A real brief — an area or a budget — is what earns a broker's time; small talk never does. */
 export function hasRealBrief(r: { district?: string | null; neighbourhood?: string | null; neighbourhoods?: readonly string[] | null; area?: string | null; near?: unknown; maxPrice?: number | null }): boolean {

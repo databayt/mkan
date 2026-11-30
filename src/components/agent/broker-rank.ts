@@ -38,6 +38,8 @@ export const SILENT_AFTER_ASKS = 3;
 export const FALLBACK_AWAKE_HOURS = 3;
 /** Daytime hours a broker gets to answer an ask before the one nudge. */
 export const NUDGE_AWAKE_HOURS = 2;
+/** An ask counts as unanswered only after this many hours (a broker gets a day before it is held against them). */
+export const SILENT_ASK_MIN_HOURS = 24;
 /** Brokers asked about one home for one tenant, at most. */
 export const MAX_BROKERS_PER_HOME = 3;
 
@@ -59,6 +61,8 @@ export interface BrokerSignal {
   answeredLong: number;
   /** The outbox would hold an ask to them now: messaged today, or resting. */
   held?: boolean;
+  /** Their last two sent asks (each at least SILENT_ASK_MIN_HOURS old) both went unanswered: they drop behind brokers who are answering. */
+  lastTwoSilent?: boolean;
 }
 
 const RELATIONSHIP_SCORE: Record<string, number> = { PARTNER: 30, ACTIVE: 20, INTRODUCED: 8, NEW: 0 };
@@ -81,16 +85,17 @@ export function brokerScore(s: BrokerSignal, now: Date): number {
   score += Math.round(smoothedRate(s.answered, s.asked) * 40);
   const replied = days(s.lastReplyAt);
   if (replied != null) score += replied <= 7 ? 15 : replied <= 30 ? 8 : 0;
+  if (s.lastTwoSilent) score -= 20;
   const seen = days(s.lastSeenAt);
   if (seen != null) score += seen <= 7 ? 8 : seen <= 30 ? 4 : seen > 90 ? -5 : 0;
   if (s.replyMinutes != null) score += s.replyMinutes <= 60 ? 5 : s.replyMinutes >= 24 * 60 ? -5 : 0;
   return score;
 }
 
-/** 0 — ask now; 1 — the outbox would hold it; 2 — never answers, or paused: last. */
+/** 0 — ask now; 1 — the outbox would hold it, or the last two asks went unanswered; 2 — never answers, or paused: last. */
 export function brokerTier(s: BrokerSignal): 0 | 1 | 2 {
   if (s.relationship === "PAUSED" || isSilent(s)) return 2;
-  return s.held ? 1 : 0;
+  return s.held || s.lastTwoSilent ? 1 : 0;
 }
 
 /** The brokers in the order to ask them; ties keep the order they came in (owner first, then oldest ad). */
@@ -144,8 +149,9 @@ export interface AskRow {
  * the broker who answered (broker.ts applyAnswer), not on another broker's ask
  * about the same home that the answer closed.
  */
-export function answerStats(rows: readonly AskRow[], now: Date): Map<string, { asked: number; answered: number; askedLong: number; answeredLong: number }> {
-  const out = new Map<string, { asked: number; answered: number; askedLong: number; answeredLong: number }>();
+export function answerStats(rows: readonly AskRow[], now: Date): Map<string, { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean }> {
+  const out = new Map<string, { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean }>();
+  const asks = new Map<string, { at: number; answered: boolean }[]>();
   const recent = now.getTime() - STATS_DAYS * DAY_MS;
   const long = now.getTime() - SILENT_LOOKBACK_DAYS * DAY_MS;
   for (const r of rows) {
@@ -154,11 +160,18 @@ export function answerStats(rows: readonly AskRow[], now: Date): Map<string, { a
     const answered = (r.status === "AVAILABLE" || r.status === "RENTED") && r.respondedAt != null;
     s.askedLong += 1;
     if (answered) s.answeredLong += 1;
+    asks.set(r.brokerUserId, [...(asks.get(r.brokerUserId) ?? []), { at: r.sentAt.getTime(), answered }]);
     if (r.createdAt.getTime() >= recent) {
       s.asked += 1;
       if (answered) s.answered += 1;
     }
     out.set(r.brokerUserId, s);
+  }
+  // The last two asks that have had their day, both unanswered (a pending ask from this morning is no verdict).
+  const ripe = now.getTime() - SILENT_ASK_MIN_HOURS * 3_600_000;
+  for (const [id, list] of asks) {
+    const last = list.filter((a) => a.at <= ripe).sort((a, b) => b.at - a.at).slice(0, 2);
+    if (last.length === 2 && last.every((a) => !a.answered)) out.get(id)!.lastTwoSilent = true;
   }
   return out;
 }

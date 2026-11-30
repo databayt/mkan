@@ -239,9 +239,9 @@ describe('the clarify card', () => {
 
   it('asks a vague first message what is missing, most result-changing first', () => {
     // Monthly rentals only: the stay is never asked.
-    expect(clarifyFields(read('I need a place'), { first: true, tapped: false })).toEqual(['homeType', 'furnished', 'purpose']);
+    expect(clarifyFields(read('I need a place'), { first: true, tapped: false })).toEqual(['homeType']); // ONE question, the most result-changing (2026-11-30)
     // A self compound says the kind of home and the stay (monthly): the rest is asked.
-    expect(clarifyFields(read('I need a self compound'), { first: true, tapped: false })).toEqual(['furnished', 'purpose']);
+    expect(clarifyFields(read('I need a self compound'), { first: true, tapped: false })).toEqual(['furnished']);
     // Fewer than two missing: search now.
     expect(clarifyFields(read('unfurnished self compound for my family'), { first: true, tapped: false })).toBeNull();
   });

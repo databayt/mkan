@@ -619,3 +619,19 @@ Not done (measure first): the in-memory pool of agent homes and Prisma `relation
 ~0.1–0.3 s now); long-poll/SSE (the send carries the first reply); lazy-loading the conversation-only
 components on /find; a bigger container or edge image resizing (only if Workers Logs still show slow
 `/_next/image` misses).
+
+## 2026-11-30 — a Claude-like voice that guesses and asks one thing, and supply that stops waiting on silent brokers
+
+Live numbers (7d): 20 real /find people, 18 shortlists, 20 broker asks, 6 answers, 0 available; 30d asks 58 sent, 44 no reply, 11 rented, 3 available; 0 deals. Two fixes, both pure-first:
+
+**Voice (WhatsApp, web, TikTok DM share this stack).**
+- Every clarifying turn is a short guess plus ONE question about the single most result-changing open field, with 2–3 options ("Sounds like a 2-bed in Kicukiro — 260K, 310K or 350K a month?"). `clarify-pure.ts` words it (en/fr/rw/sw/ar; budget, then area, size, type); the driver gets it as `state.suggestedAsk` and the prompt tells the model to translate and keep the options. The guard refuses a second question (`questionCount`). The web clarify card asks one field now (`clarifyFields` returns the first missing), not three.
+- Infer before asking: `carry-pure.ts` `carryOverBrief` fills area and size from the pinned home (K-code, TikTok video, ad match: every route lands in `refHome`) where the tenant said nothing. The home's rent becomes only an *assumed band* (±15%) used to word the guess, never `maxPrice` (ref-budget-pure.ts: a home's price is not a budget). `state.assumed` carries it; the prompt forbids passing it to search_homes.
+- Tighter: prompt target 220 characters, 1–2 lines (voice guard 3 → 2 lines, `MAX_LEN` 320 stays; driver guard 520 → 420). A warm opener only on the tenant's first turn (`state.firstTurn`; voice notices by `alreadySent`), a later greeting is refused unless they just greeted. `filler-pure.ts` bans "great question", "I'd be happy to", "feel free", "don't hesitate", "certainly!" and the French equivalents in the driver, notice and writer guards. Every earlier guard rule (no invented numbers, no person promises, never deny being an assistant when sincerely asked) is unchanged.
+
+**Supply.**
+- Pre-verify asks the brokers of the best 3 homes at once (was 2; already parallel). They must be 3 different brokers (`HomeBrokerQuality.brokerId`): a broker gets one message a day, so a second home of the same broker only waits. `AGENT_PREVERIFY=2` (or 1; 0 = off) switches back, default 3. The 1-a-day and 3-a-week caps (broker-gate, outbox) are untouched.
+- Rank: a broker whose last two asks (each at least 24 h old) went unanswered gets `lastTwoSilent`: tier 1, −20, half the rate in `homeBrokerQuality` (never dropped when nobody else posted the home). A home confirmed free in the last 72 hours gets +40 in `rank.ts` and leads `preverifyTargets`.
+- Limits: a broker's answer still arrives later by WhatsApp, so "lead with the first yes" is the existing path (confirmed-free first, then the honest "checking" lines), not a wait inside the turn. `ShortlistItem` carries no `confirmedAt`, so the 72 h rule bites in ranking (Candidate has it), not in the pre-verify sort until the item does.
+
+Tests: `tests/agent/voice-clarify.test.ts`, `tests/agent/broker-parallel.test.ts`; `kigali-terms` (one clarify field) and `driver-pick` (PREVERIFY 3, `preverifyCount`) updated. Not run: `pnpm agent:eval-chat` (needs EVAL_DATABASE_URL).
