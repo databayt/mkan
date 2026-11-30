@@ -6082,7 +6082,7 @@
       "subtitle": "How far we are from the first paid deal, 10 deals, break-even and profit, and the one fix now.",
       "d7": "7 days",
       "d30": "30 days",
-      "loggedOut": "TikTok is logged out — scan the QR in the vault Chrome",
+      "loggedOut": "TikTok is logged out — run pnpm tt:login on the Mac and scan the QR it opens",
       "steps": {
         "tiktok": "1 · TikTok posting",
         "brokers": "2 · Brokers answer",
@@ -6099,7 +6099,7 @@
       "weakTag": "Weakest step",
       "fixTag": "Fix now",
       "fix": {
-        "scanQr": "TikTok is logged out: scan the QR in the vault Chrome, then the poster runs again.",
+        "scanQr": "TikTok is logged out: run pnpm tt:login on the Mac, scan the QR it opens, then the poster runs again.",
         "postAgain": "Nothing was posted: open the poster's log and restart it.",
         "fanOut": "Brokers are silent: ask three brokers for the same home at once, and ask only fresh homes.",
         "fresherHomes": "Brokers answer but the homes are gone: show only homes saved in the last 7 days.",
