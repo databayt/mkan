@@ -6,8 +6,8 @@
  *   pnpm tt:upload --file=<mp4> --caption=<txt> [--aigc] [--dry]   one ad-hoc video
  *
  * Drives TikTok Studio's web upload (tiktok.com/tiktokstudio/upload) in the
- * session-vault Chrome on 127.0.0.1:9222 — Abdout's own signed-in browser, so
- * the post comes from a real session, not a headless bot. TikTok's Content
+ * TikTok jobs' own Chrome (tiktok-browser.ts: headless, one profile, :9223 —
+ * never Abdout's vault, never a window), signed in as @mkan.rw. TikTok's Content
  * Posting API stays private until an app audit passes (kun#168); switch this
  * file to the API then.
  *
@@ -33,18 +33,18 @@
  * clicked-but-unconfirmed is posted twice.
  *
  * --dry fills everything (file, caption, label) and stops before Post, saving a
- * screenshot next to the video. Env: TIKTOK_UPLOAD_CDP (default http://127.0.0.1:9222).
+ * screenshot next to the video. Env: TIKTOK_CDP (default http://127.0.0.1:9223).
  */
 import { config } from 'dotenv';
 config({ override: true });
 
 import { refuseUnattended } from '../unattended';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
-import { chromium, type Page, type Response } from 'playwright';
+import type { Page, Response } from 'playwright';
 import { postToMkan, recordRun } from './notify';
+import { openTikTok, requireLogin, ttPage } from './tiktok-browser';
 import { CADENCE, clock, dayPieces, errorText, kigaliMinute, postsInWindow, refInText, settlePending, slotQuota, studioLostTheForm, uploadInProgress, uploadTimeoutMs, windowRoom, type Ledger, type PagePost, type Settled } from './tiktok-post-pure';
 import { readPage } from './tiktok-page-read';
 import { ownTikTok } from './tiktok-pure';
@@ -66,7 +66,6 @@ const UPLOADS = join(DAY, 'uploads.json');
 // Clicked Post, confirmation not seen yet. TikTok may well have it: a retry must not post it again
 // (a later upload slot, or kun's supervisor re-running the day's post). Cleared on confirmation, or by hand.
 const PENDING = join(DAY, 'pending.json');
-const CDP = (process.env.TIKTOK_UPLOAD_CDP ?? '').trim() || 'http://127.0.0.1:9222';
 const PAGE = ownTikTok().handle;
 const UPLOAD_URL = 'https://www.tiktok.com/tiktokstudio/upload?lang=en';
 const dry = flag('dry');
@@ -120,39 +119,7 @@ function todaysPieces(): Piece[] {
   return out;
 }
 
-const VAULT_JOB = 'com.databayt.chrome-session';
-
-async function cdpUp(): Promise<boolean> {
-  try {
-    return (await fetch(`${CDP}/json/version`, { signal: AbortSignal.timeout(2000) })).ok;
-  } catch {
-    return false;
-  }
-}
-
-/** Wake the session vault when it is down; true once its CDP port answers. */
-async function wakeVault(waitMs = 90_000): Promise<boolean> {
-  if (await cdpUp()) return true;
-  // The vault's launchd job respects a Cmd-Q (it only restarts after a crash), so a quit
-  // or a reboot leaves it down. kickstart starts the loaded job without fighting a person
-  // using it. chrome-debug.sh is the fallback, detached: it execs Chrome in the foreground,
-  // so waiting on it (the old execFileSync) timed out at 60 s and killed the vault with it.
-  try {
-    execFileSync('launchctl', ['kickstart', `gui/${process.getuid?.() ?? 501}/${VAULT_JOB}`], { stdio: 'ignore', timeout: 15_000 });
-  } catch {
-    spawn('bash', [join(homedir(), '.claude', 'bin', 'chrome-debug.sh')], { stdio: 'ignore', detached: true }).unref();
-  }
-  for (const end = Date.now() + waitMs; Date.now() < end; ) {
-    if (await cdpUp()) return true;
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  return false;
-}
-
-async function connect() {
-  if (!(await wakeVault())) throw new Error(`the session-vault Chrome did not come up on ${CDP} — run: launchctl kickstart gui/$(id -u)/${VAULT_JOB}`);
-  return chromium.connectOverCDP(CDP, { timeout: 30_000 });
-}
+// The TikTok jobs' own headless Chrome (tiktok-browser.ts): never the vault, never a window.
 
 /** TikTok Studio throws tours and "turn on content checks?" prompts; none of them is the post. */
 async function dismissPrompts(p: Page): Promise<void> {
@@ -685,11 +652,17 @@ async function main(): Promise<void> {
     return;
   }
 
-  const browser = await connect();
-  for (const old of browser.contexts()[0]!.pages()) if (old.url().includes('tiktokstudio/upload')) await old.close().catch(() => {});
-  const page = await browser.contexts()[0]!.newPage();
-  // The vault window can be narrow; Studio hides the post form's side panel below desktop width.
-  await page.setViewportSize({ width: 1440, height: 900 });
+  const { browser, context } = await openTikTok();
+  // The preflight: a logged-out profile is read from the cookie jar, not found by 25 /login redirects a day.
+  if (!(await requireLogin(context, 'tt:upload'))) {
+    await browser.close().catch(() => {});
+    if (!dry) await recordRun('tiktok-upload', false, 'logged out of TikTok — pnpm tt:login');
+    process.exitCode = 77; // needs Abdout: one #mkan line went out, nothing re-runs it
+    return;
+  }
+  for (const old of context.pages()) if (old.url().includes('tiktokstudio/upload')) await old.close().catch(() => {});
+  // Hidden, desktop-width (Studio hides the post form's side panel below it).
+  const page = await ttPage(browser);
   const ledger = readJson<Ledger>(LEDGER, {});
   const lines: string[] = [];
   let ok = 0;

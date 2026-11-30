@@ -248,35 +248,27 @@ function listSeed(handle: string, seed: SeedRow, videos: Record<string, VideoRow
 }
 
 /**
- * TikTok's own search, in the session-vault Chrome (Abdout's signed-in browser, logged in as
- * the page's account @mkan.rw — the same channel the daily upload uses). The web engines answer
+ * TikTok's own search, in the TikTok jobs' own headless Chrome (tiktok-browser.ts, :9223, signed
+ * in as @mkan.rw — the same one the daily upload uses). The web engines answer
  * two queries a run before blocking (DuckDuckGo 202, Brave never once since 10-20), so search
  * added 0–5 videos a day; TikTok's own results are where Kigali brokers actually are. One phrase
- * a run, a few scrolls, one tab opened and closed. Null when the vault is not up (it is not woken
- * for this) or TIKTOK_VAULT_SEARCH=off.
+ * a run, a few scrolls, one hidden page opened and closed. Null when that Chrome will not come up,
+ * or TIKTOK_VAULT_SEARCH=off.
  */
 async function vaultSearch(q: string): Promise<string | null> {
   if ((process.env.TIKTOK_VAULT_SEARCH ?? '').trim() === 'off') return null;
-  const cdp = (process.env.TIKTOK_UPLOAD_CDP ?? '').trim() || 'http://127.0.0.1:9222';
-  const up = await fetch(`${cdp}/json/version`, { signal: AbortSignal.timeout(2_000) }).then((r) => r.ok).catch(() => false);
-  if (!up) {
-    console.log('  · tiktok search: the vault Chrome is not up — skipped');
-    return null;
-  }
-  const { chromium } = await import('playwright');
-  // A vault that answers HTTP but hangs the CDP attach (10-31: Timeout 20000ms) must skip the
-  // search, not kill the run: the seeds, fetch and read stages do not need it.
-  let browser: Awaited<ReturnType<typeof chromium.connectOverCDP>>;
+  // The TikTok jobs' own headless Chrome (tiktok-browser.ts) — never Abdout's vault, never a tab in front of him.
+  // Search needs no login. A Chrome that will not wake or attach skips the search, not the run.
+  const { openTikTok, ttPage } = await import('./tiktok-browser');
+  let browser: Awaited<ReturnType<typeof openTikTok>>['browser'];
   try {
-    browser = await chromium.connectOverCDP(cdp, { timeout: 20_000 });
+    ({ browser } = await openTikTok());
   } catch (e) {
-    console.warn(`  · tiktok search skipped: vault attach failed — ${(e as Error).message.split('\n')[0]!.slice(0, 120)}`);
+    console.warn(`  · tiktok search skipped: ${(e as Error).message.split('\n')[0]!.slice(0, 120)}`);
     return null;
   }
   try {
-    const ctx = browser.contexts()[0];
-    if (!ctx) return null;
-    const page = await ctx.newPage();
+    const page = await ttPage(browser);
     try {
       await page.goto(`https://www.tiktok.com/search/video?q=${encodeURIComponent(q)}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
       await page.waitForTimeout(4_000);
@@ -294,7 +286,7 @@ async function vaultSearch(q: string): Promise<string | null> {
     console.warn(`  · tiktok search failed: ${(e as Error).message.slice(0, 120)}`);
     return null;
   } finally {
-    await browser.close().catch(() => {}); // detaches; the vault Chrome keeps running
+    await browser.close().catch(() => {}); // detaches; the TikTok Chrome keeps running
   }
 }
 

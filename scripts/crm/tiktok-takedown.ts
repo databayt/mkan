@@ -12,7 +12,7 @@
  * homes, but the video already out stays until a person or the Mac job takes it down.
  *
  * The queue is WaState `tiktok-takedown`: [{ postId, listingId, ref, tiktokUrl, tiktokId, queuedAt, doneAt? }].
- * This script only QUEUES. The Mac step that acts on it drives TikTok Studio in the vault Chrome (like tt:upload):
+ * This script only QUEUES. The Mac step that acts on it drives TikTok Studio in the TikTok jobs' own headless Chrome (like tt:upload, tiktok-browser.ts):
  * open tiktokstudio/content, find the post by tiktokId / its caption's K-code, then Delete — or, if Studio offers
  * caption edit on a posted video, put "TAKEN — see mkan.sd/k/<ref> for similar homes" first in the caption — and
  * run `pnpm tt:takedown --done=<postId>`. Until that step exists, the queue is a person's to-do.

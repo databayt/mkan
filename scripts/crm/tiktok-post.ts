@@ -1549,15 +1549,14 @@ const readPage = (target: string): Promise<string> => readPageShared(target, PAG
 
 /**
  * The page itself — followers, total likes, video count — read from its own profile in the
- * signed-in session Chrome the uploader drives (a plain fetch meets TikTok's bot wall). Null when
+ * TikTok jobs' own headless Chrome the uploader drives (a plain fetch meets TikTok's bot wall). Null when
  * that Chrome is not up; the rest of the stats still run.
  */
 async function pageProfile(): Promise<{ followers: number; hearts: number; videoCount: number } | null> {
-  const cdp = process.env.TIKTOK_CDP_URL ?? 'http://127.0.0.1:9222';
   try {
-    const { chromium } = await import('playwright');
-    const browser = await chromium.connectOverCDP(cdp, { timeout: 15_000 });
-    const page = await browser.contexts()[0]!.newPage();
+    const { openTikTok, ttPage } = await import('./tiktok-browser');
+    const { browser } = await openTikTok();
+    const page = await ttPage(browser);
     try {
       await page.goto(`https://www.tiktok.com/@${PAGE}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
       await page.waitForTimeout(3_000);
@@ -1579,18 +1578,21 @@ async function pageProfile(): Promise<{ followers: number; hearts: number; video
 
 /**
  * Per-post numbers TikTok Studio shows and the public feed does not: saves, average watch time,
- * completion. Read only: one tab in the signed-in Chrome opens each recent post's analytics page and
+ * completion. Read only: one hidden page in the TikTok jobs' own Chrome opens each recent post's analytics page and
  * listens to the JSON it loads (never clicks, posts, replies or pins). Empty when that Chrome is not
  * up, or when Studio answers in a shape parseStudioMetrics does not know; the rest of the stats run.
  */
 async function studioNumbers(ids: string[]): Promise<Map<string, StudioMetrics>> {
   const out = new Map<string, StudioMetrics>();
   if (!ids.length) return out;
-  const cdp = process.env.TIKTOK_CDP_URL ?? 'http://127.0.0.1:9222';
   try {
-    const { chromium } = await import('playwright');
-    const browser = await chromium.connectOverCDP(cdp, { timeout: 15_000 });
-    const page = await browser.contexts()[0]!.newPage();
+    const { openTikTok, requireLogin, ttPage } = await import('./tiktok-browser');
+    const { browser, context } = await openTikTok();
+    if (!(await requireLogin(context, 'tt:stats'))) {
+      await browser.close().catch(() => {});
+      return out;
+    }
+    const page = await ttPage(browser);
     try {
       for (const id of ids) {
         const payloads: unknown[] = [];

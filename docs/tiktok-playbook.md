@@ -5,6 +5,25 @@
 > planner prompt in `scripts/sprint-cycle.ts`). Change one thing at a time, measure it, keep what
 > moves the numbers. Update this file when an experiment teaches something.
 
+## Browser — its own headless Chrome (2026-11-30)
+
+Every TikTok script (`tt:upload`, `tt:inbox`, `tt:stats`, the search sweep, takedowns) drives **its own Chrome**:
+headless, one profile (`~/.claude/chrome-tiktok-profile`), CDP `127.0.0.1:9223`, kept alive by launchd
+`com.databayt.tiktok-chrome` (kun `.claude/bin/chrome-tiktok-{run,agent}.sh`). The one door is
+`scripts/crm/tiktok-browser.ts`: `openTikTok()` → `ttPage()` → `requireLogin()`. It never attaches to the
+session vault (:9222) and never shows a window.
+
+- **Why:** the vault is Abdout's own browser and holds two profiles. On 11-23 the jobs slid from the
+  signed-in "databayt" profile into "Your Chrome" and asked for a QR every day. A month on one QR (10-21 → 11-23)
+  shows the session itself lasts. Their `newPage()` calls were also the tabs that kept popping up.
+- **Sign in:** `pnpm tt:login` shows the QR in Preview (scan it with the TikTok app). `--from-vault` copies a
+  signed-in vault profile's cookies instead (read-only). `--status` prints in or out.
+- **Logged out:** the preflight reads the `sessionid` cookie with no navigation, sends one #mkan line
+  per 12 h, and the job exits 77. There is no more /login storm.
+- **If TikTok ever challenges headless:** `TIKTOK_CHROME_MODE=hidden bash ~/.claude/bin/chrome-tiktok-agent.sh install`
+  runs the same profile headed, hidden and unfocused.
+- `chrome-tiktok-agent.sh status` reports state. The log is `~/.claude/chrome-tiktok.log`.
+
 ## Why TikTok first
 
 Every tenant who reaches a broker started as a viewer. 30 days to 11-08: 17 posts → 2,248 views →

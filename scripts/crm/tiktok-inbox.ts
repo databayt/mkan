@@ -1,6 +1,6 @@
 /**
  * TikTok DMs → the rental agent, and back (2026-11-22). No TikTok DM API exists for @mkan.rw, so the web inbox is
- * driven in the logged-in session-vault Chrome (127.0.0.1:9222 — the one tt:upload posts through), in a HIDDEN
+ * driven in the TikTok jobs' own headless Chrome (127.0.0.1:9223, tiktok-browser.ts — the one tt:upload posts through), in a HIDDEN
  * page that never takes focus (scripts/lib/vault-page.mjs in kun does the same).
  *
  *   pnpm tt:inbox --dry          read the inbox, print what it would answer and send; touch nothing
@@ -21,7 +21,7 @@
  * last 10 posts and answers each price / place / "still free?" question ONCE with the code and the WhatsApp number — at most
  * 20 a Kigali day, state in WaState `tt-comments` (tiktok-comments-pure.ts). `--dry` lists what it would answer and types nothing.
  *
- * Env: TIKTOK_INBOX_CDP (default http://127.0.0.1:9222), MKAN_TT_URL (default https://www.mkan.sd), MKAN_TT_SECRET
+ * Env: TIKTOK_CDP (default http://127.0.0.1:9223 — the TikTok jobs' own headless Chrome), MKAN_TT_URL (default https://www.mkan.sd), MKAN_TT_SECRET
  * (else MKAN_WA_BRIDGE_SECRET; both also read from the Keychain cf-mkan-<name>), TIKTOK_PAGE_HANDLE (mkan.rw).
  */
 import { config } from 'dotenv';
@@ -30,7 +30,7 @@ process.env.PRISMA_QUIET ??= '1';
 
 import { execFileSync, execSync } from 'node:child_process';
 import type { BrowserContext, Page } from 'playwright';
-import { chromium } from 'playwright';
+import { isVault, openTikTok, requireLogin, TT_CDP, ttPage } from './tiktok-browser';
 import { ownTikTok } from './tiktok-pure';
 import { COMMENTS_KEY, COMMENT_POSTS, afterReply, commentRoom, commentsOn, emptyCommentState, planReplies, type CommentState, type SeenComment } from './tiktok-comments-pure';
 import { liveCodeOf, shortCodeOn, type ShortPool } from './tiktok-short-code-pure';
@@ -62,7 +62,6 @@ const dry = flag('dry');
 const force = flag('force');
 const only = cleanHandle(argv('only'));
 const MAX_ANSWERS = Number(argv('max', '20')) || 20;
-const CDP = (process.env.TIKTOK_INBOX_CDP ?? '').trim() || 'http://127.0.0.1:9222';
 const BASE = (process.env.MKAN_TT_URL ?? '').trim() || 'https://www.mkan.sd';
 const OWN = ownTikTok().handle.toLowerCase();
 const INBOX_URL = 'https://www.tiktok.com/messages?lang=en';
@@ -82,6 +81,9 @@ const secret = (): string =>
   process.env.MKAN_TT_SECRET?.trim() || process.env.MKAN_WA_BRIDGE_SECRET?.trim() || keychain('cf-mkan-MKAN_TT_SECRET') || keychain('cf-mkan-MKAN_WA_BRIDGE_SECRET');
 
 function hidIdle(): number | null {
+  // The keyboard gate existed because the inbox typed in Abdout's own Chrome. Its own headless Chrome
+  // (tiktok-browser.ts) takes no keystrokes from him and shows nothing, so it never waits for him.
+  if (!isVault(TT_CDP)) return Number.MAX_SAFE_INTEGER;
   try {
     return idleSeconds(execFileSync('ioreg', ['-c', 'IOHIDSystem'], { encoding: 'utf8', timeout: 5_000 }));
   } catch {
@@ -89,39 +91,6 @@ function hidIdle(): number | null {
   }
 }
 
-// ── the hidden page ──────────────────────────────────────────────────────────────────────────────
-
-/**
- * A page in the vault Chrome that nobody sees: a HIDDEN target shares the vault's cookies, never shows in the tab
- * strip and takes no focus; focus emulation makes it believe it is visible so it renders and its timers run. The
- * same recipe as kun's scripts/lib/vault-page.mjs quietPage(); falls back to a background tab, never a focused one.
- */
-async function quietPage(browser: Awaited<ReturnType<typeof chromium.connectOverCDP>>): Promise<Page> {
-  const context = browser.contexts()[0] as BrowserContext;
-  let page: Page | null = null;
-  if (!process.env.KUN_BROWSER_SHOW) {
-    const cdp = await browser.newBrowserCDPSession();
-    for (const params of [{ url: 'about:blank', hidden: true }, { url: 'about:blank', background: true }]) {
-      try {
-        const arriving = context.waitForEvent('page', { timeout: 8_000 });
-        await cdp.send('Target.createTarget', params as never);
-        page = await arriving;
-        break;
-      } catch {
-        page = null;
-      }
-    }
-  }
-  if (!page) page = await context.newPage();
-  await page.setViewportSize({ width: 1440, height: 900 });
-  try {
-    const s = await context.newCDPSession(page);
-    await s.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  } catch {
-    // Rendering still works without it in a background tab.
-  }
-  return page;
-}
 
 // ── reading the inbox ────────────────────────────────────────────────────────────────────────────
 
@@ -289,14 +258,17 @@ async function main(): Promise<void> {
   const { ackOutbox, readOutbox } = await import('../../src/components/agent/tiktok-channel');
 
   try {
-    const up = await fetch(`${CDP}/json/version`, { signal: AbortSignal.timeout(3_000) }).then((r) => r.ok).catch(() => false);
-    if (!up) throw new Error(`the session-vault Chrome is not up on ${CDP} — launchctl kickstart gui/$(id -u)/com.databayt.chrome-session`);
-    const browser = await chromium.connectOverCDP(CDP, { timeout: 30_000 });
-    const page = await quietPage(browser);
+    const { browser, context } = await openTikTok();
+    if (!(await requireLogin(context, 'tt:inbox'))) {
+      await browser.close().catch(() => {});
+      process.exitCode = 77; // needs Abdout: one #mkan line went out
+      return;
+    }
+    const page = await ttPage(browser);
     const out = { answered: 0, held: 0, sent: 0, accepted: 0, skipped: 0 };
     try {
       await page.goto(INBOX_URL, { waitUntil: 'domcontentloaded', timeout: 45_000 });
-      if (/\/login/.test(page.url())) throw new Error('the vault Chrome is logged out of TikTok — scan the QR at tiktok.com/login with @mkan.rw on the phone');
+      if (/\/login/.test(page.url())) throw new Error('TikTok sent the TikTok Chrome to /login — run: cd ~/mkan && pnpm tt:login');
       await page.waitForSelector(ROW, { timeout: 30_000 });
       await sleep(1_500);
 

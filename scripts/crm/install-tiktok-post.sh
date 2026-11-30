@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # mkan's Kigali TikTok page, daily at 07:00 (after the 06:00 broker sweep):
 # tt:run renders today's homes, one video each → tt:upload posts them to @mkan.rw through the
-# session-vault Chrome (fully automatic since 2026-10-21). Summaries land in #mkan.
+# TikTok jobs' own headless Chrome (:9223, since 2026-11-30; never the vault). Summaries land in #mkan.
 #
 # The scheduler is the Hermes gateway's cron (no agent, no model), like the sweep:
 #   bash scripts/crm/install-tiktok-post.sh            # install / refresh the Hermes job
 #   bash scripts/crm/install-tiktok-post.sh --remove   # remove the Hermes job
 #   hermes cron list | grep -A8 mkan-tiktok-post       # next run, last result
 #
-# One-time: the vault Chrome (127.0.0.1:9222) must be logged in to TikTok as @mkan.rw
-# (QR scan at tiktok.com/login). If it logs out, the run says so in #mkan.
+# One-time: bash ~/.claude/bin/chrome-tiktok-agent.sh install, then pnpm tt:login (QR in Preview,
+# or --from-vault). If it logs out, one line goes to #mkan and the run exits 77.
 # TIKTOK_POSTS_PER_DAY=<n> bakes a new default into the installed copies; without it the
 # scripts' own default stands ("fresh" since 2026-11-07: every postable ad that went up today or
 # yesterday, 3 to 15 a day; TIKTOK_POSTS_PER_DAY=0 holds the lane). Logs under .data/tiktok-post/.

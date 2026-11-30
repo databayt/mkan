@@ -1,0 +1,135 @@
+/**
+ * The TikTok jobs' own browser — one door for every script that drives tiktok.com.
+ *
+ * Until 2026-11-30 the jobs drove the session vault (Chrome :9222), which is also Abdout's own browser
+ * and holds two profiles. `browser.contexts()[0]` is whichever profile he used last, so on 11-23 the
+ * jobs slid from the logged-in "databayt" profile into "Your Chrome" and read "logged out — scan the
+ * QR" for a week; and their `context.newPage()` put tabs in front of him. Now they drive a Chrome of
+ * their own (kun .claude/bin/chrome-tiktok-run.sh, launchd com.databayt.tiktok-chrome): one profile,
+ * headless, port 9223. Nobody uses it by hand, so it cannot change profile or show a window.
+ *
+ * Every TikTok script: `const { browser, context } = await openTikTok()` → `ttPage(browser)` →
+ * `requireLogin(context, '<job>')` before anything that needs the account. A logged-out profile is
+ * read from the cookie jar (no navigation, no /login storm), posts ONE line to #mkan per 12 h and
+ * the caller exits 77 ("needs Abdout", nothing re-fires). The fix is `pnpm tt:login`.
+ *
+ * Env: TIKTOK_CDP (legacy TIKTOK_UPLOAD_CDP / TIKTOK_INBOX_CDP / TIKTOK_CDP_URL), default
+ * http://127.0.0.1:9223. The vault (:9222) is refused: that is a person's browser.
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+
+export const TT_CDP =
+  [process.env.TIKTOK_CDP, process.env.TIKTOK_UPLOAD_CDP, process.env.TIKTOK_INBOX_CDP, process.env.TIKTOK_CDP_URL]
+    .map((v) => (v ?? '').trim())
+    .find(Boolean) || 'http://127.0.0.1:9223';
+export const TT_JOB = 'com.databayt.tiktok-chrome';
+const RUNNER = join(homedir(), '.claude', 'bin', 'chrome-tiktok-run.sh');
+const ALERT_STATE = join(homedir(), '.claude', 'state', 'tiktok-login.json');
+const ALERT_EVERY_MS = 12 * 60 * 60 * 1000;
+
+/** The vault is a person's browser; TikTok jobs never attach to it. */
+export function isVault(url: string): boolean {
+  return /:9222(\/|$)/.test(url);
+}
+
+export async function cdpUp(url = TT_CDP): Promise<boolean> {
+  try {
+    return (await fetch(`${url}/json/version`, { signal: AbortSignal.timeout(2_000) })).ok;
+  } catch {
+    return false;
+  }
+}
+
+/** Wake the TikTok Chrome when it is down; true once its CDP port answers. Headless: waking it shows nothing. */
+export async function wakeTikTokChrome(waitMs = 60_000): Promise<boolean> {
+  if (await cdpUp()) return true;
+  try {
+    execFileSync('launchctl', ['kickstart', `gui/${process.getuid?.() ?? 501}/${TT_JOB}`], { stdio: 'ignore', timeout: 15_000 });
+  } catch {
+    // Agent not installed yet: start the runner itself (headless — no window either way).
+    if (existsSync(RUNNER)) spawn('bash', [RUNNER], { stdio: 'ignore', detached: true }).unref();
+  }
+  for (const end = Date.now() + waitMs; Date.now() < end; ) {
+    if (await cdpUp()) return true;
+    await new Promise((r) => setTimeout(r, 2_000));
+  }
+  return false;
+}
+
+export async function openTikTok(): Promise<{ browser: Browser; context: BrowserContext }> {
+  if (isVault(TT_CDP)) throw new Error(`${TT_CDP} is the session vault — TikTok jobs run in their own Chrome (:9223)`);
+  if (!(await wakeTikTokChrome())) {
+    throw new Error(`the TikTok Chrome did not come up on ${TT_CDP} — run: bash ~/.claude/bin/chrome-tiktok-agent.sh install`);
+  }
+  const browser = await chromium.connectOverCDP(TT_CDP, { timeout: 30_000 });
+  const context = browser.contexts()[0];
+  if (!context) throw new Error(`no browser context on ${TT_CDP}`);
+  return { browser, context };
+}
+
+/**
+ * A page nobody sees. In the headless Chrome every page is invisible; in the hidden-headed escape hatch
+ * (TIKTOK_CHROME_MODE=hidden) a HIDDEN target keeps it out of the tab strip and takes no focus. Focus
+ * emulation makes the page believe it is visible, so it renders and its timers run.
+ */
+export async function ttPage(browser: Browser, { width = 1440, height = 900 } = {}): Promise<Page> {
+  const context = browser.contexts()[0]!;
+  let page: Page | null = null;
+  const cdp = await browser.newBrowserCDPSession();
+  for (const params of [{ url: 'about:blank', hidden: true }, { url: 'about:blank', background: true }]) {
+    try {
+      const arriving = context.waitForEvent('page', { timeout: 8_000 });
+      await cdp.send('Target.createTarget', params as never);
+      page = await arriving;
+      break;
+    } catch {
+      page = null;
+    }
+  }
+  if (!page) page = await context.newPage();
+  await page.setViewportSize({ width, height });
+  try {
+    const s = await context.newCDPSession(page);
+    await s.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+  } catch {
+    /* rendering still works without it */
+  }
+  return page;
+}
+
+/** Logged in = a live `sessionid` cookie for tiktok.com. Read from the jar: no page, no /login redirect. */
+export async function loginState(context: BrowserContext): Promise<'in' | 'out'> {
+  const now = Date.now() / 1000;
+  const jar = await context.cookies('https://www.tiktok.com');
+  return jar.some((c) => c.name === 'sessionid' && c.value && (c.expires === -1 || c.expires > now)) ? 'in' : 'out';
+}
+
+/**
+ * The preflight. True when the account is signed in. When it is not, one line to #mkan at most every
+ * 12 h (state in ~/.claude/state/tiktok-login.json), and false: the caller stops and exits 77.
+ */
+export async function requireLogin(context: BrowserContext, job: string): Promise<boolean> {
+  if ((await loginState(context)) === 'in') return true;
+  console.warn(`  ! ${job}: the TikTok Chrome is logged out — run: cd ~/mkan && pnpm tt:login`);
+  const state = existsSync(ALERT_STATE) ? (JSON.parse(readFileSync(ALERT_STATE, 'utf8')) as { alertedAt?: string }) : {};
+  if (!state.alertedAt || Date.now() - Date.parse(state.alertedAt) > ALERT_EVERY_MS) {
+    try {
+      const { postToMkan } = await import('./notify');
+      await postToMkan(`📲 *TikTok* — the posting Chrome is logged out of @mkan.rw, so ${job} stopped. On the Mac: \`cd ~/mkan && pnpm tt:login\` (a QR opens; scan it with the TikTok app).`);
+    } catch {
+      /* the console line stands */
+    }
+    mkdirSync(dirname(ALERT_STATE), { recursive: true });
+    writeFileSync(ALERT_STATE, JSON.stringify({ alertedAt: new Date().toISOString(), job }, null, 2));
+  }
+  return false;
+}
+
+/** Clear the alert stamp once signed in again, so the next logout alerts at once. */
+export function clearLoginAlert(): void {
+  if (existsSync(ALERT_STATE)) writeFileSync(ALERT_STATE, JSON.stringify({ clearedAt: new Date().toISOString() }, null, 2));
+}
