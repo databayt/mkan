@@ -44,7 +44,7 @@ async function main() {
   console.log(`Evolution ${evolutionUrl()}, instance "${INSTANCE}"`);
   await ensureInstance();
   await setWebhook(hookUrl());
-  console.log('✓ webhook → https://www.mkan.sd/api/whatsapp/hook/<token> (MESSAGES_UPSERT)');
+  console.log('✓ webhook → https://www.mkan.sd/api/whatsapp/hook/<token> (MESSAGES_UPSERT, CALL)');
   if (process.argv.includes('--webhook-only')) return;
 
   const state = await connectionState();

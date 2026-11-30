@@ -471,19 +471,24 @@ async function main(): Promise<void> {
 // ── comments (lever 15) ──────────────────────────────────────────────────────────────────────────
 
 /**
- * The comments under one video, read from its page. UNVERIFIED against the live page: the selectors are the ones TikTok's
- * web comment list carried when this was written (data-e2e comment-level-1 / comment-username-1); run `--dry` with the
- * flag on and read the log before trusting a pass. A level-2 reply is marked so it is never answered.
+ * The comments under one video, read from its page. Checked against the live page 2026-11-30 (K6972, 6 comments): the
+ * list stays closed until the comment icon is clicked, each comment sits in a DivCommentItemWrapper, and the author is the
+ * handle in its profile link (the visible name is a display name, so our own "mkan.rw" would never match it). A level-2
+ * reply is marked so it is never answered.
  */
 async function readComments(page: Page, videoId: string): Promise<SeenComment[]> {
   await page.goto(`https://www.tiktok.com/@${OWN}/video/${videoId}`, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+  await page.waitForSelector('[data-e2e="comment-icon"]', { timeout: 20_000 }).catch(() => {});
+  await page.locator('[data-e2e="comment-icon"]').first().click({ timeout: 8_000 }).catch(() => {});
   await page.waitForSelector('[data-e2e="comment-level-1"]', { timeout: 15_000 }).catch(() => {});
   await sleep(1_500);
   return page.evaluate((vid) => {
     const out: { videoId: string; author: string; text: string; isReply?: boolean }[] = [];
     for (const el of document.querySelectorAll('[data-e2e="comment-level-1"], [data-e2e="comment-level-2"]')) {
-      const item = el.closest('[class*="CommentItemContainer"]') ?? el.parentElement;
-      const author = (item?.querySelector('[data-e2e^="comment-username"]') as HTMLElement | null)?.innerText?.trim().replace(/^@/, '') ?? '';
+      const item = el.closest('[class*="CommentItemWrapper"], [class*="CommentItemContainer"]') ?? el.parentElement;
+      const user = item?.querySelector('[data-e2e^="comment-username"]') as HTMLElement | null;
+      const href = (user?.querySelector('a[href^="/@"]') ?? user?.closest('a[href^="/@"]'))?.getAttribute('href') ?? '';
+      const author = (href.match(/^\/@([^/?#]+)/)?.[1] ?? user?.innerText ?? '').trim().replace(/^@/, '');
       const text = (el as HTMLElement).innerText?.trim() ?? '';
       if (author && text) out.push({ videoId: vid, author, text, ...(el.getAttribute('data-e2e') === 'comment-level-2' ? { isReply: true } : {}) });
     }
@@ -494,9 +499,9 @@ async function readComments(page: Page, videoId: string): Promise<SeenComment[]>
 /** Types one reply under the comment (its "Reply" button, then the comment box) and waits until the words show on the page. */
 async function typeReply(page: Page, c: SeenComment, text: string): Promise<boolean> {
   const item = page
-    .locator('[class*="CommentItemContainer"]')
+    .locator('[class*="CommentItemWrapper"], [class*="CommentItemContainer"]')
     .filter({ has: page.locator('[data-e2e="comment-level-1"]', { hasText: c.text.slice(0, 60) }) })
-    .filter({ has: page.locator('[data-e2e^="comment-username"]', { hasText: c.author }) })
+    .filter({ has: page.locator(`a[href="/@${c.author}"]`) })
     .first();
   if (!(await item.count())) return false;
   await item.locator('[data-e2e="comment-reply-1"], [data-e2e^="comment-reply"]').first().click({ timeout: 8_000 });
