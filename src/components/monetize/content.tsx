@@ -18,6 +18,7 @@ import { SetupSection } from "./setup-section";
 import { Road } from "./road";
 import { Scorecard } from "./scorecard";
 import { InboundCards } from "./inbound-cards";
+import { RoadToDealSection } from "./road-to-deal";
 import { PricingCard } from "./pricing-card";
 
 /**
@@ -67,6 +68,7 @@ export function MonetizeContent({
         </div>
       </header>
 
+      {data.roadToDeal && labels.roadToDeal && <RoadToDealSection road={data.roadToDeal} labels={labels} locale={locale} />}
       {data.inbound && <InboundCards inbound={data.inbound} labels={labels} locale={locale} canEdit={canEdit} />}
       {data.score && <Scorecard score={data.score} reach={data.reach} intro={data.intro} path={data.path} labels={labels} locale={locale} />}
       <PricingCard pricing={data.pricing} labels={labels} locale={locale} />

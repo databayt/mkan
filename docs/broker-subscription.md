@@ -21,7 +21,7 @@ they have seen leads.
 | **Test a price on new clients first** | These 5 brokers are the test. Keep 20k fixed for this cohort and judge it on their answers before changing it. |
 | **No gharar: say exactly what they get** | A lead guarantee written in numbers: **fewer than 3 matched tenants in a paid month means the next month is free.** No hidden fees, and no share of their commission. |
 | **Mom Test: get a commitment, not a compliment** | "Sounds good" is not a yes. A yes is a broker who confirms their zones and agrees to the free month. A paid prepay at the end of the month is the real signal. |
-| **Break-even** (/monetize todo) | Fixed bills are about RWF 27,250 a month (Cloudflare 7,250, WhatsApp line 5,000, Mac and internet 15,000). **Two subscribers cover them.** That is the target the todo set ("two or three brokers cover the fixed bills"). |
+| **Break-even** (/monetize todo) | Fixed bills are about RWF 79,978 a month (`src/lib/monetize/costs.ts`, 2026-11-30: Cloudflare incl. the always-on container 43,848, Neon 28,130, WhatsApp line 5,000, Mac and internet 3,000; the old 27,250 left out the container and the database). **Four subscribers at 20,000 cover them** (79,978 ÷ 20,000 = 4.0). The "two or three brokers" target the todo set was set against the old figure. |
 
 **Cap: 3 subscribers per zone.** This keeps the leads worth having. "Only three brokers get
 Kimironko's tenants" makes the value obvious and gives a reason to commit now.

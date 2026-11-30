@@ -25,6 +25,8 @@ import { KIGALI_LONG_TERMS } from "@/components/agent/cost";
 import { pathToMoney, type PathView } from "./path";
 import { SETUP_STATE_KEY, type SetupState } from "./setup";
 import { loadInbound } from "./inbound";
+import { loadRoadToDeal } from "./road-to-deal";
+import type { RoadToDeal } from "./road-to-deal-pure";
 import type { InboundOverview } from "./inbound-pure";
 import { loadPriceModel } from "@/lib/pricing/price-check";
 import { pricingCard, type PricingCard } from "@/lib/pricing/model-card-pure";
@@ -97,6 +99,8 @@ export interface MonetizeOverview {
   intro?: { intros: number; paid: number; cap: number; mode: "intro" | "relay" } | null;
   /** What a paid deal earns Mkan and how many cover the month (path.ts). */
   path?: PathView | null;
+  /** The road to the first paid deal: four steps, the ladder, how people arrive (road-to-deal-pure.ts). Null = unreadable. */
+  roadToDeal?: RoadToDeal | null;
 }
 
 type SnapRow = { block: string; at: Date; status: string; metrics: unknown };
@@ -462,6 +466,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
 
   // The cards' numbers ride in the cached overview (60 s); a failed read hides the cards, not the page.
   const inbound = await loadInbound(new Date(now)).catch(() => null);
+  const roadToDeal = await loadRoadToDeal(now);
   const pricing = await loadPriceModel(db).then(pricingCard).catch(() => null);
 
   return {
@@ -499,6 +504,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
     firstShare,
     score,
     inbound,
+    roadToDeal,
     pricing,
     reach: reachOf(postPoints(byBlock("post")), now),
     setup: (setupRow?.value as SetupState | null | undefined) ?? {},

@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: { params: Promise<{ lang: string }> }): Promise<Metadata> {
   const { lang } = await params;
   const dict = await getDictionary(lang as Locale);
-  return { ...NOINDEX_METADATA, title: (dict as { monetize?: MonetizeLabels }).monetize?.metaTitle };
+  return { ...NOINDEX_METADATA, title: (dict as unknown as { monetize?: MonetizeLabels }).monetize?.metaTitle };
 }
 
 export default async function MonetizePage({

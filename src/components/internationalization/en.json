@@ -6077,6 +6077,61 @@
     }
   },
   "monetize": {
+    "roadToDeal": {
+      "title": "Road to the first deal",
+      "subtitle": "How far we are from the first paid deal, 10 deals, break-even and profit, and the one fix now.",
+      "d7": "7 days",
+      "d30": "30 days",
+      "loggedOut": "TikTok is logged out — scan the QR in the vault Chrome",
+      "steps": {
+        "tiktok": "1 · TikTok posting",
+        "brokers": "2 · Brokers answer",
+        "viewings": "3 · Viewings booked",
+        "paid": "4 · Deals paid"
+      },
+      "tiktokLine": "{posted} posted · {failed} failed",
+      "failedBy": "Failed: {list}",
+      "brokersLine": "{asked} asked · {answered} answered ({answeredPct})",
+      "availableLine": "{available} available ({availablePct}) · {rented} rented · {noReply} no reply",
+      "viewingsLine": "{n} booked",
+      "paidLine": "{n} paid",
+      "openDeals": "{n} viewed or signed, not paid yet",
+      "weakTag": "Weakest step",
+      "fixTag": "Fix now",
+      "fix": {
+        "scanQr": "TikTok is logged out: scan the QR in the vault Chrome, then the poster runs again.",
+        "postAgain": "Nothing was posted: open the poster's log and restart it.",
+        "fanOut": "Brokers are silent: ask three brokers for the same home at once, and ask only fresh homes.",
+        "fresherHomes": "Brokers answer but the homes are gone: show only homes saved in the last 7 days.",
+        "bookOnYes": "No viewings: book the viewing on the broker's first yes, in the same message.",
+        "askCommission": "Viewed but not paid: ask the broker for the commission share the day after the viewing.",
+        "keepGoing": "Deals are paying: keep the same path and add homes."
+      },
+      "ladder": {
+        "title": "The ladder",
+        "fixed": "Fixed costs {n} a month. A deal earns Mkan its share of the broker's commission, so a dearer home reaches break-even sooner.",
+        "first": "First deal",
+        "ten": "10 deals",
+        "breakEven": "Break-even",
+        "profit": "Profit",
+        "firstOpen": "None paid yet",
+        "firstDone": "Done: {n} paid so far",
+        "tenLine": "{n} of {goal} paid",
+        "tenLeft": "{n} to go",
+        "median": "Median live home",
+        "rentAt": "Rent {rent}",
+        "breakLine": "{deals} deals a month ({share} each)",
+        "profitLine": "{profit} a month at 10 deals",
+        "extra": "Each deal past break-even adds {share}."
+      },
+      "arrival": {
+        "title": "How people arrive (30 days)",
+        "line": "{chats} chats: {code} with a code ({codePct}) · {media} screenshot or media · {tiktok} TikTok link · {text} free text",
+        "none": "No chats in the last 30 days.",
+        "calls": "Calls that became a chat: {n}",
+        "callsSoon": "Calls that became a chat: not counted yet (starts when the call line ships)."
+      }
+    },
     "metaTitle": "Monetize — the chatbot business",
     "title": "Monetize",
     "description": "The chatbot business in four blocks — scrape, enhance, post, chat. What each one does, what it costs, and how close the whole thing is to paying for itself.",
