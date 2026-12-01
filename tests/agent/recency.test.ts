@@ -3,7 +3,7 @@
  * because the median home was ~10 days old and many brokers never answered.
  */
 import { describe, expect, it } from "vitest";
-import { homeBrokerQuality, neverAnswers, preverifyTargets, recencyPoints, type HomeBrokerQuality } from "@/components/agent/recency-pure";
+import { ghostPoints, GHOST_POINTS, homeBrokerQuality, neverAnswers, preverifyTargets, recencyPoints, type HomeBrokerQuality } from "@/components/agent/recency-pure";
 import { rankCandidates, type Candidate } from "@/components/agent/rank";
 import { EMPTY_REQUIREMENTS, type Requirements } from "@/components/agent/requirements";
 
@@ -90,5 +90,20 @@ describe("who is a pre-verify target", () => {
   it("keeps the ranking's order on a tie and when nothing is known", () => {
     const items = [{ id: 7 }, { id: 8 }, { id: 9 }];
     expect(preverifyTargets(items, new Map(), now, 2).map((x) => x.id)).toEqual([7, 8]);
+  });
+});
+
+describe("ghostPoints", () => {
+  it("demotes an ad over 21 days old with no yes in the last 7 days", () => {
+    expect(ghostPoints(daysAgo(30), null, now)).toBe(GHOST_POINTS);
+    expect(ghostPoints(daysAgo(30), daysAgo(10), now)).toBe(GHOST_POINTS);
+  });
+  it("spares a recent ad, a recently confirmed one, and an unknown date", () => {
+    expect(ghostPoints(daysAgo(20), null, now)).toBe(0);
+    expect(ghostPoints(daysAgo(30), daysAgo(2), now)).toBe(0);
+    expect(ghostPoints(null, null, now)).toBe(0);
+  });
+  it("stays small next to the stale penalty", () => {
+    expect(Math.abs(GHOST_POINTS)).toBeLessThan(25);
   });
 });

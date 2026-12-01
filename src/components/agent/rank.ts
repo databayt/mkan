@@ -8,7 +8,7 @@ import { KIGALI_ZONE_BY_SLUG, zoneWithin } from "@/lib/geo/kigali-zones";
 import type { HomeType, MustHave, Requirements } from "./requirements";
 import { longStayCost, monthlyRent, shortStayCost, type CostEstimate, type PricedHome } from "./cost";
 import { inArea, inNeighbourhood, neighbourhoodNamed } from "./areas";
-import { confirmedRecentPoints, recencyPoints } from "./recency-pure";
+import { confirmedRecentPoints, ghostPoints, recencyPoints } from "./recency-pure";
 import { tierRankPoints, type Tier } from "@/lib/trust/broker-score-pure";
 
 /** Standalone homes with their own compound. */
@@ -504,7 +504,7 @@ export function scoreCandidate(c: Candidate, r: Requirements, dupes = 0, now = n
   if (rating >= 4.7 && reviews >= 5) reasons.push("wellRated");
   score += rating * 2 + Math.min(Math.log10(reviews + 1) * 4, 8);
   // A days-old ad is far likelier to be free than a fortnight-old one (2026-11-29: 0 of 27 asks said available).
-  score += recencyPoints(c.adAt, now);
+  score += recencyPoints(c.adAt, now) + ghostPoints(c.adAt, c.confirmedAt, now);
   if (isFresh(c.confirmedAt, now)) {
     reasons.push("confirmed");
     score += 20;

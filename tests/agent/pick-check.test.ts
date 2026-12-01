@@ -12,7 +12,9 @@ vi.mock("@/components/agent/whatsapp", () => ({ postSlackCard: (t: string) => po
 type Opts = { tenantPick?: boolean; overrides?: Set<number> };
 const requestConfirmations = vi.fn<(taskId: string, items: { id: number; availability: string }[], r: unknown, lang: string, opts?: Opts) => Promise<unknown[]>>(async () => []);
 const appendTaskEvent = vi.fn(async () => {});
+const verdicts = vi.fn(async (_ids: number[]) => ({ fresh: new Set<number>(), taken: new Set<number>() }));
 vi.mock("@/components/agent/broker", () => ({
+  brokerVerdicts: (ids: number[]) => verdicts(ids),
   appendTaskEvent: () => appendTaskEvent(),
   homeLink: () => "https://mkan.sd/en/k/K7",
   requestConfirmations: (...a: Parameters<typeof requestConfirmations>) => requestConfirmations(...a),
@@ -38,6 +40,8 @@ const home = (o: Record<string, unknown>) => ({ id: 7, title: "2-bedroom in Reme
 
 beforeEach(() => {
   post.mockClear();
+  verdicts.mockReset();
+  verdicts.mockResolvedValue({ fresh: new Set(), taken: new Set() });
   requestConfirmations.mockReset();
   requestConfirmations.mockResolvedValue([]);
   gate.mockResolvedValue({ ok: true, why: undefined, waPhone: "+250720000011" });
@@ -49,6 +53,22 @@ describe("askAvailabilityFor", () => {
     expect(await askAvailabilityFor("t1", 7)).toEqual({ ok: true, asked: false, why: "taken" });
     expect(post).not.toHaveBeenCalled();
     expect(requestConfirmations).not.toHaveBeenCalled();
+  });
+  it("a home ANY broker called rented in the last 14 days is taken here too, even when this chat's list says unconfirmed", async () => {
+    shortlist = [home({ availability: "unconfirmed" })];
+    verdicts.mockResolvedValue({ fresh: new Set(), taken: new Set([7]) });
+    expect(await askAvailabilityFor("t1", 7)).toEqual({ ok: true, asked: false, why: "taken" });
+    expect(requestConfirmations).not.toHaveBeenCalled();
+  });
+  it("'confirmed' on the list is believed only with a yes from the last 48 h", async () => {
+    shortlist = [home({ availability: "confirmed" })];
+    verdicts.mockResolvedValue({ fresh: new Set([7]), taken: new Set() });
+    expect(await askAvailabilityFor("t1", 7)).toEqual({ ok: true, asked: false, why: "confirmed" });
+    // An older yes is not "still free": the broker is asked again.
+    verdicts.mockResolvedValue({ fresh: new Set(), taken: new Set() });
+    requestConfirmations.mockResolvedValue([7]);
+    expect(await askAvailabilityFor("t1", 7)).toEqual({ ok: true, asked: true });
+    expect(requestConfirmations).toHaveBeenCalledTimes(1);
   });
   it("a host's own home: the tenant gets its page, #mkan a note", async () => {
     shortlist = [home({ lead: false })];

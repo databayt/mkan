@@ -1,12 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { agentFunnel } from "@/lib/monetize/agent-funnel";
+import { agentFunnel, slotEventTasks } from "@/lib/monetize/agent-funnel";
 
 /** A db whose every count is zero, but for the rows a test hands it. */
-function fakeDb(o: { proposedTasks?: string[]; deals?: { introducedAt: Date | null; taskId: string | null }[]; requests?: object[] }) {
+function fakeDb(o: { proposedTasks?: string[]; offeredTasks?: string[]; events?: { taskId: string; payload: object }[]; deals?: { introducedAt: Date | null; taskId: string | null }[]; requests?: object[] }) {
   return {
     agentEvent: {
-      findMany: vi.fn(async (a: { where: { kind: string } }) => (a.where.kind === "viewing_proposed" ? (o.proposedTasks ?? []).map((taskId) => ({ taskId })) : [])),
+      findMany: vi.fn(async (a: { where: { kind: string } }) => (a.where.kind === "viewing_proposed"
+          ? [
+              ...(o.proposedTasks ?? []).map((taskId) => ({ taskId, payload: { tool: "book_viewing", listingId: 1, at: "2026-12-02T07:00:00.000Z" } })),
+              ...(o.offeredTasks ?? []).map((taskId) => ({ taskId, payload: { tool: "offer_viewing_slots", listingId: 1, slots: ["Tue 09:00", "Wed 09:00"] } })),
+              ...(o.events ?? []),
+            ]
+          : [])),
       count: vi.fn(async () => 0),
     },
     apiSpend: { findMany: vi.fn(async () => []) },
@@ -33,6 +39,23 @@ describe("agentFunnel on the WhatsApp path", () => {
   });
   it("stays zero when nothing happened", async () => {
     const f = await agentFunnel(fakeDb({}));
-    expect([f.proposed, f.intros, f.slotChosen, f.booked]).toEqual([0, 0, 0, 0]);
+    expect([f.offered, f.proposed, f.intros, f.slotChosen, f.booked]).toEqual([0, 0, 0, 0, 0]);
+  });
+  it("an offered slot is not a chosen one (offer_viewing_slots also logs viewing_proposed)", async () => {
+    const f = await agentFunnel(fakeDb({ offeredTasks: ["a", "b", "c"], proposedTasks: ["b"] }));
+    expect(f.offered).toBe(3);
+    expect(f.proposed).toBe(1);
+    expect(f.slotChosen).toBe(1);
+  });
+  it("tells the two tools apart: book_viewing or an `at` is a pick; a bare tool-less row with no time is neither", () => {
+    expect(
+      slotEventTasks([
+        { taskId: "a", payload: { tool: "offer_viewing_slots", slots: [] } },
+        { taskId: "a", payload: { tool: "book_viewing", at: "x" } },
+        { taskId: "b", payload: { at: "2026-12-01T07:00:00Z" } },
+        { taskId: "c", payload: {} },
+        { taskId: "d", payload: null },
+      ]),
+    ).toEqual({ offered: 1, picked: 2 });
   });
 });

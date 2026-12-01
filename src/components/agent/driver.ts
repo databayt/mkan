@@ -19,7 +19,8 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { publicAppUrl } from "../../../scripts/crm/public-links";
 import { appendUserMessage, type CurrentTask } from "./append";
-import { appendTaskEvents, brokerQualityFor } from "./broker";
+import { appendTaskEvents, brokerQualityFor, brokerVerdicts } from "./broker";
+import { withVerdicts } from "./confirm-pure";
 import { briefDue } from "./brief-pure";
 import { carryOverBrief } from "./carry-pure";
 import { clarifyTurn } from "./clarify-pure";
@@ -30,8 +31,8 @@ import { openDemand, optInDemand } from "./demand";
 import { proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
 import { phrase } from "./phrasebook-pure";
 import { dealLang, moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
-import { converse } from "./driver-loop";
-import { brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, DRIVER_SYSTEM, driverEnabled, guardDriverText, guardNumbers, hasRealBrief, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
+import { converse, type LoopResult } from "./driver-loop";
+import { slotOnAgreement, brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, DRIVER_SYSTEM, driverEnabled, guardDriverText, guardNumbers, hasRealBrief, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { findChatMessages } from "@/lib/whatsapp/evolution";
 import { messageText } from "../../../scripts/wa/outbox-pure";
@@ -181,6 +182,9 @@ interface Turn {
   /** Verified homes held behind the list: the next best when a shown one is taken. */
   backups: ShortlistItem[];
   checks: { id: number; title: string; outcome: CheckOutcome | "confirmed" | "busy" }[];
+  /** Homes a broker said yes to in the last 48 h / said rented in the last 14 days (confirm-pure.ts), in any chat. */
+  fresh: Set<number>;
+  taken: Set<number>;
   offered: { id: number; labels: string[]; at: string[] } | null;
   lastOffered: { id: number; at: string[] } | null;
   booked: string | null;
@@ -195,6 +199,30 @@ interface Turn {
   prices: Map<number, PriceNote>;
   events: [EventKind, StepStatus, Record<string, unknown>][];
 }
+
+/**
+ * What a broker's word is worth now (2026-12-01): a home any broker called rented in the last 14 days is dropped, and
+ * "confirmed" stays only with a yes from the last 48 h — otherwise the model hears "unconfirmed", never "free".
+ */
+async function liveItems<T extends ShortlistItem>(t: Turn, items: T[]): Promise<T[]> {
+  if (!items.length) return items;
+  const v = await brokerVerdicts(items.map((s) => s.id));
+  for (const id of v.fresh) t.fresh.add(id);
+  for (const id of v.taken) {
+    t.taken.add(id);
+    t.fresh.delete(id);
+  }
+  return items.filter((s) => !v.taken.has(s.id)).map((s) => withVerdicts(s, v));
+}
+
+/** The latest word on one home, read now (a broker's answer can land mid-turn): true when it is taken. */
+async function isTakenNow(t: Turn, id: number): Promise<boolean> {
+  const v = await brokerVerdicts([id]);
+  if (v.taken.has(id)) t.taken.add(id);
+  return v.taken.has(id);
+}
+
+const TAKEN_FOR_MODEL = "this home is TAKEN (rented) — a broker said so: tell the tenant in one honest line, never offer or book it, and go straight to the next best home";
 
 function applySlots(t: Turn, input: Record<string, unknown>): { changed: string[]; unplaced?: string[] } {
   let r = t.requirements;
@@ -245,7 +273,7 @@ const briefView = (r: Requirements) => ({
 });
 
 function candidateFacts(items: ShortlistItem[], t: Turn) {
-  const facts = writerFacts({ lang: "en", requirements: t.requirements, relaxed: [], shortlist: items }).homes;
+  const facts = writerFacts({ lang: "en", requirements: t.requirements, relaxed: [], shortlist: items, confirmedIds: t.fresh }).homes;
   return items.map((s, i) => ({
     id: s.id,
     title: s.title,
@@ -290,7 +318,7 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
       relaxedKeys = best.attempt.steps.map((s) => s.key);
     }
   }
-  const items = (await toShortlist(result.ranked, panelLocale(t.lang), query.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title));
+  const items = await liveItems(t, (await toShortlist(result.ranked, panelLocale(t.lang), query.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title)));
   // Never past the tenant's budget: a stretch is not a fit (budgetRespected), and a list of homes they cannot pay is the old bot.
   const limit = t.requirements.maxPrice ? t.requirements.maxPrice * 1.05 : null;
   const within = limit ? items.filter((s) => s.cost.period !== "month" || s.cost.headline <= limit) : items;
@@ -307,7 +335,7 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
     // The search stops at 10% over the budget: for the closest-above offer it looks further.
     const wide: Requirements = { ...query, maxPrice: Math.round(t.requirements.maxPrice! * 1.6) };
     const found = await searchKigali(wide, { excludeIds }).catch(() => null);
-    if (found) aboveItems = (await toShortlist(rankCandidates(found.candidates, wide, 6, new Date(), t.pin ?? undefined).ranked, panelLocale(t.lang), wide.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title));
+    if (found) aboveItems = await liveItems(t, (await toShortlist(rankCandidates(found.candidates, wide, 6, new Date(), t.pin ?? undefined).ranked, panelLocale(t.lang), wide.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title)));
   }
   const over = nothing && limit ? closestOverBudget(aboveItems, t.requirements.maxPrice!) : [];
   const plan = nothing ? lowBudgetPlan(t.priorNoMatch, over.length) : "none";
@@ -363,8 +391,11 @@ function homeByNumber(t: Turn, n: unknown): ShortlistItem | null {
 
 async function showTool(t: Turn, input: Record<string, unknown>) {
   const ids = (Array.isArray(input.ids) ? input.ids : []).filter((x): x is number => typeof x === "number").slice(0, MAX_HOMES);
-  const picked = ids.map((id) => t.pool.get(id)).filter((s): s is ShortlistItem => !!s);
-  if (!picked.length) return { error: "none of those ids came from the last search_homes: search first and use its ids" };
+  const found = ids.map((id) => t.pool.get(id)).filter((s): s is ShortlistItem => !!s);
+  if (!found.length) return { error: "none of those ids came from the last search_homes: search first and use its ids" };
+  // A broker may have said "rented" since the search: a taken home is never shown.
+  const picked = await liveItems(t, found);
+  if (!picked.length) return { error: `${TAKEN_FOR_MODEL}. None of those homes can be shown: search_homes again for the next best.`, taken: true };
   const onDisk = await db.agentTask.findUnique({ where: { id: t.taskId }, select: { shortlist: true } }).catch(() => null);
   const prior = new Map(((onDisk?.shortlist as unknown as ShortlistItem[] | null) ?? []).map((s) => [s.id, s]));
   const list = picked.map((s) => {
@@ -385,7 +416,7 @@ async function showTool(t: Turn, input: Record<string, unknown>) {
 function answerTool(t: Turn, input: Record<string, unknown>) {
   const item = homeByNumber(t, input.home_number);
   if (!item) return { error: "no such home in the latest list" };
-  const f = writerFacts({ lang: "en", requirements: t.requirements, relaxed: [], shortlist: [item] }).homes[0]!;
+  const f = writerFacts({ lang: "en", requirements: t.requirements, relaxed: [], shortlist: [item], confirmedIds: t.fresh }).homes[0]!;
   t.events.push(["reply_written", "done", { tool: "answer_from_listing", home: input.home_number }]);
   return {
     home_number: input.home_number,
@@ -518,6 +549,7 @@ async function verifyTop(t: Turn, items: ShortlistItem[]): Promise<void> {
 async function slotsTool(t: Turn, input: Record<string, unknown>) {
   const item = input.home_number == null ? null : homeByNumber(t, input.home_number);
   if (input.home_number != null && !item) return { error: "no such home in the latest list" };
+  if (item && ((await isTakenNow(t, item.id)) || item.availability === "rented")) return { error: TAKEN_FOR_MODEL, taken: true, home_number: input.home_number };
   const times = await offerSlots().catch(() => [] as Date[]);
   const labels = times.map((x) => viewingLabel(x, t.lang));
   if (!item) {
@@ -526,7 +558,9 @@ async function slotsTool(t: Turn, input: Record<string, unknown>) {
       ? { slots: labels, who: "someone from Mkan meets the tenant at the house", note: "No home is lined up yet: say viewings can be on these times, then ask the one missing thing so you can find the home." }
       : { slots: [], note: "No time is free in the next days: ask which day suits the tenant." };
   }
-  await openViewingAsk(t.phone, t.taskId, item.id).catch(() => {});
+  // The first time offered is on the table for a bare "ok" (viewing-loop acceptInner, via whatsapp-chat) — without `offered` on the
+  // ask, "Ok" was asked again and again (2026-11-30).
+  await openViewingAsk(t.phone, t.taskId, item.id, times.length ? { offered: times[0]!.toISOString(), offeredBy: "mkan", slots: labels } : undefined).catch(() => {});
   t.offered = { id: item.id, labels, at: times.map((x) => x.toISOString()) };
   t.events.push(["viewing_proposed", "waiting_person", { tool: "offer_viewing_slots", listingId: item.id, slots: labels }]);
   return labels.length
@@ -537,6 +571,7 @@ async function slotsTool(t: Turn, input: Record<string, unknown>) {
 async function bookTool(t: Turn, input: Record<string, unknown>) {
   const item = homeByNumber(t, input.home_number);
   if (!item) return { error: "no such home in the latest list" };
+  if ((await isTakenNow(t, item.id)) || item.availability === "rented") return { error: TAKEN_FOR_MODEL, taken: true, home_number: input.home_number };
   const offered = t.offered ?? (t.lastOffered && t.lastOffered.id === item.id ? { ...t.lastOffered, labels: [] as string[] } : null);
   let at: Date | null = null;
   const idx = typeof input.slot_index === "number" ? input.slot_index - 1 : -1;
@@ -665,6 +700,8 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       pool: new Map(listed ? onDisk.slice(MAX_HOMES).filter((s) => s.availability !== "rented").map((s) => [s.id, s]) : []),
       justShown: null,
       checks: [],
+      fresh: new Set(),
+      taken: new Set(),
       offered: null,
       lastOffered: lastOffered?.offered ?? null,
       booked: null,
@@ -682,6 +719,15 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     const rf = input.refHome?.filters as { district?: unknown; bedrooms?: unknown } | undefined;
     const { assumed } = carryOverBrief(t.requirements, input.refHome ? { district: typeof rf?.district === "string" ? rf.district : null, bedrooms: typeof rf?.bedrooms === "number" ? rf.bedrooms : null, rent: input.refHome.rent ?? null } : null);
     if (input.refHome?.filters) t.requirements = { ...mergeRequirements(t.requirements, coerceRequirements(withoutListingBudget(input.refHome.filters))), stay: "long" };
+    // What brokers have said, in any chat: stale "confirmed" becomes unconfirmed, a rented home is rented (the numbering of the shown list stays).
+    {
+      const v = await brokerVerdicts([...t.shown, ...t.backups, ...t.pool.values()].map((s) => s.id));
+      t.fresh = v.fresh;
+      t.taken = v.taken;
+      t.shown = t.shown.map((s) => withVerdicts(s, v));
+      t.backups = t.backups.filter((s) => !v.taken.has(s.id)).map((s) => withVerdicts(s, v));
+      t.pool = new Map([...t.pool].filter(([id]) => !v.taken.has(id)).map(([id, s]) => [id, withVerdicts(s, v)] as [number, ShortlistItem]));
+    }
     t.pick = resolvePick(
       message.text,
       t.shown.map((s, i) => ({ number: i + 1, id: s.id, title: s.title, places: [s.zone, s.district], rentRwf: Math.round(s.cost.headline) })),
@@ -737,7 +783,22 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       });
     await appendTaskEvents(taskId, [["requirements_extracted", "done", { reader: "driver", requirements: t.requirements }]]).catch(() => {});
 
-    const loop = await converse(
+    // A bare "ok" after times were offered for a shown home books the FIRST of them, without the model (2026-12-01):
+    // 11-30 a tenant wrote "Ok" twice under "Tue 1 Dec, 09:00 or Wed 2 Dec, 09:00" and was asked again both times.
+    let quick: string | null = null;
+    if (t.lastOffered) {
+      const at = before.findLastIndex((m) => m.role === "agent" && "offered" in m && !!m.offered);
+      const since = before.slice(at + 1).filter((m) => m.role === "agent").length;
+      const home = t.shown.findIndex((s) => s.id === t.lastOffered!.id) + 1;
+      const slot = home > 0 ? slotOnAgreement(message.text, t.lastOffered, { now: new Date(), proposed: !!viewingAsk?.proposedAt, agentTurnsSince: since }) : null;
+      if (slot) {
+        const res = (await bookTool(t, { home_number: home, slot_index: slot }).catch(() => null)) as { tenant_message?: string } | null;
+        if (res?.tenant_message) quick = res.tenant_message;
+      }
+    }
+    const loop: LoopResult = quick
+      ? { ok: true, raw: quick, text: quick, calls: 0, tools: ["book_viewing"], effects: true }
+      : await converse(
       {
         client,
         model: DRIVER_MODEL,

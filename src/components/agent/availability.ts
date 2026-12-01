@@ -3,7 +3,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { waLink } from "../../../scripts/crm/public-links";
-import { appendTaskEvent, homeLink, requestConfirmations } from "./broker";
+import { appendTaskEvent, brokerVerdicts, homeLink, requestConfirmations } from "./broker";
 import { gateForTask } from "./broker-sends";
 import { dealEvent } from "./deal-event";
 import { coerceRequirements } from "./requirements";
@@ -66,9 +66,13 @@ export async function askAvailabilityFor(taskId: string, listingId: number): Pro
   const item = shortlist.find((s) => s.id === listingId);
   // Already asked (this chat or another's) — the answer comes here; a yes already in — book the viewing.
   if (item?.availability === "asked") return { ok: true, asked: false, why: "already" };
-  if (item?.availability === "confirmed") return { ok: true, asked: false, why: "confirmed" };
   if (item?.availability === "rented") return { ok: true, asked: false, why: "taken" };
   if (!item) return { ok: false, asked: false };
+  // A broker's word counts for 48 h (confirm-pure.ts): an older "confirmed" is asked again, and a home any broker
+  // called rented in the last 14 days is taken — in this chat too (K6972, 2026-12-01).
+  const verdict = await brokerVerdicts([item.id]);
+  if (verdict.taken.has(item.id)) return { ok: true, asked: false, why: "taken" };
+  if (item.availability === "confirmed" && verdict.fresh.has(item.id)) return { ok: true, asked: false, why: "confirmed" };
   if (!item.lead) {
     // A host's own home has no broker to ask: its page is where the tenant requests it.
     await handPickToPerson(task.id, item, "not-a-lead");

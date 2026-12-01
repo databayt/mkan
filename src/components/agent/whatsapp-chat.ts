@@ -19,7 +19,7 @@ import { publicAppUrl } from "../../../scripts/crm/public-links";
 import { appendUserMessage, reopenForTurn, type CurrentTask } from "./append";
 import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availability";
 import { scrubTitle } from "@/lib/redact";
-import { appendTaskEvent } from "./broker";
+import { appendTaskEvent, brokerVerdicts } from "./broker";
 import { chatLink, optInDemand } from "./demand";
 import { hashKey, type Viewer } from "./profile";
 import { startTurn, TURN_DEADLINE_MS } from "./run";
@@ -51,7 +51,7 @@ import { introFollowUpFor, introMode, introTenantAnswer, startIntro } from "./de
 import { postSlackCard } from "./whatsapp";
 import { cleanHandle, isTtPhone } from "./tiktok-channel-pure";
 import { driveTurn } from "./driver";
-import { driverEnabled } from "./driver-pure";
+import { driverEnabled, isSlotAgreement } from "./driver-pure";
 
 const MAX_TEXT = 600;
 /** A WhatsApp chat is one search while it stays this fresh. */
@@ -279,7 +279,7 @@ export async function handleTenantWhatsApp(input: {
   if (viewingAsk) {
     // A yes to a time on the table (viewing-loop.ts): the broker's other time is booked at once; the nearest
     // time Mkan's person can be there goes to the broker like any other.
-    if (viewingAsk.offered && isBareYes(rest)) {
+    if (viewingAsk.offered && (isBareYes(rest) || isSlotAgreement(rest))) {
       const reply = await acceptOffered(viewingAsk, profile.waPhone ?? `+${digits}`, lang).catch((err) => {
         console.warn(`[agent] viewing yes: ${(err as Error).message}`);
         return null;
@@ -471,7 +471,7 @@ export async function handleTenantWhatsApp(input: {
         input.onAnswering?.();
         const view = await loadTask(viewer, current.id);
         const shown = (view?.shortlist ?? []).slice(0, MAX_HOMES);
-        const facts = writerFacts({ lang: panelLocale(lang), requirements: EMPTY_REQUIREMENTS, relaxed: [], shortlist: shown });
+        const facts = writerFacts({ lang: panelLocale(lang), requirements: EMPTY_REQUIREMENTS, relaxed: [], shortlist: shown, confirmedIds: (await brokerVerdicts(shown.map((s) => s.id))).fresh });
         const samples: RwSample[] = [];
         const written = shown.length > 0 && (await canAnswer(lang).catch(() => false)) ? await writeHomeAnswer(text, facts, undefined, undefined, (x) => samples.push(x)).catch(() => null) : null;
         void noteRwSamples(current.id, samples);

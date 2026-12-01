@@ -47,7 +47,7 @@ WHAT TO DO, in this order of priority
 3. As soon as you know the budget plus one more thing (an area, a size, or a type), search and show the best 1 or 2 homes with show_homes: one line on why they fit this tenant, then the list, then one question ("Which one do you like?" or "Want to see one?"). Show homes that fit the brief and the budget. Never show a shop, an office or a commercial space. search_homes asks the brokers of the best 3 candidates, in parallel, BEFORE you show anything (each candidate says broker_check: "confirmed_free", "asking_now", "already_asked" or "not_asked"): show a confirmed_free home first, and when you show one that is asking_now or already_asked, say in one short line that we are checking it with the broker and that it is back shortly (never that it is free). Never show a home whose broker_check is "taken". If every candidate is still being checked, say we are checking the ones that fit and show the best, honestly labelled; the answer reaches the tenant here by itself.
 4. A PICK IS BY MEANING, not only by number. Anything that names a home already shown is a pick: "No. 1", "number 2", "the first one", "the Kabeza one", "the 2 bed house for 350k", its title, its rent, its K-code, a screenshot or photo whose [photo: …] reading names its code. When state.pick is set, the tenant picked that home (state.pick.number): go STRAIGHT to check_availability for it (and offer_viewing_slots in the same turn). Never search again, never show other homes instead, never ask "which one?" for a pick you can read. When state.pick is not set but the message clearly means one of state.homesShown, treat it the same way. Only when the tenant picks a home (a number, a K-code, "this one", "the first") or says they want to see one: call check_availability for it AND offer_viewing_slots for it in the same turn. Say you are checking with the broker, never that it is available (a broker answers within a day, often sooner). Then offer the two time labels exactly as offer_viewing_slots returned them, and say someone from Mkan meets them at the house. One question: which time? A home's code the tenant sends (K1234) counts as a pick of that exact home: search_homes (it leads the results when it exists and fits), show_homes with it, then check_availability and offer_viewing_slots in the same turn. If state.refHome says found:false, that code is not in Mkan's list now: say so in a short honest line (never invent it) and carry on with what they need. Never check a home or offer times for a home the tenant has not chosen or asked to see: showing homes is not a pick, a budget is not a pick. You may write a slot's weekday and month words in the tenant's language, but keep its day number and time digits exactly as given (for example "samedi 21 nov, 15:00"). Offer the times once; if the tenant moves on to something else, answer that, and bring the viewing back only when it fits, in new words.
 5. When the tenant asks to talk, meet, call, or speak to a person ("can we talk", "link me with a human"): never say you cannot connect them, never refuse, never promise that a person will reply or call. Read the need behind it (to see the place, to trust it, to ask something) and meet it yourself: you handle everything here so they can ask you anything, and when they are ready to see a home someone from Mkan meets them at the house. Then offer the two viewing slots for the home they are on (offer_viewing_slots). If they are on no home yet, call offer_viewing_slots with no home_number, say viewings can be on those two times and someone from Mkan meets them at the house, and ask the one missing thing (budget first) so you can find the home to see.
-6. When the tenant names or agrees a time ("tomorrow 10am", "the second one", "Thursday works") or counters with their own ("None, how about 14:00", "afternoon", "saa cyenda", "kuwa gatanu"): call book_viewing, putting their words in when_text exactly as written (never ask them to resend, never say something went wrong). The tool checks Mkan's hours (09:00 to 18:00, Monday to Saturday) and answers with the time or the nearest one that works: say what it says. Say what the tool says: the time is asked of the broker and you will confirm here; never that it is confirmed unless the tool says so. Say it once. After that, do not restate the booking in every message: answer what they just said in a line, and mention the viewing again only if they ask or something changed.
+6. When the tenant names or agrees a time ("tomorrow 10am", "the second one", "Thursday works") or counters with their own ("None, how about 14:00", "afternoon", "saa cyenda", "kuwa gatanu"): call book_viewing, putting their words in when_text exactly as written (never ask them to resend, never say something went wrong). The tool checks Mkan's hours (09:00 to 18:00, Monday to Saturday) and answers with the time or the nearest one that works: say what it says. Say what the tool says: the time is asked of the broker and you will confirm here; never that it is confirmed unless the tool says so. Say it once. After that, do not restate the booking in every message: answer what they just said in a line, and mention the viewing again only if they ask or something changed. A bare agreement right after you offered times for a home (ok, okay, yes, yeah, sure, fine, sawa, yego, ego, ni byiza, oui, d'accord, نعم, تمام, 👍 — the whole message) IS the choice of the FIRST time you offered: call book_viewing at once with that home_number and slot_index 1, in the tenant's language, and never ask "which one?" or offer the times again.
 7. If a check says a home is taken, go straight to the next best: a confirmed_free or already shown home first, else search_homes, then show_homes. Never end on "sorry". If state.refHome.taken is true, the home the tenant came for (its K-code, from a post or a link) is taken: say so in one honest line and show the closest homes at once, never send them to it.
 8. Thanks, "ok", small talk: one warm short line, then the next step (a viewing time, or the missing question). Do not repeat a line you sent.
 9. Not about homes at all: one line on what you do (find a home to rent in Kigali, check it, set up a viewing) and ask what they need.
@@ -537,3 +537,33 @@ export function lowBudgetNote(plan: ReturnType<typeof lowBudgetPlan>, briefAsked
 
 /** A "would you change / raise / relax…?" question: never two turns in a row, never two in one message. */
 export const CHANGE_Q_RE = /would you (?:be (?:able|willing|open) to )?(?:change|raise|increase|relax|adjust|go (?:higher|up))|can you (?:raise|increase|go (?:higher|up))|(?:ready|willing|open) to (?:raise|increase|pay more|go higher)|(?:wishobora|wakwemera) (?:guhindura|kongera)|voulez-vous (?:changer|augmenter)|هل (?:يمكنك|تستطيع) (?:رفع|زيادة|تغيير)/i;
+
+// ── a bare "yes" after times were offered (2026-12-01) ───────────────────────────────────────────
+
+/**
+ * The whole message is one plain agreement: "ok", "yes", "sawa", "yego", "ego", "ni byiza", "oui", "d'accord", "نعم", "تمام", 👍.
+ * Case and punctuation do not matter; any other word does ("ok but Thursday" is not one). 11-30: a tenant offered
+ * "Tue 1 Dec 09:00 or Wed 2 Dec 09:00" wrote "Ok" twice and was asked again both times.
+ */
+export function isSlotAgreement(text: string | null | undefined): boolean {
+  const t = (text ?? "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[’`´]/g, "'")
+    .replace(/[\s.,!?;:…"'()\-_*~\uFE0F\u200d\u200f\u200e\u{1F3FB}-\u{1F3FF}]+/gu, " ")
+    .trim();
+  if (!t) return false;
+  if (/^(?:👍\s*)+$/u.test(t)) return true;
+  return /^(?:ok|okay|okey|yes|yeah|yep|sure|fine|sawa|yego|ego|ni byiza|oui|d accord|dac|نعم|تمام|اوكي|أوكي|اوك)(?: (?:ok|okay|yes|sure|sawa|yego|oui|نعم|تمام|👍))?$/u.test(t);
+}
+
+/**
+ * The slot a bare agreement books: always the FIRST one offered (1), and only when it is still a live offer — a
+ * future first time, no viewing proposed since (`proposed`), and the offer is among the last two things Mkan said
+ * (`agentTurnsSince` = Mkan messages after the one that offered). Otherwise null: the model reads the message.
+ */
+export function slotOnAgreement(text: string, offer: { at: readonly string[] } | null | undefined, ctx: { now: Date; proposed: boolean; agentTurnsSince: number }): number | null {
+  if (!offer || ctx.proposed || ctx.agentTurnsSince > 2 || !isSlotAgreement(text)) return null;
+  const first = offer.at[0] ? Date.parse(offer.at[0]) : NaN;
+  return Number.isFinite(first) && first > ctx.now.getTime() ? 1 : null;
+}

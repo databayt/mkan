@@ -32,6 +32,7 @@ import { detectLang } from "./language";
 import { askLinkFor } from "./home-path";
 import { brokerSendMode, testPhones } from "./broker-sends";
 import { CONFIRMATION_TTL_DAYS } from "./rank";
+import { TAKEN_WINDOW_MS, verdictsOf, type Verdicts } from "./confirm-pure";
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements, type Requirements } from "./requirements";
 import type { AgentMessage, EventKind, ShortlistItem, StepStatus } from "./types";
 import { homeLines, nextBestAfterTaken, reorderAfterTaken } from "./whatsapp-format";
@@ -83,6 +84,25 @@ export async function brokerAnswers(listingIds: number[]): Promise<Map<number, {
   const out = new Map<number, { status: "AVAILABLE" | "RENTED"; at: Date }>();
   for (const r of rows) if (!out.has(r.listingId) && r.respondedAt) out.set(r.listingId, { status: r.status as "AVAILABLE" | "RENTED", at: r.respondedAt });
   return out;
+}
+
+/**
+ * What a broker's word is worth right now, in any chat (confirm-pure.ts): `fresh` = AVAILABLE within 48 h,
+ * `taken` = RENTED within 14 days. Never throws: a failed read says nothing is confirmed and nothing is taken.
+ */
+export async function brokerVerdicts(listingIds: number[]): Promise<Verdicts> {
+  const ids = [...new Set(listingIds)];
+  if (ids.length === 0) return { fresh: new Set(), taken: new Set() };
+  try {
+    const rows = await db.brokerRequest.findMany({
+      where: { listingId: { in: ids }, status: { in: ["AVAILABLE", "RENTED"] }, respondedAt: { gte: new Date(Date.now() - TAKEN_WINDOW_MS) } },
+      select: { listingId: true, status: true, respondedAt: true },
+    });
+    return verdictsOf(rows);
+  } catch (err) {
+    console.warn(`[agent] broker verdicts: ${(err as Error).message}`);
+    return { fresh: new Set(), taken: new Set() };
+  }
 }
 
 type BrokerLink = {
@@ -556,7 +576,13 @@ export async function applyAnswer(listingId: number, answer: Answer, brokerPhone
     if (!introduced) await tellViewingRep(tasks, listingId, number);
   }
   // A broker's "taken" means the home is lost: out of /find and the TikTok pick for good (it was hidden 30 days).
-  if (answer === "RENTED") await db.listing.update({ where: { id: listingId }, data: { lostAt: new Date(), lostReason: "RENTED" } });
+  if (answer === "RENTED") {
+    await db.listing.update({ where: { id: listingId }, data: { lostAt: new Date(), lostReason: "RENTED" } });
+    // ...and off the site in the same pass, not at the daily gate run (listings-gate.ts hides a `lost` home): K6972
+    // stayed published four days after its broker said "rented" and was offered and booked meanwhile (2026-12-01).
+    // Only broker-sourced ads; a host's own (MANUAL) home is the host's to close.
+    await db.listing.updateMany({ where: { id: listingId, isPublished: true, source: { in: ["TIKTOK", "FACEBOOK", "WEB"] } }, data: { isPublished: false } });
+  }
 }
 
 /** BROKER_YES (with how long the broker took) or LOST("taken") for each chat that asked about this home. Never throws. */

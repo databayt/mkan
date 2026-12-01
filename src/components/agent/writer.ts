@@ -504,6 +504,11 @@ export function writerFacts(input: {
   shortlist: ShortlistItem[];
   refine?: "stay" | "maxPrice";
   unplaced?: string | null;
+  /**
+   * Homes with an AVAILABLE broker answer from the last 48 h, any chat (broker.ts `brokerVerdicts().fresh`).
+   * A home is `confirmed` only when it is here — left out, nothing is confirmed (2026-12-01).
+   */
+  confirmedIds?: ReadonlySet<number>;
 }): WriterFacts {
   return {
     lang: input.lang,
@@ -526,7 +531,7 @@ export function writerFacts(input: {
       has: (s.mustHaves?.matched ?? []).map((k) => MUST_HAVE_EN[k] ?? k),
       askBroker: [...(s.mustHaves?.unknown ?? []).map((k) => MUST_HAVE_EN[k] ?? k), ...(s.ask ?? []).map((k) => ASK_EN[k])],
       distance: s.place ? `${s.place.km} km from ${s.place.name}` : null,
-      confirmed: s.availability === "confirmed",
+      confirmed: s.availability === "confirmed" && !!input.confirmedIds?.has(s.id),
       brokerHome: !!s.lead,
     })),
     followUp: input.refine === "stay" ? "months or nights" : input.refine === "maxPrice" ? "the budget" : null,

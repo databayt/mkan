@@ -62,6 +62,23 @@ export function recencyPoints(adAt: Date | string | null | undefined, now: Date)
   return STALE_POINTS;
 }
 
+/** An ad older than this (days) with no broker yes in the last UNCONFIRMED_DAYS is a ghost: a further modest demotion. */
+export const GHOST_DAYS = 21;
+export const UNCONFIRMED_DAYS = 7;
+export const GHOST_POINTS = -10;
+
+/**
+ * The extra demotion for a ghost ad: older than GHOST_DAYS and no broker said "available" within UNCONFIRMED_DAYS
+ * (Listing's AVAILABLE BrokerRequest answer, Candidate.confirmedAt). Adds to recencyPoints' STALE_POINTS; small next to
+ * budget and area fit. An ad with an unknown date is never a ghost.
+ */
+export function ghostPoints(adAt: Date | string | null | undefined, confirmedAt: Date | string | null | undefined, now: Date): number {
+  const age = adAgeDays(adAt, now);
+  if (age == null || age <= GHOST_DAYS) return 0;
+  const c = adAgeDays(confirmedAt, now);
+  return c != null && c <= UNCONFIRMED_DAYS ? 0 : GHOST_POINTS;
+}
+
 /** What pre-verify knows about the brokers of one home (broker.ts brokerQualityFor). */
 export interface HomeBrokerQuality {
   /** Someone with a number can be asked about this home at all. */

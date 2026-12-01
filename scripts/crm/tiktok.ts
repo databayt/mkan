@@ -1414,6 +1414,19 @@ async function main(): Promise<void> {
             await recordRun('mirror', false, `${mirrorError} (sweep)`).catch(() => {});
           }
         }
+        // The trust gate publishes the intake's passing homes (nothing re-ran it after 11-15). Homes held only by
+        // "photo-phone" pass once `tt:web` gives them a video; hermes/tiktok-sweep.sh runs the gate again after it.
+        if (APPLY) {
+          try {
+            const { runGate } = await import('./listings-gate-run');
+            const g = await runGate({ apply: true, source: 'TIKTOK', quiet: true });
+            console.log(`  gate (TIKTOK): ${g.publish} published, ${g.hide} hidden, ${g.publicAfter} public`);
+            await recordRun('listings:gate', true, `${g.publish} published, ${g.hide} hidden, ${g.publicAfter} public (sweep)`);
+          } catch (e) {
+            console.warn(`  ! gate: ${errorText(e).slice(0, 160)}`);
+            await recordRun('listings:gate', false, `${errorText(e).slice(0, 160)} (sweep)`).catch(() => {});
+          }
+        }
         pruneFrames();
         if (APPLY && flag('notify')) await postToMkan(runSummary(r));
         if (APPLY) await recordRun('tiktok-sweep', !mirrorError, `${mirrorError ? `mirror failed: ${mirrorError} · ` : ''}found ${runStats.discovered} · fetched ${runStats.fetched} · read ${runStats.read} · ${r.homes} new home(s), ${r.hosts} new broker(s), ${runStats.mirroredNew} new lead(s)`);

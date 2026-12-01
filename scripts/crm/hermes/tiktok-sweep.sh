@@ -67,6 +67,8 @@ if [ "$code" -eq 0 ]; then
   # A failure here never fails the sweep; tt:web records its own run (tiktok-web).
   /usr/bin/caffeinate -i /usr/bin/timeout "${TIKTOK_WEB_MAX_MINUTES:-60}m" \
     pnpm -s tt:web --fast --apply --limit="${TIKTOK_WEB_LIMIT:-40}" >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log" || true
+  # Then the trust gate again: a home held only by "photo-phone" passes once its video is up. Counts only.
+  /usr/bin/timeout 10m pnpm -s listings:gate --source=TIKTOK --apply >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log" || true
   lane_end ok
 else
   lane_end fail "TikTok sweep exit $code after ${mins} min: $(grep -v '^[[:space:]]*$' "$LOGDIR/sweep.err.log" | tail -n 1 | cut -c1-160)"

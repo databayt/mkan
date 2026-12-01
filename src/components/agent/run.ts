@@ -19,6 +19,7 @@ import { DISTRICTS } from "@/lib/geo/rwanda-places";
 import { coerceMemory, memoryChanged, rememberTurn, type AgentMemory, type PrefField } from "./memory";
 import { rankCandidates } from "./rank";
 import { readRequirements, type Reading } from "./reader";
+import { brokerVerdicts } from "./broker";
 import { canWrite, noteRwSamples, writeAnswer, writeReply, writerFacts, type RwSample, type WriterFacts } from "./writer";
 import {
   clarifyFields,
@@ -614,8 +615,9 @@ async function turn(taskId: string, gate: Gate, onShown: () => void): Promise<vo
     mark("cards");
     // Past the deadline the tenant already has the error: no broker is asked, nothing more is written.
     if (!shownCards) return;
+    const confirmedIds = willWrite ? (await brokerVerdicts(shortlist.map((s) => s.id))).fresh : undefined;
     const writing = willWrite
-      ? writeReply(writerFacts({ lang: writeLang, requirements, relaxed, shortlist, refine, unplaced: reading?.unplaced }), undefined, undefined, { replyOnly: onWhatsApp }).catch(() => null)
+      ? writeReply(writerFacts({ lang: writeLang, requirements, relaxed, shortlist, refine, unplaced: reading?.unplaced, confirmedIds }), undefined, undefined, { replyOnly: onWhatsApp }).catch(() => null)
       : Promise.resolve(null);
     // Brokers hear about a home only after the tenant picks it (2026-11-01): every monthly
     // search used to ask the broker of each home it showed, test searches included.

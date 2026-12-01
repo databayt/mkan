@@ -25,7 +25,9 @@ export interface Funnel {
   asked: number;
   answered: number;
   available: number;
-  /** Chats whose tenant named a time on WhatsApp (viewing_proposed) — a slot the broker path never records. */
+  /** Chats where the line offered viewing times (viewing_proposed with tool offer_viewing_slots): an offer, not a choice. */
+  offered: number;
+  /** Chats whose tenant picked or named a time on WhatsApp (viewing_proposed from book_viewing, or carrying an `at`) — a slot the broker path never records. */
   proposed: number;
   /** Deals where Mkan introduced tenant and broker directly (Deal.introducedAt) in the window. */
   intros: number;
@@ -50,11 +52,26 @@ export interface Funnel {
   demand: { opened: number; asks: number; offers: number; matched: number; optIns: number; alerts: number };
 }
 
+/**
+ * viewing_proposed is logged by two tools: offer_viewing_slots (the line offered times) and book_viewing (the tenant
+ * picked or named one, payload.at). Distinct chats of each; an event with neither mark is counted as neither.
+ */
+export function slotEventTasks(rows: readonly { taskId: string; payload: unknown }[]): { offered: number; picked: number } {
+  const offered = new Set<string>();
+  const picked = new Set<string>();
+  for (const r of rows) {
+    const p = (r.payload && typeof r.payload === 'object' ? r.payload : {}) as { tool?: unknown; at?: unknown };
+    if (p.tool === 'offer_viewing_slots') offered.add(r.taskId);
+    else if (p.tool === 'book_viewing' || p.at != null) picked.add(r.taskId);
+  }
+  return { offered: offered.size, picked: picked.size };
+}
+
 /** `offsetDays` shifts the window back: (offsetDays=7, days=7) is the week before this one. */
 /** All zeros: what the page shows for the chat funnel when its queries fail, instead of a 500. */
 export function emptyFunnel(days: number): Funnel {
   return {
-    days, tasks: 0, people: 0, shortlisted: 0, widened: 0, rulesOnly: 0, failed: 0, asked: 0, answered: 0, available: 0, proposed: 0, intros: 0, slotChosen: 0, booked: 0,
+    days, tasks: 0, people: 0, shortlisted: 0, widened: 0, rulesOnly: 0, failed: 0, asked: 0, answered: 0, available: 0, offered: 0, proposed: 0, intros: 0, slotChosen: 0, booked: 0,
     readers: { claude: 0, groq: 0, rules: 0, taps: 0 }, written: 0, spendUsd: 0, capped: false, homesFirst: 0, returning: 0,
     saves: 0, passes: 0, thumbsUp: 0, thumbsDown: 0, demand: { opened: 0, asks: 0, offers: 0, matched: 0, optIns: 0, alerts: 0 },
   };
@@ -99,10 +116,11 @@ export async function agentFunnel(db: Db, days = 7, offsetDays = 0): Promise<Fun
       .catch(() => 0),
   ]);
   // The WhatsApp path (2026-11-09): slots named in chat and the deals that came of them, which no BrokerRequest row holds.
-  const [proposed, dealRows] = await Promise.all([
-    distinctTasks('viewing_proposed'),
+  const [slotEvents, dealRows] = await Promise.all([
+    db.agentEvent.findMany({ where: { kind: 'viewing_proposed', createdAt: { gte: since, lt: until } }, select: { taskId: true, payload: true } }),
     db.deal.findMany({ where: { createdAt: { gte: since, lt: until } }, select: { introducedAt: true, taskId: true } }).catch(() => [] as { introducedAt: Date | null; taskId: string | null }[]),
   ]);
+  const { offered, picked: proposed } = slotEventTasks(slotEvents);
   const intros = dealRows.filter((d) => d.introducedAt).length;
   // Zeros, not a failed report, on a database without the demand tables yet.
   const demand = await Promise.all([
@@ -128,9 +146,11 @@ export async function agentFunnel(db: Db, days = 7, offsetDays = 0): Promise<Fun
     // without one (respondedAt stays null), and those used to count as answered — and as available.
     answered: requests.filter((r) => r.respondedAt && (r.status === 'AVAILABLE' || r.status === 'RENTED')).length,
     available: requests.filter((r) => r.respondedAt && r.status === 'AVAILABLE').length,
+    offered,
     proposed,
     intros,
-    // Never summed with the broker path: one chat can show up in both, so the larger of the two is the floor.
+    // A slot CHOSEN, not offered (offer_viewing_slots also logs viewing_proposed — 2026-12-01). Never summed with the
+    // broker path: one chat can show up in both, so the larger of the two is the floor.
     slotChosen: Math.max(requests.filter((r) => r.chosenSlot).length, proposed),
     booked: Math.max(requests.filter((r) => r.visitId != null).length, dealRows.length),
     readers: { claude, groq, rules: rulesOnly, taps },
