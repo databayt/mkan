@@ -1,4 +1,4 @@
-import { ReportIssue } from "@/components/report-issue";
+import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 import { NOINDEX_METADATA } from "@/lib/metadata";
 
 export const metadata = NOINDEX_METADATA;

@@ -1,0 +1,27 @@
+{
+  "registry": "https://cb.databayt.org/r",
+  "items": {
+    "report-issue": {
+      "version": "2.0.0",
+      "hash": "6e0b23441aa324b4df05c198603de4d8c565dd077ba7219ba42e2d33df413d56",
+      "installedAt": "2026-12-02T10:26:43.021Z",
+      "files": {
+        "src/components/report-issue/report-issue.tsx": "d9197139bd7b00f5ae8abeb3b92af6996e48b7d575dd3025d278189587909220",
+        "src/components/report-issue/my-reports.tsx": "f27cc429a62b3e2a63ae7a2a900db1d3a6c2ced348855b995f6c11ec681a6b7f",
+        "src/components/report-issue/dictionary.ts": "0ab40a16d8674315ebb30dc92c1b8dfc8a04113005a5b359ff4492ce8c60645d",
+        "src/components/report-issue/screenshot.ts": "8c1b6366673a73db32810d54b36538ab887693edcf93c7eb1001d5152650fa04",
+        "src/components/report-issue/voice.ts": "493fd473354c469a7fb9202e72845d144d6e1c191e35211628c2766bb9adfc4e",
+        "src/components/report-issue/index.ts": "1aedb8332874521df7ef7c86373d6a3a44579493b2b4a5180018e99cac3286eb",
+        "src/lib/report-client/schema.ts": "7fb97665c77fbbc4052a17e7feaf550ca49c99216b6fb738b1b4218a538dcff7",
+        "src/lib/report-client/payload.ts": "5d67609723681edc1fb47d23bc5bfb37c20ba66d56507de68c928fb64418ab80",
+        "src/lib/report-client/console-buffer.ts": "8bbba20de2236ba1e3ed7d8042d7b4a474ad3018165e184ffde8826ab3303973",
+        "src/lib/report-client/config.ts": "044c1851fd77579abb29a07e5d53b1c6bf3f9c2799e317b725e0322499a0db13",
+        "src/lib/report-client/proxy.ts": "8dde24896aed3cf7325237d5e786d1f14cc4bb0cff042101f330da7599acf52c",
+        "src/lib/report-client/actions.ts": "5b0508d3110e7c5d1e5b7efc44ab607a605c628e1399daa9279022769e4472e4",
+        "src/lib/report-client/routes.ts": "32b02d86de1aa764bc5900a426deb4645b9c0c4fb114e522fe003457d761927b",
+        "src/lib/report-client/upload-client.ts": "9c6bf322e24b9894f71be543e22d57fc34ce1c1f0fd52805a328d7ff0c72dda4",
+        "src/lib/report-client/report.config.ts": "57e728fc24b9d8c235490760a6ee356df89472c4800377d42d3766f46402d223"
+      }
+    }
+  }
+}

@@ -17,8 +17,8 @@ import { db } from "@/lib/db";
  * gone (402 / "credit balance"), and the instant kill switch by hand. A
  * refused call is never an error: the turn reads with Groq, then the rules.
  *
- * The key is AGENT_ANTHROPIC_API_KEY, not ANTHROPIC_API_KEY: that name would
- * also switch on the report triage (src/lib/report/triage.ts), which has no cap.
+ * The key is AGENT_ANTHROPIC_API_KEY, not ANTHROPIC_API_KEY: a bare name could
+ * switch on other uncapped Anthropic callers in the app.
  */
 
 export const AGENT_MODEL = process.env.AGENT_CLAUDE_MODEL?.trim() || "claude-haiku-5-5";

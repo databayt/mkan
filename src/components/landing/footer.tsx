@@ -9,7 +9,7 @@ import {
   LinkedIn,
   YouTube,
 } from "@/components/atom/icons";
-import { ReportIssue } from "@/components/report-issue";
+import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 
 const FooterSection = () => {

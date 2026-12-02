@@ -1,6 +1,6 @@
 "use client";
 
-import { ReportIssue } from "@/components/report-issue";
+import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 
 /**
  * Shared "Report an issue" footer for app surfaces that have no site footer of

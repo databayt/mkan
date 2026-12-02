@@ -6,7 +6,7 @@ import { useDictionary } from '@/components/internationalization/dictionary-cont
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { HelpCircle, Bookmark } from 'lucide-react';
-import { ReportIssue } from '@/components/report-issue';
+import { ReportIssue } from '@/components/report-issue/mkan-report-issue';
 import type { OnboardingFooterConfig, OnboardingFooterProps } from './types';
 
 /**
@@ -186,7 +186,7 @@ const OnboardingFooter: React.FC<OnboardingFooterProps> = ({
           >
             <Bookmark className="h-6 w-6" strokeWidth={0.75} />
           </button>
-          <ReportIssue variant="icon" iconClassName="h-6 w-6" iconStrokeWidth={0.75} />
+          <ReportIssue variant="icon" iconClassName="h-6 w-6" />
         </div>
 
         {/* Right side - Back and Next buttons */}

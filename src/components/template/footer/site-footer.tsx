@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Globe } from "lucide-react";
 import { Facebook, Twitter, Instagram } from "@/components/atom/brand-icons";
 import { Button } from "@/components/ui/button";
-import { ReportIssue } from "@/components/report-issue";
+import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 
 export default function SiteFooter() {

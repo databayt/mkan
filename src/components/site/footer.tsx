@@ -2,7 +2,7 @@
 
 import { Globe } from "lucide-react";
 import Link from "next/link";
-import { ReportIssue } from "@/components/report-issue";
+import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 import { PHASE1 } from "@/config/phase-flags";
 
