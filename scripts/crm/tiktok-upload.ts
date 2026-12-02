@@ -40,7 +40,7 @@ config({ override: true });
 
 import { refuseUnattended } from '../unattended';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import type { Page, Response } from 'playwright';
 import { postToMkan, recordRun } from './notify';
@@ -50,7 +50,7 @@ import { readPage } from './tiktok-page-read';
 import { ownTikTok } from './tiktok-pure';
 import { loadPool } from './tiktok-short-code';
 import { shortCodeOn } from './tiktok-short-code-pure';
-import { parseSoundRow, pickSound, type SoundUse } from './tiktok-v2-pure';
+import { cardStale, parseSoundRow, pickSound, type SoundUse } from './tiktok-v2-pure';
 
 const argv = (n: string, d = ''): string => {
   const h = process.argv.find((a) => a.startsWith(`--${n}=`));
@@ -113,7 +113,13 @@ function todaysPieces(): Piece[] {
     const ref = r.code?.trim() || `K${r.id}`;
     const mp4 = join(DAY, `${ref}.mp4`);
     // A REJECTED render leaves no mp4, so it never gets here.
-    const meta = readJson<{ format?: string }>(join(DAY, `${ref}.meta.json`), {});
+    const meta = readJson<{ format?: string; card?: { format?: string } | null }>(join(DAY, `${ref}.meta.json`), {});
+    // Made under the other card: set aside, so the next render pass (tt:render --ahead) makes it again with this one.
+    if (existsSync(mp4) && cardStale(meta)) {
+      if (!dry) renameSync(mp4, join(DAY, `${ref}.stale-card.mp4`));
+      console.warn(`  ~ ${ref}: rendered with the ${meta.card?.format ?? 'v2'} card, not the one in force — set aside to render again`);
+      continue;
+    }
     if (existsSync(mp4) && existsSync(join(DAY, `${ref}.txt`))) out.push({ key: ref, mp4, caption: readFileSync(join(DAY, `${ref}.txt`), 'utf8'), aigc: false, postId: r.postId, v2: meta.format === 'v2' });
   }
   return out;
@@ -175,7 +181,8 @@ async function openForm(p: Page, piece: Piece): Promise<void> {
     await dismissPrompts(p);
     const input = p.locator('input[type=file]').first();
     await input.waitFor({ state: 'attached', timeout: 60_000 });
-    await input.setInputFiles(piece.mp4);
+    // Over CDP the file's bytes cross the wire: 29 MB took 49 s on 12-02, past Playwright's 30 s default.
+    await input.setInputFiles(piece.mp4, { timeout: uploadTimeoutMs(statSync(piece.mp4).size) });
     try {
       await p.locator(EDITOR).first().waitFor({ state: 'visible', timeout: attempt === 1 ? 90_000 : 150_000 });
       return;

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { captionV2, refInText, tagsV3, tagsV3On, type PostRow } from '../../scripts/crm/tiktok-post-pure';
 import { reserveCode } from '../../scripts/crm/tiktok-short-code-pure';
-import { CARD, CARD_V3, SAFE, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, formatRwfShort, glassGraph, inkContrast, quantile } from '../../scripts/crm/tiktok-v2-pure';
+import { CARD, CARD_V3, SAFE, cardLines, cardLinesV3, cardTint, cardStale, cardTintV3, cardV3On, formatRwfShort, glassGraph, inkContrast, quantile } from '../../scripts/crm/tiktok-v2-pure';
 import { loadFont, textShape } from '../../scripts/crm/tiktok-v3-text';
 import { join } from 'node:path';
 
@@ -202,5 +202,18 @@ describe('CARD (v2) is untouched', () => {
   it('keeps its rectangle', () => {
     expect(CARD).toMatchObject({ x: 56, y: 1166, w: 868, h: 258, r: 48 });
     expect(cardTint(0.5)).toBeGreaterThan(0.22);
+  });
+});
+
+describe('cardStale', () => {
+  it('flags a render made under the other card', () => {
+    expect(cardStale({ card: { tint: 0.5 } as { format?: string } }, { TIKTOK_CARD: 'v3' })).toBe(true);
+    expect(cardStale({ card: { format: 'v3' } }, {})).toBe(true);
+  });
+  it('passes a render made under the card in force, or one with no card', () => {
+    expect(cardStale({ card: { format: 'v3' } }, { TIKTOK_CARD: 'v3' })).toBe(false);
+    expect(cardStale({ card: {} }, {})).toBe(false);
+    expect(cardStale({ card: null }, { TIKTOK_CARD: 'v3' })).toBe(false);
+    expect(cardStale({}, { TIKTOK_CARD: 'v3' })).toBe(false);
   });
 });

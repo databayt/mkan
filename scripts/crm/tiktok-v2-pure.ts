@@ -48,6 +48,14 @@ export const CARD_V3: CardGeom = { x: 48, y: 150, w: 984, h: 268, r: 40, inAt: 0
 /** Lever 12 switch, read each time (a module-level read runs before dotenv). v2 stays the default. */
 export const cardV3On = (env: Record<string, string | undefined> = process.env): boolean => env.TIKTOK_CARD?.trim() === 'v3';
 
+/**
+ * A render made under the other card: meta.card.format ('v3', or none for v2) is not the card in force. Renders go
+ * out the day after they are made, so a card switched on in the evening missed the next day's posts (12-01). A render
+ * with no card at all is never stale.
+ */
+export const cardStale = (meta: { card?: { format?: string } | null } | null | undefined, env: Record<string, string | undefined> = process.env): boolean =>
+  Boolean(meta?.card) && (meta?.card?.format === 'v3') !== cardV3On(env);
+
 /** Brand colours (kun brand-kit, production.mkan). */
 export const BRAND = { ink: '#1a2530', canvas: '#faf8f5', accent: '#e05638' } as const;
 
