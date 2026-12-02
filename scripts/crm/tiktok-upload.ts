@@ -289,7 +289,7 @@ function videoSecs(mp4: string): number {
  * Format v2's music (Abdout, 2026-11-09): a trending track from TikTok's Commercial Music Library,
  * added in Studio's own editor, the broker's audio muted. Learned from the 11-09 probe of the
  * upload page: Sounds opens a timeline editor; its filter offers "Commercial use"; each row's last
- * button ("+") adds the track as a second track; the speaker on the video track (.volume-btn)
+ * button ("+") adds the track as a second track; the speaker on the video track (.TrackOperation__item button)
  * mutes the original (VolumeUp → VolumeMute); Save returns to the form. Any failure leaves the
  * editor unsaved and the post goes out with the file's own audio (cleaned, loudness-levelled) —
  * the result line says so. TIKTOK_SOUND=off skips the step.
@@ -322,10 +322,12 @@ async function addSound(p: Page, piece: Piece): Promise<string> {
     const row = items.nth(i);
     await row.hover();
     await row.getByRole('button').last().click();
-    // The track lands on the timeline as a second track.
-    await p.locator('.volume-btn').nth(1).waitFor({ timeout: 20_000 });
+    // The track lands on the timeline as a second track. Each track's speaker is a button in its
+    // .TrackOperation__item (Studio's editor since ~12-01; .volume-btn before, which left every post on file audio).
+    const speakers = p.locator('.TrackOperation__item button').filter({ has: p.locator('[data-testid^="Volume"]') });
+    await speakers.nth(1).waitFor({ timeout: 20_000 });
     // Mute the broker's audio on the video track, and check it took.
-    const videoTrack = p.locator('.volume-btn').first();
+    const videoTrack = speakers.first();
     if (!(await videoTrack.locator('[data-testid="VolumeMute"]').count())) await videoTrack.click();
     await p.waitForTimeout(800);
     if (!(await videoTrack.locator('[data-testid="VolumeMute"]').count())) throw new Error('the original audio would not mute');
