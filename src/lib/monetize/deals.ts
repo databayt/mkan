@@ -10,7 +10,7 @@ export async function loadDeals(now = new Date()): Promise<DealRow[]> {
   const rows = await db.deal.findMany({
     where: { OR: [{ status: { in: ["VIEWING_BOOKED", "VIEWED", "SIGNED"] } }, { updatedAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } }] },
     orderBy: { createdAt: "desc" },
-    take: 40,
+    take: 100,
     select: {
       id: true,
       listingId: true,
@@ -22,6 +22,7 @@ export async function loadDeals(now = new Date()): Promise<DealRow[]> {
       tenantPhone: true,
       mkanShare: true,
       brokerCommission: true,
+      visit: { select: { scheduledFor: true } },
       listing: { select: { title: true } },
       broker: { select: { name: true, contactName: true, phones: true, whatsapp: true } },
     },
@@ -47,6 +48,7 @@ export async function loadDeals(now = new Date()): Promise<DealRow[]> {
       mkanShare: r.mkanShare,
       commission: r.brokerCommission,
       shareAskedAt: askedAt.get(r.id) ?? null,
+      viewingAt: r.visit?.scheduledFor.toISOString() ?? null,
     })),
     now,
   );

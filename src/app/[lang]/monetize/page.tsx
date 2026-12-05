@@ -9,6 +9,7 @@ import { loadLive } from "@/lib/monetize/live";
 import { publicLive } from "@/lib/monetize/live-shape";
 import { loadMonetizeCached } from "@/lib/monetize/load-cached";
 import { toPublic } from "@/lib/monetize/public";
+import { loadViewingAsks } from "@/lib/monetize/viewing-asks";
 import { auth, isAdminNow } from "@/lib/auth";
 import { NOINDEX_METADATA } from "@/lib/metadata";
 
@@ -44,6 +45,7 @@ export default async function MonetizePage({
   // The deals carry phone numbers: read only for an admin, never cached or shown to anyone else.
   const deals = canEdit ? await loadDeals().catch(() => null) : null;
   const heldIntros = canEdit ? await loadHeldIntros().catch(() => []) : [];
+  const asks = canEdit ? await loadViewingAsks().catch(() => null) : null;
   const firstTen = canEdit ? await loadFirstTen().catch(() => null) : null;
   const momoMode = canEdit ? await (await import("@/lib/momo/share")).momoMode() : null;
   return (
@@ -55,6 +57,7 @@ export default async function MonetizePage({
       lang={lang}
       canEdit={canEdit}
       deals={deals}
+      asks={asks}
       heldIntros={heldIntros}
       firstTen={firstTen}
       momoMode={momoMode}

@@ -7071,6 +7071,34 @@
       "sinceDriverNone": "Nothing asked yet"
     },
     "deals": {
+      "viewingAt": "Viewing {time}",
+      "asks": {
+        "title": "Viewing asks",
+        "subtitle": "One row per tenant and home, last 14 days: coming times first, then the longest waits.",
+        "empty": "No real tenant is waiting for a viewing.",
+        "count": "{n} open, real tenants",
+        "time": "Asked for {time}",
+        "offered": "Offered {time}",
+        "noTime": "No time yet",
+        "passed": "time passed",
+        "merged": "{n} asks in {chats} chats, shown once",
+        "tenant": "Tenant",
+        "chat": "chat …{id}",
+        "draft": "Message asking for a new time (you send it)",
+        "open": "Open the chat with this message",
+        "team": "Left out, team or test chats: {n} ({homes})",
+        "gone": "Left out, chats that no longer exist (test runs): {n} ({homes})",
+        "next": {
+          "yourYes": "Waiting for your Yes below",
+          "newTime": "Time passed: ask the tenant for a new one",
+          "homeTaken": "Home is taken: offer the tenant another",
+          "tenantAnswer": "Waiting for the tenant to answer the broker's time",
+          "brokerTime": "Waiting for the broker to confirm the time",
+          "brokerSilent": "Broker is silent: phone them",
+          "freeCheck": "Waiting for the broker to say it is free",
+          "pickTime": "Waiting for the tenant to pick a time"
+        }
+      },
       "title": "Deals",
       "subtitle": "Every deal, its next step and how long it has waited. Only admins see this.",
       "empty": "No deals yet — the first intro starts on the next broker's yes for a WhatsApp tenant.",

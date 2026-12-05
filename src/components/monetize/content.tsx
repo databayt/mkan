@@ -13,6 +13,7 @@ import { INK, MUTED } from "./listing-ui";
 import { LiveCard } from "./live-card";
 import { MobileBar, MoneyCard } from "./money-card";
 import type { HeldIntro } from "@/lib/monetize/deals";
+import type { AskBoard } from "@/lib/monetize/viewing-asks-pure";
 import { DealsSection } from "./deals-section";
 import { SetupSection } from "./setup-section";
 import { Road } from "./road";
@@ -34,6 +35,7 @@ export function MonetizeContent({
   locale,
   canEdit = false,
   deals = null,
+  asks = null,
   heldIntros = [],
   firstTen = null,
   payoutSet = false,
@@ -47,6 +49,8 @@ export function MonetizeContent({
   canEdit?: boolean;
   /** Admin only: the deals and their money taps (deals.ts). */
   deals?: DealRow[] | null;
+  /** Admin only: the live viewing asks (viewing-asks.ts). */
+  asks?: AskBoard | null;
   /** Admin only: intros the line holds (deals.ts loadHeldIntros). */
   heldIntros?: HeldIntro[];
   /** Admin only: how far the first 10 paid deals are (deals.ts loadFirstTen). */
@@ -72,7 +76,7 @@ export function MonetizeContent({
       {data.inbound && <InboundCards inbound={data.inbound} labels={labels} locale={locale} canEdit={canEdit} />}
       {data.score && <Scorecard score={data.score} reach={data.reach} intro={data.intro} path={data.path} labels={labels} locale={locale} />}
       <PricingCard pricing={data.pricing} labels={labels} locale={locale} />
-      {canEdit && deals && <DealsSection deals={deals} labels={labels} locale={locale} payoutSet={payoutSet} held={heldIntros} momoMode={momoMode} firstTen={firstTen} />}
+      {canEdit && deals && <DealsSection deals={deals} asks={asks} labels={labels} locale={locale} payoutSet={payoutSet} held={heldIntros} momoMode={momoMode} firstTen={firstTen} />}
       {canEdit && <SetupSection state={data.setup ?? {}} labels={labels} locale={locale} />}
 
       <LiveCard initial={live} labels={labels.live} blocks={blocks} canEdit={canEdit} locale={locale} />

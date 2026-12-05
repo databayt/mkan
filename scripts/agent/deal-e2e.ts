@@ -598,6 +598,10 @@ async function main() {
         "OutboundMessage",
         db.outboundMessage.deleteMany({ where: { createdAt: { gte: t0 }, OR: [{ to: { in: [...variants, REP_PHONE, REP_DIGITS] } }, { brokerRequestIds: { hasSome: made.requestIds } }] } }),
       );
+      // A viewing asked while MKAN_VIEWING_AUTO=off leaves a one-tap decision (deal.ts offerViewingDecision): 8 of them outlived their chats (11-14..16).
+      const promptIds = taskIds.length ? (await db.sprintPrompt.findMany({ where: { blockedAt: { gte: t0 }, OR: taskIds.map((id) => ({ text: { startsWith: `viewing ask ${id} ` } })) }, select: { id: true } })).map((p) => p.id) : [];
+      await run("WaState (decisions)", db.waState.deleteMany({ where: { key: { in: promptIds.map((id) => `decision:${id}`) } } }));
+      await run("SprintPrompt", db.sprintPrompt.deleteMany({ where: { id: { in: promptIds } } }));
       await run("TenantRequest", db.tenantRequest.deleteMany({ where: { taskId: { in: taskIds } } }));
       await run("AgentEvent", db.agentEvent.deleteMany({ where: { taskId: { in: taskIds } } }));
       await run("AgentTask", db.agentTask.deleteMany({ where: { id: { in: taskIds } } }));

@@ -1,3 +1,4 @@
+import { viewingLabel } from "@/components/agent/deal-pure";
 import type { Locale } from "@/components/internationalization/config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -5,6 +6,7 @@ import { markDealPaid, sendMomoShareRequest, sendShareRequest } from "@/lib/acti
 import { formatNumber } from "@/lib/i18n/formatters";
 import { nextStepOf, type DealRow, type FirstTen } from "@/lib/monetize/deal-pipeline";
 import type { HeldIntro } from "@/lib/monetize/deals";
+import type { AskBoard } from "@/lib/monetize/viewing-asks-pure";
 import { cn } from "@/lib/utils";
 
 import { fill, type MonetizeLabels } from "./format";
@@ -18,9 +20,10 @@ import { GRADIENT, INK, LINE, MUTED } from "./listing-ui";
 const RWF = (n: number, locale: Locale) => `${formatNumber(Math.round(n), locale)} RWF`;
 const SUBMIT = "h-10 rounded-[10px] border-0 px-4 text-sm font-semibold text-white hover:opacity-95";
 
-export function DealsSection({ deals, labels, locale, payoutSet, held = [], momoMode = null, firstTen = null }: { deals: DealRow[]; labels: MonetizeLabels; locale: Locale; payoutSet: boolean; held?: HeldIntro[]; momoMode?: "sandbox" | "production" | null; firstTen?: FirstTen | null }) {
+export function DealsSection({ deals, asks = null, labels, locale, payoutSet, held = [], momoMode = null, firstTen = null }: { deals: DealRow[]; labels: MonetizeLabels; locale: Locale; payoutSet: boolean; held?: HeldIntro[]; momoMode?: "sandbox" | "production" | null; firstTen?: FirstTen | null; asks?: AskBoard | null }) {
   const L = labels.deals;
   const now = new Date();
+  const timeOf = (iso: string) => viewingLabel(new Date(iso), locale === "ar" || locale === "rw" ? locale : "en");
   return (
     <section id="deals" aria-labelledby="deals-title" className="scroll-mt-28 pb-10">
       <h2 id="deals-title" className={cn("text-[22px] font-semibold leading-tight", INK)}>
@@ -62,6 +65,7 @@ export function DealsSection({ deals, labels, locale, payoutSet, held = [], momo
           </ul>
         </div>
       )}
+      {asks && <ViewingAsks board={asks} labels={labels} locale={locale} timeOf={timeOf} />}
       {deals.length === 0 ? (
         <p className={cn("mt-4 rounded-xl border px-4 py-3 text-sm", LINE, MUTED)}>{L.empty}</p>
       ) : (
@@ -80,6 +84,7 @@ export function DealsSection({ deals, labels, locale, payoutSet, held = [], momo
                   </p>
                 </div>
                 <p className={cn("mt-1 text-sm font-medium", money ? "text-[#C13515]" : INK)}>{L.next[next.key]}</p>
+                {d.viewingAt && <p className={cn("mt-1 text-xs tabular-nums", MUTED)}>{fill(L.viewingAt, { time: timeOf(d.viewingAt) })}</p>}
                 <p className={cn("mt-1 text-xs tabular-nums", MUTED)}>
                   {L.tenant}: {d.tenantPhone ?? L.none} · {L.broker}: {d.broker ?? L.none}
                   {d.brokerPhone ? ` (${d.brokerPhone})` : ""} · {L.share}: {d.mkanShare ? RWF(d.mkanShare, locale) : L.shareUnknown}
@@ -138,5 +143,53 @@ export function DealsSection({ deals, labels, locale, payoutSet, held = [], momo
         </ul>
       )}
     </section>
+  );
+}
+
+/** The asks that are not a booked viewing yet: one per tenant and home. No second Yes here — a draft the admin sends, nothing more. */
+function ViewingAsks({ board, labels, locale, timeOf }: { board: AskBoard; labels: MonetizeLabels; locale: Locale; timeOf: (iso: string) => string }) {
+  const L = labels.deals.asks;
+  return (
+    <div className="mt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className={cn("text-base font-semibold", INK)}>{L.title}</h3>
+        <p className={cn("text-xs tabular-nums", MUTED)}>{fill(L.count, { n: formatNumber(board.open.length, locale) })}</p>
+      </div>
+      <p className={cn("mt-1 text-xs", MUTED)}>{L.subtitle}</p>
+      {board.open.length === 0 ? (
+        <p className={cn("mt-2 rounded-xl border px-4 py-3 text-sm", LINE, MUTED)}>{L.empty}</p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-3">
+          {board.open.map((a) => (
+            <li key={a.key} className={cn("rounded-xl border p-4", LINE)}>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <p className={cn("text-base font-semibold", INK)}>K{a.listingId}</p>
+                <p className={cn("text-xs", MUTED)}>{fill(labels.deals.waited, { n: formatNumber(a.days, locale) })}</p>
+              </div>
+              <p className={cn("mt-1 text-sm font-medium", a.passed ? "text-[#C13515]" : INK)}>{L.next[a.next]}</p>
+              <p className={cn("mt-1 text-xs tabular-nums", MUTED)}>
+                {a.time ? fill(a.timeBy === "tenant" ? L.time : L.offered, { time: timeOf(a.time) }) : L.noTime}
+                {a.passed ? ` · ${L.passed}` : ""} · {L.tenant}: {a.phone ?? labels.deals.none} · {fill(L.chat, { id: a.taskId.slice(-6) })}
+                {a.merged > 1 || a.chats > 1 ? ` · ${fill(L.merged, { n: formatNumber(a.merged, locale), chats: formatNumber(a.chats, locale) })}` : ""}
+              </p>
+              {a.followUp && a.phone && (
+                <details className="mt-2">
+                  <summary className={cn("cursor-pointer text-xs underline", INK)}>{L.draft}</summary>
+                  <p dir="auto" className={cn("mt-1 text-sm", INK)}>{a.followUp}</p>
+                  <a href={`https://wa.me/${a.phone.replace(/\D/g, "")}?text=${encodeURIComponent(a.followUp)}`} className="mt-1 inline-block text-xs underline" target="_blank" rel="noreferrer">
+                    {L.open}
+                  </a>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {board.notReal.map((n) => (
+        <p key={n.why} className={cn("mt-2 text-xs", MUTED)}>
+          {fill(L[n.why], { n: formatNumber(n.asks, locale), homes: n.homes.join(", ") })}
+        </p>
+      ))}
+    </div>
   );
 }

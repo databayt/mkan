@@ -7016,6 +7016,34 @@
       "sinceDriverNone": "Nothing asked yet"
     },
     "deals": {
+      "viewingAt": "Gusura {time}",
+      "asks": {
+        "title": "Abasabye gusura",
+        "subtitle": "Umurongo umwe kuri buri mukiriya n'inzu, iminsi 14 ishize: ibihe biri imbere mbere, hanyuma abategereje igihe kirekire.",
+        "empty": "Nta mukiriya nyawe utegereje gusura.",
+        "count": "{n} bitegereje, abakiriya nyabo",
+        "time": "Yasabye {time}",
+        "offered": "Yahawe {time}",
+        "noTime": "Nta gihe kiratangwa",
+        "passed": "igihe cyarenze",
+        "merged": "Ubusabe {n} mu biganiro {chats}, bugaragara rimwe",
+        "tenant": "Umukiriya",
+        "chat": "ikiganiro …{id}",
+        "draft": "Ubutumwa busaba ikindi gihe (ni wowe ubwohereza)",
+        "open": "Fungura ikiganiro n'ubu butumwa",
+        "team": "Ntibibarwa, ibiganiro by'ikipe cyangwa igerageza: {n} ({homes})",
+        "gone": "Ntibibarwa, ibiganiro bitakiriho (igerageza): {n} ({homes})",
+        "next": {
+          "yourYes": "Bitegereje Yego yawe hepfo",
+          "newTime": "Igihe cyarenze: saba umukiriya ikindi",
+          "homeTaken": "Inzu yafashwe: ereka umukiriya indi",
+          "tenantAnswer": "Hategerejwe igisubizo cy'umukiriya ku gihe cy'umukomisiyoneri",
+          "brokerTime": "Hategerejwe ko umukomisiyoneri yemeza igihe",
+          "brokerSilent": "Umukomisiyoneri ntasubiza: muhamagare",
+          "freeCheck": "Hategerejwe ko umukomisiyoneri avuga ko igihari",
+          "pickTime": "Hategerejwe ko umukiriya ahitamo igihe"
+        }
+      },
       "title": "Deals",
       "subtitle": "Every deal, its next step and how long it has waited. Only admins see this.",
       "empty": "No deals yet — the first intro starts on the next broker's yes for a WhatsApp tenant.",

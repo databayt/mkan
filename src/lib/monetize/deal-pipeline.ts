@@ -24,6 +24,8 @@ export interface DealRow {
   commission: number | null;
   /** When the share request went to the broker (WaState `share-asked:<deal>`). */
   shareAskedAt: string | null;
+  /** The booked viewing's time. */
+  viewingAt?: string | null;
 }
 
 const DAY = 86_400_000;
@@ -61,10 +63,10 @@ export function nextStepOf(d: DealRow, now = new Date()): { key: DealNext; since
   return { key, since, days: Math.max(0, Math.floor((now.getTime() - Date.parse(since)) / DAY)) };
 }
 
-/** Open deals first (the ones waiting on money first of all), then the closed ones. */
+/** Open deals first (the ones waiting on money first of all), then the closed ones; within a step the longest wait on top. */
 export function sortDeals(rows: DealRow[], now = new Date()): DealRow[] {
   const rank: Record<DealNext, number> = { sendShare: 0, askCommission: 1, awaitPayment: 2, followUp7d: 3, tenant24h: 4, booked: 5, paid: 6, lost: 7 };
-  return [...rows].sort((a, b) => rank[nextStepOf(a, now).key] - rank[nextStepOf(b, now).key] || Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  return [...rows].sort((a, b) => rank[nextStepOf(a, now).key] - rank[nextStepOf(b, now).key] || Date.parse(nextStepOf(a, now).since) - Date.parse(nextStepOf(b, now).since));
 }
 
 /**
