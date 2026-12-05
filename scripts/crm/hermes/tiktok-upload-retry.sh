@@ -67,7 +67,7 @@ cd "$REPO" || exit 0
 # internet — wall clock, up to 10 h — instead of failing every stage. A run that finds it
 # never comes back exits quietly; the next tick tries again.
 wait_ready 600 || { lane_end defer "$(lane_not_ready)"; exit 0; }
-vault_ready || { lane_end fail "the session-vault Chrome (:9222) hangs every CDP attach, even after a restart"; echo "⚠️ The session-vault Chrome is stuck — restart it: launchctl kickstart -k gui/$(id -u)/com.databayt.chrome-session"; exit 0; }
+tiktok_ready || { lane_end fail "the TikTok Chrome (:9223) hangs every CDP attach, even after a restart"; echo "⚠️ The TikTok Chrome is stuck — restart it: launchctl kickstart -k gui/$(id -u)/com.databayt.tiktok-chrome"; exit 0; }
 # The TikTok sweep drives the same vault Chrome (06:00/18:00, 30–75 min): let a live one finish.
 waited=0
 while lane_alive "$(cat "$SWEEP_LOCK/pid" 2>/dev/null)" 'tiktok-sweep\.sh' && [ "$waited" -lt "$SWEEP_WAIT_MINUTES" ]; do
@@ -91,7 +91,7 @@ if [ ! -f "$LOGDIR/$(date +%F)/queue.json" ] && [ -f "$POST" ]; then
   TIKTOK_UPLOAD_UPTO="$UPTO" exec /bin/bash "$POST" --run
 fi
 
-launchctl kickstart "gui/$(id -u)/com.databayt.chrome-session" >/dev/null 2>&1 || true
+launchctl kickstart "gui/$(id -u)/com.databayt.tiktok-chrome" >/dev/null 2>&1 || true
 run() { /usr/bin/caffeinate -i pnpm -s "$@" >>"$LOGDIR/post.log" 2>>"$LOGDIR/post.err.log"; }
 steps() {
   local rc=0

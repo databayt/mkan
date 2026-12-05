@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The TikTok inbox pass, every 10 minutes 07:00–22:00 Kigali (installed by scripts/crm/install-tiktok-post.sh),
-# run by the Hermes gateway's cron (no agent, no model): tt:inbox reads @mkan.rw's DMs in the session-vault Chrome
+# run by the Hermes gateway's cron (no agent, no model): tt:inbox reads @mkan.rw's DMs in the TikTok Chrome (:9223)
 # (a hidden page, no focus), answers tenants through /api/agent/tiktok — the same agent WhatsApp has — and types
 # what the agent queued for them (WaState tt-outbox). Installed to ~/.hermes/scripts/mkan-tiktok-inbox.sh.
 #
@@ -31,7 +31,7 @@ fi
 lane_own "$LOCK"
 cd "$REPO" || exit 0
 wait_ready 5 || { lane_end defer "$(lane_not_ready)"; exit 0; }
-vault_ready || { lane_end fail "the session-vault Chrome (:9222) hangs every CDP attach"; exit 0; }
+tiktok_ready || { lane_end fail "the TikTok Chrome (:9223) hangs every CDP attach, even after a restart"; echo "⚠️ The TikTok Chrome is stuck — restart it: launchctl kickstart -k gui/$(id -u)/com.databayt.tiktok-chrome"; exit 0; }
 echo "── $(date '+%Y-%m-%d %H:%M:%S') hermes cron (tiktok inbox, detached) ──" >>"$LOGDIR/inbox.log"
 if pnpm -s tt:inbox >>"$LOGDIR/inbox.log" 2>>"$LOGDIR/inbox.err.log"; then
   lane_end ok

@@ -105,6 +105,17 @@ vault_ready() {
   node "$REPO/scripts/crm/vault-check.mjs" 2>>"${LOGDIR:-/tmp}/vault.log"
 }
 
+# The TikTok jobs' own headless Chrome (:9223, launchd com.databayt.tiktok-chrome) since 11-30.
+# The same CDP check as the vault; a hung one is restarted once. It never touches the vault (:9222):
+# that is Abdout's own browser, and restarting it closed his tabs while the TikTok lanes checked it.
+tiktok_ready() {
+  TIKTOK_CDP_URL=http://127.0.0.1:9223 node "$REPO/scripts/crm/vault-check.mjs" 2>>"${LOGDIR:-/tmp}/tiktok-chrome.log" && return 0
+  echo "$(date '+%F %T') TikTok Chrome unreachable over CDP — restarting it" >>"${LOGDIR:-/tmp}/tiktok-chrome.log"
+  launchctl kickstart -k "gui/$(id -u)/com.databayt.tiktok-chrome" 2>/dev/null
+  for _ in $(seq 1 30); do curl -s -m 2 http://127.0.0.1:9223/json/version >/dev/null && break; sleep 2; done
+  TIKTOK_CDP_URL=http://127.0.0.1:9223 node "$REPO/scripts/crm/vault-check.mjs" 2>>"${LOGDIR:-/tmp}/tiktok-chrome.log"
+}
+
 # A failed run's own #mkan post, read from stdin. With kun's supervisor on this Mac it stays quiet:
 # the supervisor re-runs the slot first and alerts once (an issue + a #mkan line with a mention)
 # only if that fails too — a per-run post for a failure the re-run fixes was noise. Without it the

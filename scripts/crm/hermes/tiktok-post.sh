@@ -65,7 +65,7 @@ cd "$REPO" || exit 0
 # internet — wall clock, up to 10 h — instead of failing every stage. A run that finds it
 # never comes back exits quietly; the next tick tries again.
 wait_ready 600 || { lane_end defer "$(lane_not_ready)"; exit 0; }
-vault_ready || { lane_end fail "the session-vault Chrome (:9222) hangs every CDP attach, even after a restart"; echo "⚠️ The session-vault Chrome is stuck — restart it: launchctl kickstart -k gui/$(id -u)/com.databayt.chrome-session"; exit 0; }
+tiktok_ready || { lane_end fail "the TikTok Chrome (:9223) hangs every CDP attach, even after a restart"; echo "⚠️ The TikTok Chrome is stuck — restart it: launchctl kickstart -k gui/$(id -u)/com.databayt.tiktok-chrome"; exit 0; }
 started=$(date +%s)
 echo "── $(date '+%Y-%m-%d %H:%M:%S') hermes cron (detached) ──" >>"$LOGDIR/post.log"
 
@@ -74,7 +74,7 @@ steps() {
   # Wake the session-vault Chrome now, so it is up and settled by the upload (~10 min
   # later). Its launchd job respects a Cmd-Q, so a quit or a reboot left it down and
   # the upload failed on 10-26, 10-29 and 11-01. kickstart starts it only if it is down.
-  launchctl kickstart "gui/$(id -u)/com.databayt.chrome-session" >/dev/null 2>&1 || true
+  launchctl kickstart "gui/$(id -u)/com.databayt.tiktok-chrome" >/dev/null 2>&1 || true
   # The 07:00 query has failed on a waking Neon; one retry after a minute.
   run tt:run --notify --n="$PER_DAY" $RENDER_ARG || { sleep 60; run tt:run --notify --n="$PER_DAY" $RENDER_ARG; } || return 2
   run tt:upload --notify $UP_ARG
