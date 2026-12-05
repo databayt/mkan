@@ -512,6 +512,7 @@ function ReportPanel(props: PanelProps) {
                     <NativeSelectOption value="">{t.severityNone}</NativeSelectOption>
                     {REPORT_SEVERITIES.map((s) => (
                       <NativeSelectOption key={s} value={s}>
+                        {/* i18n-exempt: builds a dictionary key, not a shown string */}
                         {t[`severity${s[0]!.toUpperCase()}${s.slice(1)}` as ReportDictKey]}
                       </NativeSelectOption>
                     ))}
