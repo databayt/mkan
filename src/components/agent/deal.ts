@@ -67,6 +67,7 @@ import {
   type ShareAgreement,
 } from "./deal-pure";
 import { buildViewingDecision, viewingMarker } from "./viewing-decision";
+import { pickPendingTenantLine } from "./pick-time-pure";
 import type { ShortlistItem } from "./types";
 import { postSlackCard, sendMessages } from "./whatsapp";
 import { scrubTitle } from "@/lib/redact";
@@ -100,6 +101,8 @@ export type ViewingAsk = {
   offeredPhone?: string;
   /** A time the tenant named before any broker confirmed the home: asked of the broker the moment they say yes (prepareDealSheet). */
   wanted?: string;
+  /** Asked at the pick (pick-time.ts): a broker's yes to this time becomes one Yes / No booking on /monetize. */
+  pick?: boolean;
   /** The two times the line offered with the broker's yes (labels, in the tenant's language): shown again by the chat. */
   slots?: string[];
 };
@@ -167,18 +170,29 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
     lang,
   ), lang, sent);
   const kept = await readViewingAsk(to);
-  const slotTimes = kept && kept.taskId === task.id && kept.listingId === listingId && kept.wanted ? [] : await import("./viewing-loop").then((m) => m.offerSlots()).catch(() => [] as Date[]);
+  // A time asked at the pick (pick-time.ts). When the broker's ask named it, their yes answers both:
+  // one Yes / No booking on /monetize, no second round trip.
+  const picking = await import("./pick-time");
+  const picked = await picking.pickTimeOnYes(task.id, listingId).catch(() => null);
+  if (picked && picked.carried && picked.brokerPhone && (await import("./viewing-loop").then((m) => m.repCanMake(picked.at, task.id, listingId)).catch(() => false))) {
+    if (await picking.offerPickBooking({ taskId: task.id, listingId, at: picked.at, tenant: to, lang, brokerPhone: picked.brokerPhone })) {
+      return { to, body: `${stripTimeAsk(body)}\n\n${pickPendingTenantLine(lang, viewingLabel(picked.at, lang))}` };
+    }
+  }
+  const ahead = picked && picked.at.getTime() > Date.now() ? picked.at : null;
+  const slotTimes = ahead || (kept && kept.taskId === task.id && kept.listingId === listingId && kept.wanted) ? [] : await import("./viewing-loop").then((m) => m.offerSlots()).catch(() => [] as Date[]);
   const slotLabels = slotTimes.map((d) => viewingLabel(d, lang));
   // The yes lands with two real times in the same minute (2026-11-29): the first is on the table for a bare "yes"
   // (viewing-loop acceptInner), a time the tenant types is read as theirs. Never "tell me a day and time".
-  await openViewingAsk(to, task.id, listingId, slotTimes.length ? { offered: slotTimes[0]!.toISOString(), offeredBy: "mkan", slots: slotLabels } : undefined);
+  const atPick = !!ahead || (kept?.taskId === task.id && kept.listingId === listingId && !!kept.pick);
+  await openViewingAsk(to, task.id, listingId, { ...(slotTimes.length ? { offered: slotTimes[0]!.toISOString(), offeredBy: "mkan" as const, slots: slotLabels } : {}), ...(atPick ? { pick: true } : {}) });
   // The tenant already named a time (before this yes): the sheet drops its "when can you come?", and the line asks
   // the broker for that time now, so the one message tells them both things (viewing-loop.ts settleViewingTime).
-  const wanted = kept && kept.taskId === task.id && kept.listingId === listingId && kept.wanted ? new Date(kept.wanted) : null;
+  const wanted = ahead ?? (kept && kept.taskId === task.id && kept.listingId === listingId && kept.wanted ? new Date(kept.wanted) : null);
   if (!wanted && slotLabels.length) return { to, body: `${stripTimeAsk(body)}\n${dealSlotsAskLine(lang, slotLabels, viewingRep())}` };
   if (wanted && wanted.getTime() > Date.now()) {
     const settled = await import("./viewing-loop")
-      .then((m) => m.settleViewingTime({ by: "tenant", tenant: to, ask: { taskId: task.id, listingId, at: new Date().toISOString() }, lang, at: wanted, skipAvailability: true }))
+      .then((m) => m.settleViewingTime({ by: "tenant", tenant: to, ask: { taskId: task.id, listingId, at: new Date().toISOString(), ...(atPick ? { pick: true } : {}) }, lang, at: wanted, skipAvailability: true }))
       .catch(() => null);
     if (settled && settled.outcome !== "fallback" && settled.reply) return { to, body: `${stripTimeAsk(body)}\n\n${settled.reply}` };
   }
@@ -273,8 +287,8 @@ export async function proposeViewing(ask: ViewingAsk, at: Date, tenant: string, 
  * open, unanswered one instead of stacking a second; an answered one is never touched. False when there
  * is no open sprint or the ask cannot be a valid action — the Slack card above is still the path then.
  */
-export async function offerViewingDecision(ask: ViewingAsk, at: Date, agreed: ShareAgreement | null, rent: number | null): Promise<boolean> {
-  const d = buildViewingDecision({ taskId: ask.taskId, listingId: ask.listingId, at, agreed, rent });
+export async function offerViewingDecision(ask: ViewingAsk, at: Date, agreed: ShareAgreement | null, rent: number | null, opts: { brokerSaidYes?: boolean } = {}): Promise<boolean> {
+  const d = buildViewingDecision({ taskId: ask.taskId, listingId: ask.listingId, at, agreed, rent, brokerSaidYes: opts.brokerSaidYes });
   if (!d) return false;
   const sprint = await db.sprint.findFirst({ where: { status: "active" }, orderBy: { startsAt: "desc" }, select: { id: true } });
   if (!sprint) return false;

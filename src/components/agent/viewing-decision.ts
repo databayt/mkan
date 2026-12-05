@@ -29,7 +29,7 @@ export interface ViewingDecision {
  * said out loud in the question: Mkan books and pays the fee knowing it, and Abdout's Yes is that choice.
  * Null when the ask cannot be a valid action (a bad id), so the Slack card stays the only path.
  */
-export function buildViewingDecision(i: { taskId: string; listingId: number; at: Date; agreed: ShareAgreement | null; rent?: number | null }): ViewingDecision | null {
+export function buildViewingDecision(i: { taskId: string; listingId: number; at: Date; agreed: ShareAgreement | null; rent?: number | null; brokerSaidYes?: boolean }): ViewingDecision | null {
   const raw: ActionParams = { task: i.taskId, listing: i.listingId, at: kigaliStamp(i.at) };
   if (i.rent != null && Number.isInteger(i.rent) && i.rent >= 0 && i.rent <= 100_000_000) raw.rent = i.rent;
   if (i.agreed?.pct) raw.sharePct = Math.round(i.agreed.pct * 10_000) / 100;
@@ -40,7 +40,7 @@ export function buildViewingDecision(i: { taskId: string; listingId: number; at:
   const shareSaid = raw.noShare ? "with no share for Mkan on this deal (no agreement on record)" : "on the share the broker agreed";
   return {
     params: parsed.params,
-    ask: `The tenant of chat …${i.taskId.slice(-6)} asked to see K${i.listingId} at ${raw.at} Kigali time: book it ${shareSaid}?`,
+    ask: `The tenant of chat …${i.taskId.slice(-6)} asked to see K${i.listingId} at ${raw.at} Kigali time${i.brokerSaidYes ? " and the broker, asked about that time, said yes" : ""}: book it ${shareSaid}?`,
     text: `${viewingMarker(i.taskId, i.listingId)} — a one-tap decision on /monetize. Nothing to run in a session: Abdout's Yes books the viewing.`,
   };
 }

@@ -46,6 +46,7 @@ export default function CardSheet({
   const [why, setWhy] = useState(false);
   const d = dict?.agent?.demand;
   const [phone, setPhone] = useState("");
+  const [when, setWhen] = useState("");
   const [asked, setAsked] = useState<"idle" | "asked" | "checking" | "none" | "phone" | "error">("idle");
   const [pending, start] = useTransition();
   // A broker lead nobody has asked about. A browser never messages a broker unasked (2026-11-01), and
@@ -223,7 +224,7 @@ export default function CardSheet({
                   onSubmit={(e) => {
                     e.preventDefault();
                     start(async () => {
-                      const res = await askBrokerWithNumber({ taskId, listingId: item.id, phone }).catch(() => ({ ok: false as const, error: "missing" as const }));
+                      const res = await askBrokerWithNumber({ taskId, listingId: item.id, phone, when: when || undefined }).catch(() => ({ ok: false as const, error: "missing" as const }));
                       if (!res.ok) return setAsked(res.error === "phone" ? "phone" : "error");
                       setAsked(res.outcome === "checking" ? "checking" : res.outcome === "none" ? "none" : "asked");
                       onChange();
@@ -248,6 +249,10 @@ export default function CardSheet({
                       {c?.askBrokerButton ?? "Ask the broker"}
                     </Button>
                   </div>
+                  <label className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>{c?.askWhen ?? "When would you like to see it? (optional, Kigali time)"}</span>
+                    <Input type="datetime-local" dir="ltr" value={when} onChange={(e) => setWhen(e.target.value)} className="h-11 w-auto shrink-0" />
+                  </label>
                   {(asked === "phone" || asked === "error") && (
                     <p role="alert" className="text-xs text-destructive">
                       {asked === "phone" ? d?.phoneError ?? "Please enter a valid WhatsApp number." : d?.error ?? "Something went wrong. Please try again."}

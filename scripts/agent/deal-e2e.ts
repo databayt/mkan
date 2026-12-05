@@ -10,11 +10,11 @@
  *
  *   1. "K<id>" — a TikTok code for a live Kigali broker home (the newest one)
  *      → handleTenantWhatsApp: homes back, the chat stamped tiktok + that home
- *   2. "1" — check it → the team-number path: a #mkan TEST card, no BrokerRequest
- *   3. the broker's typed "yes" → broker-inbox.ts recordTypedAnswer (on a
- *      BrokerRequest made here, since step 2 makes none): the deal sheet and
- *      "when can you come?"; then the tenant names a day → proposeViewing
- *   4. deal.ts bookViewing (`pnpm deal:book`) → ListingVisit + Deal
+ *   2. "1" — check it → the team-number path: a #mkan TEST card, no BrokerRequest, and the viewing time asked
+ *      in the same reply; the time named is kept on a BrokerRequest made here, and the broker's ask names it
+ *   3. the broker's typed "yes" → broker-inbox.ts recordTypedAnswer: the deal sheet, and one Yes / No
+ *      booking decision on the open sprint (pick-time.ts)
+ *   4. the Yes → deal.ts bookViewing with the decision's params → ListingVisit + Deal; the broker is told
  *   5. setDealStatus SIGNED, PAID (`pnpm deal:status`) → RevenueEntry COMMISSION
  *   6. /monetize's first-share funnel counts the chat, attributed to a post
  *   8. a direct intro on a second home (deal-intro.ts, until 10 deals are paid): the broker's yes →
@@ -35,6 +35,7 @@ import { config } from "dotenv";
 config({ override: true, quiet: true } as never);
 
 import { randomBytes, createHash } from "node:crypto";
+import type { DecisionRecord } from "../../src/lib/monetize/actions";
 
 // ── the locks, before any src module reads env ──────────────────────────────
 process.env.MKAN_WA_OUTBOX = "0";
@@ -90,6 +91,12 @@ async function main() {
   const { handleTenantWhatsApp } = await import("../../src/components/agent/whatsapp-chat");
   const { recordTypedAnswer } = await import("../../src/components/agent/broker-inbox");
   const { bookViewing, setDealStatus } = await import("../../src/components/agent/deal");
+  const { askBodyNow } = await import("../../src/components/agent/broker");
+  const { markTimeCarried } = await import("../../src/components/agent/pick-time");
+  const { readPickTime } = await import("../../src/components/agent/pick-time-pure");
+  const { viewingLabel } = await import("../../src/components/agent/deal-pure");
+  const { confirmPickToBroker, offerSlots } = await import("../../src/components/agent/viewing-loop");
+  const { decisionKey, decisionSig, parseAction, verifyDecision } = await import("../../src/lib/monetize/actions");
   const { loadFirstShare } = await import("../../src/lib/monetize/first-share");
 
   // Both the deployed (HEAD: `phone`) and the working tree (`address`) signatures.
@@ -148,6 +155,7 @@ async function main() {
     const tasks = profileId ? await db.agentTask.findMany({ where: { profileId }, select: { id: true } }) : [];
     const taskIds = tasks.map((t) => t.id);
     const crmKeys = [...taskIds, ...(profileId ? [profileId] : []), TEST_DIGITS];
+    const decisions = taskIds.length ? await db.sprintPrompt.count({ where: { OR: taskIds.map((id) => ({ text: { startsWith: `viewing ask ${id} ` } })) } }) : 0;
     const [events, deals, visits, requests, posts, outbound, waState, tenantReqs, revenue, crmOps, crmLinks] = await Promise.all([
       db.agentEvent.count({ where: { taskId: { in: taskIds } } }),
       db.deal.count({ where: { listingId: home.id } }),
@@ -161,9 +169,10 @@ async function main() {
       db.crmOp.count({ where: { OR: crmKeys.map((k) => ({ key: { contains: k } })) } }),
       db.crmLink.count({ where: { OR: crmKeys.map((k) => ({ key: { contains: k } })) } }),
     ]);
-    return { agentTask: taskIds.length, agentEvent: events, deal: deals, listingVisit: visits, brokerRequest: requests, tikTokPost: posts, outboundMessage: outbound, waState, tenantRequest: tenantReqs, revenueCommission: revenue, crmOp: crmOps, crmLink: crmLinks };
+    return { agentTask: taskIds.length, agentEvent: events, deal: deals, listingVisit: visits, brokerRequest: requests, tikTokPost: posts, outboundMessage: outbound, waState, tenantRequest: tenantReqs, revenueCommission: revenue, crmOp: crmOps, crmLink: crmLinks, viewingDecision: decisions };
   };
   const before = await scopeCounts(profileBefore?.id ?? null);
+  const hadLang = await db.waState.count({ where: { key: `lang:${TEST_DIGITS}` } });
 
   const made = {
     taskIds: new Set<string>(),
@@ -205,7 +214,7 @@ async function main() {
 
   try {
     // 6 (setup) — a POSTED TikTok post for the home, an hour before the chat, if none exists.
-    const posted = await db.tikTokPost.findFirst({ where: { listingId: home.id, status: "POSTED", postedAt: { lte: t0 } }, select: { id: true } });
+    const posted = await db.tikTokPost.findFirst({ where: { listingId: home.id, status: "POSTED", postedAt: { lte: t0, gte: new Date(t0.getTime() - 6 * DAY) } }, select: { id: true } });
     if (!posted) {
       const p = await db.tikTokPost.create({
         data: { listingId: home.id, ref: `K${home.id}`, status: "POSTED", reason: RUN, pickedAt: new Date(t0.getTime() - 2 * 3_600_000), postedAt: new Date(t0.getTime() - 3_600_000) },
@@ -255,8 +264,12 @@ async function main() {
     const toBroker2 = brokerVariants.length ? await db.outboundMessage.count({ where: { to: { in: brokerVariants }, createdAt: { gte: t0 } } }) : 0;
     check(toBroker2 === 0, "no OutboundMessage to the broker", `${toBroker2}`);
 
-    // ── 3. the broker's yes ─────────────────────────────────────────────────
-    console.log(`\n3. the broker answers "yes" (broker-inbox.ts recordTypedAnswer)`);
+    check(/when would you like to see it/i.test(reply2 ?? ""), "the pick asks the viewing time, in the same reply", reply2 ?? "nothing");
+    const open2 = (await db.waState.findUnique({ where: { key: `viewing-ask:${TEST_DIGITS}` }, select: { value: true } }))?.value as { listingId?: number; pick?: boolean } | null;
+    check(open2?.listingId === home.id && open2.pick === true, "…and its time window is open", JSON.stringify(open2));
+
+    // ── 2b. the time at the pick, carried in the broker's ask ───────────────
+    console.log(`\n2b. the tenant names a time; the broker's ask carries it`);
     if (!check(!!link && !!brokerPhone, "the home has a broker with a number", brokerPhone ?? "none")) return;
     // Step 2 makes no BrokerRequest for a team number, so the one a real tenant's pick makes is made here.
     const token = randomBytes(18).toString("base64url");
@@ -276,6 +289,39 @@ async function main() {
     });
     made.requestIds.push(req.id);
     console.log(`  · BrokerRequest ${req.id} made by the test (a team number's pick makes none)`);
+    // A time Mkan's person can make, three days out (the hourly reminder cron looks 25 h ahead, so it never picks this up).
+    const [slot] = await offerSlots(new Date(Date.now() + 3 * DAY), 1);
+    if (!check(!!slot, "a free viewing time three days out", slot?.toISOString() ?? "none")) return;
+    const typed = `${slot!.toLocaleDateString("en-US", { weekday: "long", timeZone: "Africa/Kigali" })} at ${slot!.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Kigali" })}`;
+    const r2b = await say(typed);
+    const need = readPickTime((await db.brokerRequest.findUnique({ where: { id: req.id }, select: { need: true } }))?.need);
+    check(need?.at.getTime() === slot!.getTime(), `"${typed}" is kept on the broker's request`, need?.at.toISOString() ?? ("reply" in r2b ? (r2b.reply ?? "no reply") : "no reply"));
+    // The words the outbox would send (askBodyNow, at send time); nothing is sent here.
+    const worded = await askBodyNow(req.id, [req.id]);
+    const label = viewingLabel(slot!, "en");
+    const ask2 = worded && typeof worded === "object" ? worded : null;
+    const wordedLabels = [label, viewingLabel(slot!, "rw"), viewingLabel(slot!, "fr")];
+    check(!!ask2 && ask2.carried?.getTime() === slot!.getTime() && wordedLabels.some((l) => ask2.body.includes(l)), "the broker's ask names the tenant's time", ask2?.body.replace(/\s+/g, " ").slice(0, 400) ?? String(worded));
+    check(!!ask2 && !ask2.body.includes(TEST_DIGITS.slice(-9)), "…and no tenant number");
+    await markTimeCarried([req.id], slot!);
+
+    // Mkan's share is settled before a viewing is booked (2026-11-07): with no agreement on record, a
+    // booking without one is refused before anything is written.
+    const agreedBefore = brokersTouched.some((b) => b.id === link?.brokerId && (b.sharePct != null || b.shareFlatRwf != null));
+    if (!agreedBefore) {
+      const refused = await bookViewing({ taskId, listingId: home.id, at: slot!, place: "deal:e2e", by: "deal:e2e", terms: null }).then(
+        () => null,
+        (err: Error) => err.message,
+      );
+      check(!!refused && /no share agreed/.test(refused), "a booking with no share agreed is refused", refused ?? "it booked");
+      const half = await db.deal.count({ where: { taskId } });
+      check(half === 0, "…and wrote nothing", `${half} deal(s)`);
+      // The broker's agreement, so the one-tap booking below carries a share (restored in cleanup).
+      if (link?.brokerId) await db.broker.update({ where: { id: link.brokerId }, data: { sharePct: 0.5 } });
+    } else console.log("  · the broker already has a share on record: the refusal is not exercised");
+
+    // ── 3. the broker's yes ─────────────────────────────────────────────────
+    console.log(`\n3. the broker answers "yes" (broker-inbox.ts recordTypedAnswer)`);
     const cards3 = slackCards.length;
     // A real tenant may have asked about this home since the run began: their open question would get our "yes".
     const others = await db.brokerRequest.count({ where: { listingId: home.id, status: "PENDING", id: { not: req.id } } });
@@ -286,46 +332,46 @@ async function main() {
     const sheet = await db.outboundMessage.findMany({ where: { to: { in: variants }, createdAt: { gte: t0 } }, select: { id: true, status: true, label: true, body: true } });
     check(sheet.length > 0, "the deal sheet was written for the tenant", `${sheet.length} row(s)`);
     check(sheet.every((m) => m.status !== "QUEUED"), "…and none of it is QUEUED (the outbox never sends it)", sheet.map((m) => m.status).join(", "));
-    const ask = await db.waState.findUnique({ where: { key: `viewing-ask:${TEST_DIGITS}` }, select: { value: true } });
-    check((ask?.value as { taskId?: string; listingId?: number } | null)?.taskId === taskId, '"when can you come?" is open for the tenant', JSON.stringify(ask?.value ?? null));
     check(slackCards.slice(cards3).some((c) => c.includes("is available")), "#mkan got the viewing-rep card (intercepted)");
     const shortlist3 = ((await db.agentTask.findUnique({ where: { id: taskId }, select: { shortlist: true } }))?.shortlist as { id: number; availability?: string }[]) ?? [];
     check(shortlist3.find((s) => s.id === home.id)?.availability === "confirmed", "the chat's card reads confirmed");
 
-    // The tenant names a day three days out (the hourly reminder cron looks 25 h ahead, so it never picks this up).
-    const day = new Date(Date.now() + 2 * 3_600_000 + 3 * DAY).toLocaleDateString("en-US", { weekday: "long", timeZone: "Africa/Kigali" });
-    const r3 = await say(`${day} at 10am`);
-    const reply3 = "reply" in r3 ? r3.reply : null;
-    const ask3 = (await db.waState.findUnique({ where: { key: `viewing-ask:${TEST_DIGITS}` }, select: { value: true } }))?.value as { proposedAt?: string } | null;
-    check(!!ask3?.proposedAt, `"${day} at 10am" is read as the viewing time`, ask3?.proposedAt ?? reply3 ?? "nothing");
-    const proposed = await db.agentEvent.count({ where: { taskId, kind: "viewing_proposed" } });
-    check(proposed === 1, "viewing_proposed on the chat", `${proposed}`);
+    check(sheet.some((m) => m.body.includes(label)), "the tenant hears their time is being locked in", sheet.map((m) => m.body.replace(/\s+/g, " ").slice(-200)).join(" | "));
+    check(sheet.every((m) => !brokerPhone || !m.body.includes(brokerPhone.replace(/\D/g, "").slice(-9))), "…with no broker number");
+    check((await db.deal.count({ where: { taskId } })) === 0, "nothing is booked before the Yes");
 
-    // ── 4. book the viewing ─────────────────────────────────────────────────
-    console.log(`\n4. bookViewing (pnpm deal:book)`);
-    const at = ask3?.proposedAt ? new Date(ask3.proposedAt) : new Date(Date.now() + 3 * DAY);
-    // Mkan's share is settled before a viewing is booked (2026-11-07): with no agreement on record, a
-    // booking without one is refused before anything is written.
-    const agreedBefore = brokersTouched.some((b) => b.id === link?.brokerId && (b.sharePct != null || b.shareFlatRwf != null));
-    if (!agreedBefore) {
-      const refused = await bookViewing({ taskId, listingId: home.id, at, place: "deal:e2e", by: "deal:e2e", terms: null }).then(
-        () => null,
-        (err: Error) => err.message,
-      );
-      check(!!refused && /no share agreed/.test(refused), "a booking with no share agreed is refused", refused ?? "it booked");
-      const half = await db.deal.count({ where: { taskId } });
-      check(half === 0, "…and wrote nothing", `${half} deal(s)`);
-    } else console.log("  · the broker already has a share on record: the refusal is not exercised");
-    const booked = await bookViewing({ taskId, listingId: home.id, at, place: "deal:e2e — not a real viewing", by: "deal:e2e", terms: null, share: { pct: 0.5 } });
+    // ── 4. one tap ──────────────────────────────────────────────────────────
+    console.log(`\n4. one Yes on /monetize books it (the deal.book decision)`);
+    const prompts = await db.sprintPrompt.findMany({ where: { status: "blocked", text: { startsWith: `viewing ask ${taskId} K${home.id}` } }, select: { id: true } });
+    if (!check(prompts.length === 1, "one booking decision waits on /monetize", `${prompts.length} (needs an active sprint)`)) return;
+    const record = (await db.waState.findUnique({ where: { key: decisionKey(prompts[0]!.id) }, select: { value: true } }))?.value as unknown as DecisionRecord;
+    const parsed = parseAction(record.kind, record.params);
+    if (!check(parsed.ok && record.kind === "deal.book", "…a valid deal.book", `${record.ask}`)) return;
+    // The Yes, signed with a throwaway secret: the real one stays on the Worker and in the Keychain.
+    const decidedAt = new Date().toISOString();
+    const yes: DecisionRecord = { ...record, decision: "yes", decidedAt, sig: decisionSig(record, "yes", decidedAt, RUN)! };
+    check(verifyDecision(yes, RUN), "the signed Yes verifies");
+    const p = yes.params;
+    const at = new Date(`${String(p.at).replace(" ", "T")}:00+02:00`);
+    check(at.getTime() === slot!.getTime() && p.task === taskId && p.listing === home.id, "…for the time asked at the pick", String(p.at));
+    // What `pnpm deal:book` runs from those params (that command refuses an unattended run), then the broker's word.
+    const share = p.sharePct != null ? { pct: Number(p.sharePct) / 100 } : p.shareRwf != null ? { flatRwf: Number(p.shareRwf) } : { none: true };
+    const booked = await bookViewing({ taskId, listingId: home.id, at, place: "deal:e2e — not a real viewing", by: "deal:e2e", terms: null, share });
     made.visitId = booked.visitId;
     made.dealId = booked.dealId;
+    check(await confirmPickToBroker(taskId, home.id, at, booked.visitId), "the broker who said yes is told");
+    const told = await db.outboundMessage.findMany({ where: { to: { in: brokerVariants }, createdAt: { gte: t0 }, label: { contains: "booked" } }, select: { status: true, body: true } });
+    check(told.length === 1 && told[0]!.status !== "QUEUED" && !told[0]!.body.includes(TEST_DIGITS.slice(-9)), "…not QUEUED, and with no tenant number", told.map((m) => `${m.status}: ${m.body.slice(0, 120)}`).join(" | "));
+    const confirmation = await db.outboundMessage.findMany({ where: { to: { in: variants }, createdAt: { gte: t0 } }, select: { body: true } });
+    check(!!brokerPhone && confirmation.every((m) => !m.body.includes(brokerPhone.replace(/\D/g, "").slice(-9))), "no number is swapped: the tenant never gets the broker's");
     const priced = await db.deal.findUnique({ where: { id: booked.dealId }, select: { brokerCommission: true, mkanShare: true } });
-    const wantShare = priced?.brokerCommission ? Math.round(priced.brokerCommission * 0.5) : null;
-    check(priced?.mkanShare === wantShare, "the deal carries Mkan's share (50% of the commission)", `commission ${priced?.brokerCommission ?? "none"}, share ${priced?.mkanShare ?? "none"}`);
+    const sharePct = "pct" in share ? share.pct! : 0;
+    const wantShare = priced?.brokerCommission && sharePct ? Math.round(priced.brokerCommission * sharePct) : null;
+    check(priced?.mkanShare === wantShare, `the deal carries Mkan's share (${Math.round(sharePct * 100)}% of the commission)`, `commission ${priced?.brokerCommission ?? "none"}, share ${priced?.mkanShare ?? "none"}`);
     check(/💵|⚠ No share/.test(booked.economics), "the booking says what the deal earns", booked.economics);
     if (link?.brokerId) {
       const b = await db.broker.findUnique({ where: { id: link.brokerId }, select: { sharePct: true, relationship: true, agreedAt: true } });
-      check(Number(b?.sharePct) === 0.5 && b?.relationship === "PARTNER" && !!b.agreedAt, "the broker's agreement is recorded (restored in cleanup)", `${b?.sharePct} · ${b?.relationship}`);
+      check(Number(b?.sharePct) === sharePct && b?.relationship === "PARTNER" && !!b.agreedAt, "the broker's agreement is recorded (restored in cleanup)", `${b?.sharePct} · ${b?.relationship}`);
     }
     const visit = await db.listingVisit.findUnique({ where: { id: booked.visitId }, select: { taskId: true, contactPhone: true, scheduledFor: true } });
     const deal = await db.deal.findUnique({ where: { id: booked.dealId }, select: { status: true, taskId: true, visitId: true, listingId: true, brokerId: true, rentMonthly: true } });
@@ -608,8 +654,9 @@ async function main() {
       if (made.postId) await run("TikTokPost", db.tikTokPost.deleteMany({ where: { id: made.postId } }));
       await run(
         "WaState",
-        db.waState.deleteMany({ where: { key: { in: [`viewing-ask:${TEST_DIGITS}`, ...msgIds.map((m) => `handoff:${m}`), ...(made.offDay ? [`rep-off:${made.offDay}`] : []), ...dealIds.map((d) => `share-asked:${d}`)] } } }),
+        db.waState.deleteMany({ where: { key: { in: [`viewing-ask:${TEST_DIGITS}`, ...msgIds.map((m) => `handoff:${m}`), ...(made.offDay ? [`rep-off:${made.offDay}`] : []), ...dealIds.map((d) => `share-asked:${d}`), ...taskIds.map((id) => `pick-decision:${id}:${home.id}`), ...(hadLang ? [] : [`lang:${TEST_DIGITS}`])] } } }),
       );
+      await run("OutboundMessage (broker booked)", db.outboundMessage.deleteMany({ where: { createdAt: { gte: t0 }, to: { in: brokerVariants }, label: `auto-viewing-booked:${home.id}`, status: { not: "QUEUED" } } }));
       await db.listing.update({ where: { id: home.id }, data: { lostAt: home.lostAt, lostReason: home.lostReason, lastAvailabilityConfirmedAt: home.lastAvailabilityConfirmedAt } });
       if (made.home2) {
         await db.listing.update({ where: { id: made.home2.id }, data: { lostAt: made.home2.lostAt, lostReason: made.home2.lostReason, lastAvailabilityConfirmedAt: made.home2.lastAvailabilityConfirmedAt } });

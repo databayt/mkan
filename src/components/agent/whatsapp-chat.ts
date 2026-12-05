@@ -18,6 +18,7 @@ import { getDictionary } from "@/components/internationalization/dictionaries";
 import { publicAppUrl } from "../../../scripts/crm/public-links";
 import { appendUserMessage, reopenForTurn, type CurrentTask } from "./append";
 import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availability";
+import { askTimeAtPick, pickWaits } from "./pick-time";
 import { scrubTitle } from "@/lib/redact";
 import { appendTaskEvent, brokerVerdicts } from "./broker";
 import { chatLink, optInDemand } from "./demand";
@@ -394,7 +395,10 @@ export async function handleTenantWhatsApp(input: {
       // Two failed checks: the tenant is asked to send the number again — never a promise nobody keeps
       // (2026-11-08), and since 2026-11-14 never "a person will reply" either.
       if (!outcome) await handPickToPerson(taskId, item, "check-failed").catch(() => {});
-      return { reply: checkText(lang, outcome ?? "retry", title, outcome === "host" ? `${publicAppUrl()}${item.path}` : null), taskId };
+      const said = checkText(lang, outcome ?? "retry", title, outcome === "host" ? `${publicAppUrl()}${item.path}` : null);
+      // While the broker is asked, the tenant is asked when: their silence holds nothing up (pick-time.ts).
+      const when = pickWaits(outcome) ? await askTimeAtPick(profile.waPhone ?? `+${digits}`, taskId, item.id, lang).catch(() => null) : null;
+      return { reply: when ? `${said}\n\n${when}` : said, taskId };
     }
     if (pick?.kind === "askAround") {
       const result = await askAround(current.id).catch(() => ({ asked: 0, handed: false }));
@@ -550,7 +554,11 @@ async function answerWithTurn(a: {
     const sheet = await dealSheetFor(a.taskId, refHome.id);
     if (sheet) return { reply: sheet, taskId: a.taskId };
   }
-  return { reply: formatWhatsApp(view, a.d, a.lang, chatLink(a.taskId, a.lang), publicAppUrl()), taskId: a.taskId, done, media: homeMedia(view, a.lang, publicAppUrl()) };
+  const reply = formatWhatsApp(view, a.d, a.lang, chatLink(a.taskId, a.lang), publicAppUrl());
+  // "Check K1234 for me" is a pick too (run.ts): the same time question rides on its answer.
+  const last = view.messages.findLast((m) => m.role === "agent") as { checked?: string; pin?: { id: number } } | undefined;
+  const when = last?.pin && pickWaits(last.checked) ? await askTimeAtPick(`+${a.digits}`, a.taskId, last.pin.id, a.lang).catch(() => null) : null;
+  return { reply: when ? `${reply}\n\n${when}` : reply, taskId: a.taskId, done, media: homeMedia(view, a.lang, publicAppUrl()) };
 }
 
 /**

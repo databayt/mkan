@@ -26,6 +26,7 @@ import { carryOverBrief } from "./carry-pure";
 import { clarifyTurn } from "./clarify-pure";
 import { preverifyTargets, type HomeBrokerQuality } from "./recency-pure";
 import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availability";
+import { askTimeAtPick, markPickAsk, pickWaits } from "./pick-time";
 import { canSpend, claudeClient, DRIVER_MODEL, noteFailure, recordSpend } from "./claude";
 import { openDemand, optInDemand } from "./demand";
 import { proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
@@ -190,6 +191,8 @@ interface Turn {
   booked: string | null;
   /** What book_viewing told the tenant (proposeViewing's reply): said even when the model fails after the tool ran. */
   bookedText: string | null;
+  /** The home the tenant's own check left waiting on a broker: its viewing time is asked in the same reply. */
+  picked?: number;
   /** The last thing Mkan said in this chat was "nothing at your price" (DriverNote.noMatch). */
   priorNoMatch: boolean;
   /** This turn's search found nothing within the budget. */
@@ -499,6 +502,9 @@ async function checkTool(t: Turn, input: Record<string, unknown>) {
     }),
   );
   t.events.push(["availability_asked", "waiting_person", { tool: "check_availability", homes: items.map((s) => s.id) }]);
+  // The tenant's own check of one home is their pick: its time is asked below (pick-time.ts).
+  const waiting = items.find((_, i) => pickWaits(results[i]!.status));
+  if (waiting) t.picked = waiting.id;
   // Taken is never a dead end: the homes already checked behind the list come first, then a new search.
   const taken = results.some((r) => r.status === "taken");
   const next = taken ? t.backups.filter((s) => s.availability !== "rented" && !t.shown.some((x) => x.id === s.id)) : [];
@@ -844,7 +850,14 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     }
 
     const block = t.justShown ? homeLines(t.justShown, lang, publicAppUrl()).join("\n\n") : null;
-    const reply = composeReply(text, block, raw);
+    let reply = composeReply(text, block, raw);
+    if (t.picked && !t.bookedText) {
+      if (t.offered?.id === t.picked) await markPickAsk(t.phone, taskId, t.picked).catch(() => {});
+      else if (!t.offered) {
+        const when = await askTimeAtPick(t.phone, taskId, t.picked, lang).catch(() => null);
+        if (when) reply = `${reply}\n\n${when}`;
+      }
+    }
     const note: DriverNote = { said: reply, driver: true, ...(t.noMatch ? { noMatch: true as const } : {}), ...(t.justShown ? { shownIds: t.justShown.map((s) => s.id) } : {}), ...(t.offered ? { offered: { id: t.offered.id, at: t.offered.at } } : {}) };
     const agentMessage: AgentMessage = t.justShown
       ? { role: "agent", kind: "shortlist", count: t.justShown.length, text, at: new Date().toISOString(), ...note }

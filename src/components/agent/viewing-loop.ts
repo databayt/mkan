@@ -60,6 +60,8 @@ import { awakeMs } from "./broker-rank";
 import { gateForTask } from "./broker-sends";
 import { dealEvent } from "./deal-event";
 import { agreementOf, bookViewing, viewingAskKey, type ViewingAsk } from "./deal";
+import { keepPickTime, offerPickBooking, pendingBrokerText, readPickDecision, withdrawPickDecision } from "./pick-time";
+import { pickDecisionKey, pickPendingTenantLine } from "./pick-time-pure";
 import { shareLabel, viewingLabel, viewingProposedMessage, type DealLang } from "./deal-pure";
 import { termsAskKey, type TermsAsk } from "./deal-intro";
 import { toLang, type Lang } from "./language";
@@ -244,6 +246,8 @@ export type SettleOutcome =
   | "countered"
   /** The broker's time does not work for Mkan's person: the nearest one went back to the broker. */
   | "rep-cannot"
+  /** The broker's yes to a time asked at the pick: one Yes / No booking waits on /monetize. */
+  | "decision"
   | "what-time"
   | "asked-when"
   | "taken"
@@ -276,10 +280,37 @@ export async function settleViewingTime(ev: SettleEvent): Promise<SettleResult |
   return brokerInner(ev);
 }
 
+/** Null: Mkan's person can be there at `at`. Else the nearest time they can, or "none" in the next fortnight. */
+async function repAlternative(at: Date, taskId: string, listingId: number, now: Date): Promise<Date | "none" | null> {
+  const askable = firstSendableAt({ kind: "BROKER_REQUEST", label: "auto-viewing" }, now);
+  const busy = await repBusy(at, taskId, listingId);
+  const hours = repHours();
+  const opts = await slotOpts();
+  return slotVerdict(at, askable, busy, hours, opts) === "ok" ? null : (nextSlot(at, askable, busy, hours, opts) ?? "none");
+}
+
+export const repCanMake = async (at: Date, taskId: string, listingId: number, now = new Date()): Promise<boolean> => (await repAlternative(at, taskId, listingId, now)) === null;
+
 // ── the tenant names a time ──────────────────────────────────────────────────────────────────────
 
 async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Lang, now: Date, mayAskAvailability: boolean): Promise<SettleResult> {
   const out = (outcome: SettleOutcome, reply: string | null, more: Partial<SettleResult> = {}): SettleResult => ({ outcome, listingId: ask.listingId, reply, ...more });
+  if (ask.pick) {
+    // A new time replaces any Yes still open for the old one.
+    const open = await readPickDecision(ask.taskId, ask.listingId);
+    if (open && open.at !== at.toISOString()) await withdrawPickDecision(ask.taskId, ask.listingId, "the tenant named another time");
+    // The time asked at the pick, the broker still silent: one Mkan's person can make is kept on the ask, so it names it.
+    const waiting = await db.brokerRequest.count({ where: { taskId: ask.taskId, listingId: ask.listingId, status: "PENDING" } });
+    if (waiting > 0) {
+      const alt = await repAlternative(at, ask.taskId, ask.listingId, now);
+      if (alt === "none") return out("no-slot", noSlotMessage(lang));
+      if (alt) {
+        await setTenantAsk(tenant, { taskId: ask.taskId, listingId: ask.listingId, offered: alt.toISOString(), offeredBy: "mkan", wanted: undefined });
+        return out("rep-busy", repBusyMessage(lang, { label: viewingLabel(at, lang), alt: viewingLabel(alt, lang), rep: viewingRep() }));
+      }
+      await keepPickTime(ask.taskId, ask.listingId, at);
+    }
+  }
   if (!viewingAuto()) return out("fallback", null, { why: "auto-off" });
   const gate = await gateForTask(ask.taskId).catch(() => null);
   if (!gate?.ok) return out("fallback", null, { why: !gate ? "sends-off" : gate.why === "test-phone" ? "test-number" : gate.why === "not-whatsapp" ? "no-whatsapp" : "sends-off" });
@@ -314,7 +345,7 @@ async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Lan
 
   const iso = at.toISOString();
   const pending = await pendingFor(broker.phone, now);
-  await savePending(broker.phone, withAsk(pending, { taskId: ask.taskId, listingId: ask.listingId, tenant: plus(tenant), lang, at: iso, askedAt: now.toISOString(), stage: "time", tried: [phoneKey(broker.phone)] }));
+  await savePending(broker.phone, withAsk(pending, { taskId: ask.taskId, listingId: ask.listingId, tenant: plus(tenant), lang, at: iso, askedAt: now.toISOString(), stage: "time", tried: [phoneKey(broker.phone)], ...(ask.pick ? { pick: true } : {}) }));
   await sendMessages(
     [{ kind: "BROKER_REQUEST", to: broker.phone, body: viewingTimeAskMessage({ name: broker.name, lang: broker.lang, title: broker.title, link: broker.link, ...labels(at), rep, stale: !broker.yesAt || now.getTime() - broker.yesAt.getTime() > STALE_YES_MS }), label: brokerLabel("ask", ask.listingId), brokerId: broker.brokerId }],
     `Viewing time → broker (home #${ask.listingId})`,
@@ -341,7 +372,7 @@ export async function proposeViewingAuto(ask: ViewingAsk, at: Date, tenant: stri
 
 /** Book it, tell Mkan's person, and write what the broker is told. */
 async function book(ask: ViewingTimeAsk, at: Date, brokerPhone: string, place: string | null): Promise<{ text: string; visitId: number; dealId: string }> {
-  const [broker, loc] = await Promise.all([brokerFor(ask.listingId, brokerPhone), placeOf(ask.listingId)]);
+  const broker = await brokerFor(ask.listingId, brokerPhone);
   const rep = viewingRep();
   const booked = await bookViewing({
     taskId: ask.taskId,
@@ -352,12 +383,20 @@ async function book(ask: ViewingTimeAsk, at: Date, brokerPhone: string, place: s
     // No share on record: booked without one, on purpose, and asked for in this very message.
     share: broker?.agreement ? null : { none: true },
   });
+  const text = await afterBooked(ask, at, brokerPhone, place, booked.visitId);
+  return { text, visitId: booked.visitId, dealId: booked.dealId };
+}
+
+/** Mkan's person hears of the booking, and the broker's confirmation is written (with Mkan's terms when none are agreed). */
+async function afterBooked(ask: ViewingTimeAsk, at: Date, brokerPhone: string, place: string | null, visitId: number): Promise<string> {
+  const [broker, loc] = await Promise.all([brokerFor(ask.listingId, brokerPhone), placeOf(ask.listingId)]);
+  const rep = viewingRep();
   const title = broker?.title ?? (await titleIn(ask.taskId, ask.listingId));
   const spot = meetingSpot(place, loc, "en");
   const repPhone = process.env.MKAN_REP_WHATSAPP?.trim();
   if (repPhone) {
     await sendMessages(
-      [{ kind: "TENANT_ALERT", to: plus(repPhone), body: viewingRepMessage({ rep, title, ref: `K${ask.listingId}`, en: viewingLabel(at, "en"), place: spot?.text ?? null, tenant: ask.tenant, broker: brokerPhone, share: shareLabel(broker?.agreement ?? null) }), label: `rep-viewing:v${booked.visitId}` }],
+      [{ kind: "TENANT_ALERT", to: plus(repPhone), body: viewingRepMessage({ rep, title, ref: `K${ask.listingId}`, en: viewingLabel(at, "en"), place: spot?.text ?? null, tenant: ask.tenant, broker: brokerPhone, share: shareLabel(broker?.agreement ?? null) }), label: `rep-viewing:v${visitId}` }],
       `Viewing booked → ${rep}`,
     ).catch(() => {});
   }
@@ -370,12 +409,27 @@ async function book(ask: ViewingTimeAsk, at: Date, brokerPhone: string, place: s
     await writeState(termsAskKey(brokerPhone), value).catch(() => {});
     text += `\n${viewingShareAskLine(broker.lang)}`;
   }
-  return { text, visitId: booked.visitId, dealId: booked.dealId };
+  return text;
 }
+
+/**
+ * After the Yes on /monetize booked a pick's viewing (`deal:book`, which tells the tenant): the broker who
+ * said yes is told, without the tenant's number. False when the booking was not a pick's decision.
+ */
+export async function confirmPickToBroker(taskId: string, listingId: number, at: Date, visitId: number): Promise<boolean> {
+  const open = await readPickDecision(taskId, listingId);
+  if (!open || Math.abs(Date.parse(open.at) - at.getTime()) >= 60_000) return false;
+  const broker = await brokerFor(listingId, open.brokerPhone);
+  const text = await afterBooked({ taskId, listingId, tenant: open.tenant, lang: langOf(open.lang), at: open.at, askedAt: open.at, stage: "time" }, at, open.brokerPhone, null, visitId);
+  await sendMessages([{ kind: "BROKER_REQUEST", to: plus(open.brokerPhone), body: text, label: brokerLabel("booked", listingId), brokerId: broker?.brokerId ?? null }], `Viewing booked → broker (home #${listingId})`);
+  await db.waState.deleteMany({ where: { key: pickDecisionKey(taskId, listingId) } });
+  return true;
+}
+
 
 // ── the broker speaks ────────────────────────────────────────────────────────────────────────────
 
-export type ViewingReply = { listingId: number; outcome: "booked" | "countered" | "rep-cannot" | "what-time" | "asked-when" | "taken" | "place"; reply: string | null };
+export type ViewingReply = { listingId: number; outcome: "booked" | "decision" | "countered" | "rep-cannot" | "what-time" | "asked-when" | "taken" | "place"; reply: string | null };
 
 /** A broker's reading, placed on the ask it answers. */
 async function applyBrokerReading(phone: string, ask: ViewingTimeAsk, pending: ViewingTimeAsk[], r: BrokerViewingReply, at: Date): Promise<SettleResult | null> {
@@ -393,6 +447,12 @@ async function applyBrokerReading(phone: string, ask: ViewingTimeAsk, pending: V
   }
   if (r.kind === "yes" && ask.stage === "time") {
     await savePending(phone, rest);
+    // A time asked at the pick: the broker's yes puts one Yes / No booking on /monetize.
+    if (ask.pick && (await offerPickBooking({ taskId: ask.taskId, listingId: ask.listingId, at: new Date(ask.at), tenant: ask.tenant, lang: ask.lang, brokerPhone: phone }))) {
+      await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: pickPendingTenantLine(ask.lang, tenantLabel(new Date(ask.at))), label: ALERT_LABEL.brokerAnswer }], `Viewing time agreed → tenant (home #${ask.listingId})`);
+      const who = await brokerFor(ask.listingId, phone);
+      return out("decision", pendingBrokerText(who?.lang, new Date(ask.at)));
+    }
     const booked = await book(ask, new Date(ask.at), phone, r.place);
     return out("booked", booked.text, { visitId: booked.visitId, dealId: booked.dealId });
   }
@@ -471,6 +531,12 @@ async function brokerInner(ev: Extract<SettleEvent, { by: "broker" }>): Promise<
   if (reading.kind !== "time") return null;
   const waiting = await waitingTenantOf(phone, ev.listingId, at);
   if (!waiting) return null;
+  const open = await readPickDecision(waiting.taskId, waiting.listingId);
+  if (open) {
+    // The broker repeating the time already waiting for the Yes changes nothing; another time withdraws it.
+    if (Date.parse(open.at) === reading.at.getTime()) return { outcome: "decision", listingId: waiting.listingId, reply: pendingBrokerText((await brokerFor(waiting.listingId, phone))?.lang, reading.at) };
+    await withdrawPickDecision(waiting.taskId, waiting.listingId, "the broker named another time");
+  }
   ask = waiting;
   return applyBrokerReading(phone, ask, withAsk(pending, ask), reading, at);
 }
@@ -491,7 +557,7 @@ async function acceptInner(ask: ViewingAsk, tenant: string, lang: Lang, now: Dat
   if (!ask.offered) return null;
   const at = new Date(ask.offered);
   if (Number.isNaN(at.getTime()) || at.getTime() <= now.getTime()) return null;
-  if (ask.offeredBy !== "broker") return proposeInner({ ...ask, offered: undefined, offeredBy: undefined }, at, tenant, lang, now, false);
+  if (ask.offeredBy !== "broker") return proposeInner({ ...ask, offered: undefined, offeredBy: undefined }, at, tenant, lang, now, !!ask.pick);
   // The broker whose time it is: the one that named it (a hand-on broker's counter books with THEM), else the yes broker.
   const holder = ask.offeredPhone ?? (await brokerHoldingCounter(ask.taskId, ask.listingId));
   const broker = (holder ? await brokerFor(ask.listingId, holder) : null) ?? (await yesBrokerOf(ask.listingId));

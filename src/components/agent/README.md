@@ -261,6 +261,16 @@ the ad; public search, listing pages and the sitemap never show them.
 
 Plan of record: the Kigali rental agent plan (2026-10-17), from the "Kigali Rental Chatbot Plan" discussion.
 
+### The viewing time at the pick (relay path, `pick-time.ts`)
+
+A pick that waits on a broker (WhatsApp digit, the driver's check, "Check K1234 for me", /find's card) also asks the
+tenant when they want to see it; the broker ask never waits for the answer. The time is kept on the request
+(`BrokerRequest.need.wantedAt`) and the ask names it when worded at send time (`carriedAt` once sent). The broker's
+yes to that time — to the ask that named it, or to the time ask that follows — puts one Yes / No `deal.book` decision
+on /monetize; the Yes books it, tells the tenant and the broker, and swaps no number. Another time from either side,
+or "taken", withdraws the open decision. With no open sprint the line books on the broker's yes as before.
+`pnpm deal:e2e` steps 2–4 walk it on the team's test number.
+
 ## Abdout in the loop — the first 10 deals (2026-11-15)
 
 Abdout's call: everything stays automatic, **no approvals**. He watches every deal and goes to every viewing

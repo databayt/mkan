@@ -50,6 +50,7 @@ import {
 } from "../../../scripts/wa/outbox-pure";
 import { db } from "@/lib/db";
 import { askBodyNow, markIntroduced } from "./broker";
+import { markTimeCarried } from "./pick-time";
 import { brokerSendMode } from "./broker-sends";
 import { reconcileTermsAsk } from "./deal-intro";
 import { isRepostAsk, parseBrokerReply } from "./broker-reply";
@@ -239,6 +240,7 @@ async function drain(dry: boolean, log: Log, sendsOff: boolean): Promise<{ sent:
     let body = row.body;
     // The home's first photo rides with the ask as its caption: one message, not two.
     let askPhoto: string | null = null;
+    let carried: Date | null = null;
     if (row.kind === "BROKER_REQUEST" && row.brokerRequestIds.length) {
       const worded = await askBodyNow(row.brokerRequestIds.join(), row.brokerRequestIds, row.to);
       if (worded === "answered" || worded === "expired") {
@@ -250,6 +252,7 @@ async function drain(dry: boolean, log: Log, sendsOff: boolean): Promise<{ sent:
       if (worded) {
         body = worded.body;
         askPhoto = worded.photoUrl;
+        carried = worded.carried;
       }
     }
     // A demand ask whose tenant request closed while it waited is about nothing any more.
@@ -286,6 +289,7 @@ async function drain(dry: boolean, log: Log, sendsOff: boolean): Promise<{ sent:
       if (reminder) await db.listingVisit.update({ where: { id: reminder.visitId }, data: { reminders: { push: reminder.mark } } }).catch(() => {});
       if (row.kind === "BROKER_REQUEST" && row.brokerRequestIds.length) {
         await db.brokerRequest.updateMany({ where: { id: { in: row.brokerRequestIds } }, data: { channel: "evolution", sentAt } });
+        if (carried) await markTimeCarried(row.brokerRequestIds, carried).catch((err) => log(`the time on ask ${row.id} not marked: ${(err as Error).message}`));
       }
       // Their first message from Mkan said who we are; every later one is short.
       if (row.kind !== "TENANT_ALERT") {
@@ -534,6 +538,7 @@ async function replies(dry: boolean, log: Log, sendsOff: boolean): Promise<numbe
         booked: "confirmed the viewing time → booked",
         countered: "offered another time → sent to the tenant for their yes",
         "rep-cannot": "offered a time Mkan's person cannot make → the nearest one was proposed back",
+        decision: "said yes to the time asked at the pick → one Yes / No booking waits on /monetize",
         "what-time": "named a day with no hour → asked the hour",
         "asked-when": "cannot do the time → asked which one works; the tenant was told",
         taken: "says the home is taken → the tenant was told",

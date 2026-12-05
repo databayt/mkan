@@ -11,6 +11,8 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { askAvailabilityFor } from "./availability";
 import { createBrokerHome } from "./broker-home";
+import { keepPickTime } from "./pick-time";
+import { parseWebTime } from "./pick-time-pure";
 import { optInDemand } from "./demand";
 import { normalisePhone } from "./demand-pure";
 import { ownedBy, requireProfile } from "./profile";
@@ -44,7 +46,7 @@ export type AskWithNumberResult =
  * then the same pick a WhatsApp digit makes runs (availability.ts askAvailabilityFor): the gate, the
  * broker — or, for the team's numbers and while sends are off, a #mkan card (`checking`).
  */
-export async function askBrokerWithNumber(input: { taskId: string; listingId: number; phone: string }): Promise<AskWithNumberResult> {
+export async function askBrokerWithNumber(input: { taskId: string; listingId: number; phone: string; when?: string }): Promise<AskWithNumberResult> {
   const phone = normalisePhone(String(input.phone ?? ""));
   if (!phone) return { ok: false, error: "phone" };
   const listingId = Number(input.listingId);
@@ -58,6 +60,10 @@ export async function askBrokerWithNumber(input: { taskId: string; listingId: nu
   if (recent >= ASKS_PER_HOUR) return { ok: false, error: "busy" };
   if (!(await optInDemand(task.id, phone))) return { ok: false, error: "missing" };
   const res = await askAvailabilityFor(task.id, listingId);
+  // The time beside the number is optional and never holds up the ask: it is kept on the request just made,
+  // whose message is worded when it goes out (pick-time.ts).
+  const when = parseWebTime(input.when, new Date());
+  if (when && res.ok && (res.asked || res.why === "already")) await keepPickTime(task.id, listingId, when).catch(() => 0);
   await db.agentTask.update({ where: { id: task.id }, data: { updatedAt: new Date() } });
   if (res.why === "busy") return { ok: false, error: "busy" };
   if (!res.ok) return { ok: false, error: "missing" };

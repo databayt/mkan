@@ -47,6 +47,8 @@ export const STALE_YES_MS = 12 * HOUR_MS;
 
 /** The time ask waiting on one broker (WaState `viewing-time:<number>` holds a list of these). */
 export type ViewingTimeAsk = {
+  /** The time was asked at the pick (pick-time.ts): the broker's yes becomes one Yes / No on /monetize. */
+  pick?: boolean;
   taskId: string;
   listingId: number;
   /** The tenant's number, where their side of it goes. */

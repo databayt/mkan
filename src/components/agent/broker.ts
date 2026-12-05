@@ -16,6 +16,7 @@ import "server-only";
  * silent for FALLBACK_AWAKE_HOURS of daytime hands the home to the next one —
  * at most MAX_BROKERS_PER_HOME per home per tenant (broker-rank.ts).
  */
+import { timeToCarry } from "./pick-time-pure";
 import { createHash, randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
@@ -151,7 +152,7 @@ export async function markIntroduced(phone: string, at = new Date()): Promise<vo
  * its answer; `expired` — every request on it timed out while it waited;
  * null — keep the stored text.
  */
-export async function askBodyNow(seed: string, requestIds: string[], to?: string): Promise<{ body: string; intro: boolean; photoUrl: string | null } | "answered" | "expired" | null> {
+export async function askBodyNow(seed: string, requestIds: string[], to?: string): Promise<{ body: string; intro: boolean; photoUrl: string | null; carried: Date | null } | "answered" | "expired" | null> {
   const requests = await db.brokerRequest.findMany({
     where: { id: { in: requestIds } },
     select: { listingId: true, brokerUserId: true, taskId: true, status: true, expiresAt: true, need: true, listing: { select: { title: true, description: true, photoUrls: true, ...HOME_FOR_LINK } } },
@@ -197,9 +198,11 @@ export async function askBodyNow(seed: string, requestIds: string[], to?: string
           .catch(() => [] as string[])
       : [],
   ]);
-  const body = availabilityMessage(homes, seed, { introduce: intro, name: broker?.contactName, lang, need, slots, previous });
+  // A tenant's own time, asked at the pick, replaces the two Mkan proposes.
+  const carried = timeToCarry(open, new Date());
+  const body = availabilityMessage(homes, seed, { introduce: intro, name: broker?.contactName, lang, need, slots: carried ? [{ en: viewingLabel(carried, "en"), rw: viewingLabel(carried, "rw"), fr: viewingLabel(carried, "fr") }] : slots, previous });
   const photoUrl = open.map((q) => q.listing.photoUrls?.[0]).find((u): u is string => !!u && /^https?:\/\//.test(u)) ?? null;
-  return { body, intro, photoUrl };
+  return { body, intro, photoUrl, carried };
 }
 
 /** Enough of a need to tell a broker: a size, a type, a place or a budget. */
@@ -583,6 +586,10 @@ export async function applyAnswer(listingId: number, answer: Answer, brokerPhone
     await db.listing.update({ where: { id: listingId }, data: { lastAvailabilityConfirmedAt: new Date(), lostAt: null, lostReason: null } });
     // An intro needs no person at the viewing (deal-intro.ts posts its own card).
     if (!introduced) await tellViewingRep(tasks, listingId, number);
+  }
+  if (answer === "RENTED") {
+    const { withdrawPickDecision } = await import("./pick-time");
+    await Promise.all(found.map((t) => withdrawPickDecision(t.id, listingId, "the broker said the home is taken").catch(() => false)));
   }
   // A broker's "taken" means the home is lost: out of /find and the TikTok pick for good (it was hidden 30 days).
   if (answer === "RENTED") {
