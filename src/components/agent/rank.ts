@@ -67,6 +67,8 @@ export interface Candidate extends PricedHome {
   adAt?: Date | null;
   /** The best reliability tier among the home's brokers (src/lib/trust/broker-score-pure.ts); null/absent = not rated. */
   brokerTier?: Tier | null;
+  /** Every broker of the home was asked 3+ times in 30 days and answered none (broker-rank.ts silentHomes): listed after homes whose brokers answer. */
+  brokerSilent?: boolean;
 }
 
 /**
@@ -529,6 +531,14 @@ export function scoreCandidate(c: Candidate, r: Requirements, dupes = 0, now = n
   };
 }
 
+/**
+ * Homes from brokers who answer come first (2026-12-05): a stable partition, so the score still orders each side. A home
+ * whose broker has gone silent is listed after them, never hidden — it may be the only fit.
+ */
+export function answeringFirst<T>(ranked: readonly T[], isSilent: (item: T) => boolean): T[] {
+  return [...ranked.filter((x) => !isSilent(x)), ...ranked.filter(isSilent)];
+}
+
 export interface RankResult {
   ranked: Ranked[];
   candidates: number;
@@ -545,7 +555,9 @@ export function rankCandidates(cands: Candidate[], r: Requirements, limit = 6, n
     .map((c) => scoreCandidate(c, r, dupCount.get(c.id) ?? 0, now, median))
     .filter((x): x is Ranked => x !== null)
     .sort((a, b) => b.score - a.score);
+  const silent = new Set(kept.filter((c) => c.brokerSilent && !isFresh(c.confirmedAt, now)).map((c) => c.id));
   const pinned = pin != null ? scored.find((x) => x.id === pin) : undefined;
-  const ranked = pinned ? [pinned, ...scored.filter((x) => x !== pinned)].slice(0, limit) : scored.slice(0, limit);
+  const ordered = answeringFirst(scored, (x) => silent.has(x.id));
+  const ranked = pinned ? [pinned, ...ordered.filter((x) => x !== pinned)].slice(0, limit) : ordered.slice(0, limit);
   return { ranked, candidates: cands.length, duplicatesRemoved: removed, matching: matching.length };
 }

@@ -15,6 +15,7 @@
  * booked — but no step waits for one to type. Pure: the writes are viewing-loop.ts.
  */
 import { firstSendableAt, KIGALI_OFFSET_MS } from "../../../scripts/wa/outbox-pure";
+import { awakeMs } from "./broker-rank";
 import { KIGALI, haversineKm } from "@/lib/geo/rwanda-places";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
 import { greetName } from "./broker-message";
@@ -62,6 +63,8 @@ export type ViewingTimeAsk = {
   tried?: string[];
   /** The next broker was asked at this time. */
   handedOnAt?: string;
+  /** Mkan's person was sent the call card for this silent broker (2026-12-05): once per ask. */
+  repCalledAt?: string;
 };
 export const viewingTimeKey = (phone: string) => `viewing-time:${phone.replace(/\D/g, "")}`;
 
@@ -359,16 +362,77 @@ export const bookingNowMessage = (lang: Lang, label: string, title?: string | nu
 /**
  * After 2 daytime hours of silence the one nudge; 2 more and the home's next broker is asked (up to MAX_TIME_BROKERS);
  * with nobody left, or after TELL_TENANT_AWAKE_HOURS, the tenant hears it is still open; a day older it is dropped.
+ * `callRep` (2026-12-05): Mkan's person has not yet been sent the call card for this ask — at the same 2 hours it is
+ * "call-rep" first; the sweep sends the card and plans again, so the nudge is not delayed.
  */
-export const sweepPlan = (i: { askedAt: Date; chased: boolean; tenantTold: boolean; handedOn?: boolean; awakeMs: number; ageMs: number; inWindow: boolean; stage: ViewingTimeAsk["stage"] }): "chase" | "next-broker" | "tell-tenant" | "drop" | "wait" => {
+export const sweepPlan = (i: { askedAt: Date; chased: boolean; tenantTold: boolean; handedOn?: boolean; awakeMs: number; ageMs: number; inWindow: boolean; stage: ViewingTimeAsk["stage"]; callRep?: boolean }): "call-rep" | "chase" | "next-broker" | "tell-tenant" | "drop" | "wait" => {
   if (i.ageMs >= VIEWING_ASK_TTL_MS) return "drop";
   // Waiting on the tenant's yes to the broker's time: theirs to answer, nothing to chase.
   if (i.stage === "tenant" || !i.inWindow) return "wait";
+  if (i.callRep && i.awakeMs >= CHASE_AWAKE_HOURS * HOUR_MS) return "call-rep";
   if (!i.chased && i.awakeMs >= CHASE_AWAKE_HOURS * HOUR_MS) return "chase";
   if (i.chased && !i.handedOn && i.awakeMs >= NEXT_BROKER_AWAKE_HOURS * HOUR_MS) return "next-broker";
   if (i.chased && !i.tenantTold && i.awakeMs >= TELL_TENANT_AWAKE_HOURS * HOUR_MS) return "tell-tenant";
   return "wait";
 };
+
+// ── the call card: a silent broker, a picked time, and Mkan's person phones (2026-12-05) ──────────
+
+/** A tenant waiting on a home's broker for a viewing at `at` (a time ask, or a pick made before any broker said the home is free). */
+export type RepCallWait = { taskId: string; listingId: number; at: Date };
+
+/**
+ * A tenant's pick of a time, from the chat's own record (AgentEvent `viewing_proposed`, tool `book_viewing`): it
+ * outlives the WaState rows, which the next offer overwrites (12-01..12-04: five picks for K7106, no `wanted` left).
+ */
+export type PickFact = { taskId: string; listingId: number; at: Date; pickedAt: Date };
+
+/**
+ * The picks still waiting on a broker who never said the home is free: the time is ahead, the pick under
+ * VIEWING_ASK_TTL_MS old, not booked. `due`: some tenant on the home has waited CHASE_AWAKE_HOURS of daytime. A home with a
+ * broker's yes is the time ask's (a `viewing-time:` row), so it is left to that. The clock starts at the pick, never at
+ * the ask: K7106's ask was never sent, which is exactly when Mkan's person has to phone.
+ */
+export function silentPicks(picks: readonly PickFact[], opts: { now: Date; answered: ReadonlySet<number>; booked?: ReadonlySet<string> }): { waits: RepCallWait[]; due: Set<number> } {
+  const waits: RepCallWait[] = [];
+  const due = new Set<number>();
+  for (const p of picks) {
+    if (opts.answered.has(p.listingId) || opts.booked?.has(`${p.taskId}:${p.listingId}`)) continue;
+    if (p.at.getTime() <= opts.now.getTime() || opts.now.getTime() - p.pickedAt.getTime() >= VIEWING_ASK_TTL_MS) continue;
+    waits.push({ taskId: p.taskId, listingId: p.listingId, at: p.at });
+    if (awakeMs(p.pickedAt, opts.now) >= CHASE_AWAKE_HOURS * HOUR_MS) due.add(p.listingId);
+  }
+  return { waits, due };
+}
+
+/** One card per home that is due: the soonest time ahead, and how many tenants (distinct chats) wait on the home. */
+export function repCallCards(waits: readonly RepCallWait[], due: ReadonlySet<number>, now: Date): { listingId: number; at: Date; tenants: number }[] {
+  const out: { listingId: number; at: Date; tenants: number }[] = [];
+  for (const listingId of [...due].sort((a, b) => a - b)) {
+    const mine = waits.filter((w) => w.listingId === listingId && w.at.getTime() > now.getTime());
+    if (mine.length === 0) continue;
+    out.push({ listingId, at: new Date(Math.min(...mine.map((w) => w.at.getTime()))), tenants: new Set(mine.map((w) => w.taskId)).size });
+  }
+  return out;
+}
+
+/** The outbox label of a home's call card: one a Kigali day (`day` = YYYY-MM-DD), the same way book() labels `rep-viewing:`. */
+export const repCallLabel = (listingId: number, day: string) => `rep-call:${listingId}:${day}`;
+
+/**
+ * To Mkan's person: a broker has not answered a time a tenant picked, so he phones. Short English, one home, no
+ * promise. There is no written word that answers for a broker (rep-word-pure.ts), so it ends on "call them".
+ * `why`: `free` — the broker never said if the home is free · `time` — they were asked the time and have not answered.
+ */
+export function repCallMessage(v: { rep: string; title: string; ref: string; broker: { name?: string | null; phone?: string | null; handle?: string | null } | null; en: string; tenants: number; why: "free" | "time" }): string {
+  const who = v.broker ? [v.broker.name?.trim(), v.broker.phone?.trim(), v.broker.handle ? `@${v.broker.handle.replace(/^@/, "")}` : null].filter(Boolean).join(" · ") : "";
+  return [
+    `📞 ${v.rep}, a broker is silent: ${v.title} (${v.ref}).`,
+    `Broker: ${who || "no number on record, check the ad"}`,
+    `Tenant's time: ${v.en} · ${v.tenants} ${v.tenants === 1 ? "tenant waits" : "tenants wait"} on this home.`,
+    `${v.why === "free" ? "They have not said if it is free." : "They have not confirmed the time."} Call them.`,
+  ].join("\n");
+}
 
 /** The next broker of a home to put a time to: not one already tried, at most MAX_TIME_BROKERS in all. */
 export function nextBrokerFor<T extends { phone: string }>(candidates: readonly T[], tried: readonly string[]): T | null {

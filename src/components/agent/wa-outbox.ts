@@ -223,6 +223,14 @@ async function drain(dry: boolean, log: Log, sendsOff: boolean): Promise<{ sent:
     // "no reply" from a broker nobody had asked (2026-11-06). Sends switched off is left to a person.
     if (!dry && row.kind === "BROKER_REQUEST" && row.brokerRequestIds.length && (reason === "stale" || reason === "opted-out")) {
       await db.brokerRequest.updateMany({ where: { id: { in: row.brokerRequestIds }, status: "PENDING", sentAt: null }, data: { expiresAt: new Date() } }).catch(() => {});
+      // Later tenants joined that ask (`joined` rows, nothing sent): they end with it, or they keep a dead ask "open"
+      // for their own 24 h and the next tenant joins it too (listing 7106, 2026-12-01).
+      const asks = await db.brokerRequest.findMany({ where: { id: { in: row.brokerRequestIds } }, select: { listingId: true, brokerUserId: true } }).catch(() => []);
+      if (asks.length) {
+        await db.brokerRequest
+          .updateMany({ where: { OR: asks.map((a) => ({ listingId: a.listingId, brokerUserId: a.brokerUserId })), channel: "joined", status: "PENDING", sentAt: null }, data: { expiresAt: new Date() } })
+          .catch(() => {});
+      }
     }
   }
 

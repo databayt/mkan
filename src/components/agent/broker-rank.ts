@@ -98,6 +98,24 @@ export function brokerTier(s: BrokerSignal): 0 | 1 | 2 {
   return s.held || s.lastTwoSilent ? 1 : 0;
 }
 
+/** Sent asks in the last STATS_DAYS with no answer before a home's broker is a silent one for the tenant's list (2026-12-05). */
+export const SILENT_HOME_ASKS = 3;
+
+/**
+ * Homes whose every broker was asked SILENT_HOME_ASKS+ times in the last STATS_DAYS and answered none: a tenant who
+ * picks one waits on nobody (0 viewings from 33 tenants in 4 days, 12-05). A home with any broker who answers, with no
+ * broker on record (a host's own), or with a broker not asked yet is never silent. `stats` is the sent, non-joined asks
+ * per broker user (broker.ts brokerAnswerRates).
+ */
+export function silentHomes(brokersByHome: ReadonlyMap<number, readonly string[]>, stats: ReadonlyMap<string, { asked: number; answered: number }>): Set<number> {
+  const out = new Set<number>();
+  for (const [home, users] of brokersByHome) {
+    if (users.length === 0) continue;
+    if (users.every((u) => { const s = stats.get(u); return !!s && s.asked >= SILENT_HOME_ASKS && s.answered === 0; })) out.add(home);
+  }
+  return out;
+}
+
 /** The brokers in the order to ask them; ties keep the order they came in (owner first, then oldest ad). */
 export function rankBrokers<T>(items: readonly T[], signal: (item: T) => BrokerSignal, now: Date): T[] {
   return items

@@ -13,7 +13,8 @@ import type { Locale } from "@/components/internationalization/config";
 import type { Requirements } from "./requirements";
 import { HOME_TYPE_PROPERTY, type Candidate, type Ranked } from "./rank";
 import type { ShortlistItem } from "./types";
-import { brokerAnswers } from "./broker";
+import { brokerAnswerRates, brokerAnswers } from "./broker";
+import { silentHomes } from "./broker-rank";
 import { AREAS, boxAround, NEIGHBOURHOOD_RADIUS_KM, neighbourhoodNamed } from "./areas";
 import { scrubTitle } from "@/lib/redact";
 import { bestTier, loadTierBook } from "@/lib/trust/broker-stats";
@@ -175,7 +176,7 @@ type CandidateRow = Prisma.ListingGetPayload<{ select: typeof CANDIDATE_SELECT }
 /** Rows → what ranking reads: homes a broker said are taken drop out, a broker's yes becomes a confirmation. */
 async function toCandidates(rows: CandidateRow[]): Promise<Candidate[]> {
   const answers = await brokerAnswers(rows.map((row) => row.id));
-  const tiers = await tiersFor(rows.map((row) => row.id));
+  const { tiers, silent } = await brokerFactsFor(rows.map((row) => row.id));
   return rows
     .filter((row) => answers.get(row.id)?.status !== "RENTED")
     .map((row) => ({
@@ -218,27 +219,43 @@ async function toCandidates(rows: CandidateRow[]): Promise<Candidate[]> {
     // a confirmation. Only a broker's answer sets this.
     confirmedAt: answers.get(row.id)?.status === "AVAILABLE" ? answers.get(row.id)!.at : null,
     brokerTier: tiers.get(row.id) ?? null,
+    brokerSilent: silent.has(row.id),
   }));
 }
 
-/** The best broker tier per home (a ranking tie-break, never a filter): empty when the read fails. */
-async function tiersFor(ids: number[]): Promise<Map<number, Tier>> {
-  const out = new Map<number, Tier>();
-  if (ids.length === 0) return out;
+/** 30-day answer counts per broker, read once a minute at most: a search loads several pools, each through here. */
+let ratesCache: { at: number; byUser: Map<string, { asked: number; answered: number }> } | null = null;
+async function answerRatesByUser(): Promise<Map<string, { asked: number; answered: number }>> {
+  if (ratesCache && Date.now() - ratesCache.at < 60_000) return ratesCache.byUser;
+  const byUser = new Map((await brokerAnswerRates()).map((r) => [r.brokerUserId, { asked: r.asked, answered: r.answered }]));
+  ratesCache = { at: Date.now(), byUser };
+  return byUser;
+}
+
+/**
+ * What the ranking knows about each home's brokers, from one read of their links: the best tier (a tie-break, never a
+ * filter) and whether every broker has gone silent (a demotion, never a filter). Empty when a read fails.
+ */
+async function brokerFactsFor(ids: number[]): Promise<{ tiers: Map<number, Tier>; silent: Set<number> }> {
+  const tiers = new Map<number, Tier>();
+  let silent = new Set<number>();
+  if (ids.length === 0) return { tiers, silent };
   try {
-    const book = await loadTierBook(db);
-    if (book.byUser.size === 0) return out;
     const links = await db.listingBroker.findMany({ where: { listingId: { in: ids } }, select: { listingId: true, userId: true } });
     const byHome = new Map<number, string[]>();
     for (const l of links) byHome.set(l.listingId, [...(byHome.get(l.listingId) ?? []), l.userId]);
-    for (const [id, users] of byHome) {
-      const t = bestTier(users, book);
-      if (t) out.set(id, t);
+    silent = silentHomes(byHome, await answerRatesByUser().catch(() => new Map()));
+    const book = await loadTierBook(db).catch(() => null);
+    if (book && book.byUser.size > 0) {
+      for (const [id, users] of byHome) {
+        const t = bestTier(users, book);
+        if (t) tiers.set(id, t);
+      }
     }
   } catch {
-    // No tier, no boost.
+    // No tier, no boost; no record, no demotion.
   }
-  return out;
+  return { tiers, silent };
 }
 
 /**

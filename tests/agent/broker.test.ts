@@ -223,6 +223,22 @@ describe("who to ask", () => {
     expect(pickBroker([b("a"), b("b")], new Map([["5:b", req("b", "PENDING", hours(-2), hours(22))]]), now)).toMatchObject({ join: { brokerUserId: "b" } });
   });
 
+  // Listing 7106 (2026-12-01): one ask that was never sent (the outbox dropped it as stale and pulled its expiry
+  // forward) and eight `joined` rows that kept the old expiry. The newest row was a join, so every later tenant
+  // joined an ask nobody would answer, and none of them was told.
+  it("a joined row never keeps a dead ask open: later tenants do not join it", async () => {
+    const { pickBroker, newestPerBroker } = await import("../../src/components/agent/broker");
+    const root = { ...req("a", "PENDING", hours(-6), hours(-0.5)), id: "root", channel: "queued" };
+    const joined = [1, 2, 3].map((n) => ({ ...req("a", "PENDING", hours(-6 + n), hours(18)), id: `j${n}`, taskId: `t${n}`, channel: "joined" }));
+    const recent = newestPerBroker([root, ...joined]);
+    expect(recent.get("5:a")!.id).toBe("root");
+    // Before: the newest row was joined[2] (pending, 18 h left), so pickBroker returned { join }.
+    expect(pickBroker([b("a")], recent, now)).toBeNull();
+    // While the real ask is live, a later tenant still joins it (nothing is sent again).
+    const live = newestPerBroker([{ ...root, expiresAt: hours(18) }, ...joined]);
+    expect(pickBroker([b("a")], live, now)).toMatchObject({ join: { id: "root" } });
+  });
+
   it("never asks the same broker about the same home again the next day (the 10-24..11-01 loop)", async () => {
     const { pickBroker } = await import("../../src/components/agent/broker");
     // One broker, asked 30 h ago, silent: the hourly cron used to ask them again every day for a week.

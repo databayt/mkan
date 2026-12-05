@@ -52,7 +52,7 @@ import "server-only";
  */
 import { db } from "@/lib/db";
 import { scrubTitle } from "@/lib/redact";
-import { ALERT_LABEL, firstSendableAt, inSendWindow, phoneKey } from "../../../scripts/wa/outbox-pure";
+import { ALERT_LABEL, firstSendableAt, inSendWindow, kigaliDay, phoneKey } from "../../../scripts/wa/outbox-pure";
 import { applyAnswer, appendTaskEvent } from "./broker";
 import { askLinkFor } from "./home-path";
 import { takenAckMessage, viewingRep } from "./broker-message";
@@ -80,14 +80,20 @@ import {
   REP_OFF_PREFIX,
   repGapMs,
   readBrokerViewingReply,
+  repCallCards,
+  repCallLabel,
+  repCallMessage,
+  type RepCallWait,
   repBusyMessage,
   repHours,
+  silentPicks,
   slotVerdict,
   STALE_YES_MS,
   sweepPlan,
   type SlotOpts,
   VIEWING_ASK_TTL_MS,
   viewingBookedBrokerMessage,
+  type PickFact,
   viewingChaseMessage,
   viewingCounterAckMessage,
   viewingRepCannotMessage,
@@ -568,15 +574,27 @@ export async function viewingSweep(now = new Date()): Promise<number> {
   const rows = await db.waState.findMany({ where: { key: { startsWith: "viewing-time:" } }, select: { key: true, value: true } });
   let n = 0;
   const moved = new Map<string, ViewingTimeAsk[]>();
+  // Tenants waiting on a silent broker, per home, and the homes whose broker has been silent long enough: one call card each.
+  const waits: RepCallWait[] = [];
+  const due = new Set<number>();
   for (const row of rows) {
     const phone = row.key.slice("viewing-time:".length);
     const list = (Array.isArray(row.value) ? row.value : []) as unknown as ViewingTimeAsk[];
     const next: ViewingTimeAsk[] = [];
-    for (const ask of list) {
+    for (const original of list) {
+      let ask = original;
       if (!ask?.askedAt) continue;
       const asked = new Date(ask.askedAt);
-      let plan = sweepPlan({ askedAt: asked, chased: !!ask.chasedAt, tenantTold: !!ask.tenantToldAt, handedOn: !!ask.tenantToldAt, awakeMs: awakeMs(asked, now), ageMs: now.getTime() - asked.getTime(), inWindow: inSendWindow(now), stage: ask.stage });
+      const facts = { askedAt: asked, chased: !!ask.chasedAt, tenantTold: !!ask.tenantToldAt, handedOn: !!ask.tenantToldAt, awakeMs: awakeMs(asked, now), ageMs: now.getTime() - asked.getTime(), inWindow: inSendWindow(now), stage: ask.stage };
+      let plan = sweepPlan({ ...facts, callRep: !ask.repCalledAt });
       if (plan === "drop") continue;
+      if (ask.stage !== "tenant" && Number.isFinite(Date.parse(ask.at))) waits.push({ taskId: ask.taskId, listingId: ask.listingId, at: new Date(ask.at) });
+      if (plan === "call-rep") {
+        // The card goes out below, one per home; the nudge to the broker is planned next, in this same pass.
+        due.add(ask.listingId);
+        ask = { ...ask, repCalledAt: now.toISOString() };
+        plan = sweepPlan(facts);
+      }
       if (plan === "chase") {
         const broker = await db.broker.findFirst({ where: { phones: { hasSome: variants(phone) } }, select: { id: true, contactName: true, preferredLanguage: true, optOut: true } }).catch(() => null);
         if (!broker?.optOut) {
@@ -618,7 +636,73 @@ export async function viewingSweep(now = new Date()): Promise<number> {
     for (const a of asks) list = withAsk(list, a);
     await savePending(phone, list);
   }
+  const silent = await silentPickWaits(now).catch((err) => { console.warn(`[viewing] silent picks: ${(err as Error).message}`); return null; });
+  if (silent) {
+    waits.push(...silent.waits);
+    for (const id of silent.due) due.add(id);
+  }
+  n += await callRepCards(waits, due, silent?.free ?? new Set(), now).catch((err) => { console.warn(`[viewing] call card: ${(err as Error).message}`); return 0; });
   return n;
+}
+
+/**
+ * Picks made before any broker said the home is free (the availability ask is out, or never left): read from the
+ * chat's own `viewing_proposed` events, since the viewing-ask row is overwritten by the next offer. A home with a broker's
+ * yes is the `viewing-time:` rows' business, so it is left out. Only real tenants (the same gate as any ask).
+ */
+async function silentPickWaits(now: Date): Promise<{ waits: RepCallWait[]; due: Set<number>; free: Set<number> }> {
+  const events = await db.agentEvent.findMany({
+    where: { kind: "viewing_proposed", createdAt: { gte: new Date(now.getTime() - VIEWING_ASK_TTL_MS) }, payload: { path: ["tool"], equals: "book_viewing" } },
+    select: { taskId: true, createdAt: true, payload: true },
+  });
+  const picks: PickFact[] = [];
+  for (const e of events) {
+    const p = e.payload as { listingId?: number; at?: string } | null;
+    const at = p?.at ? new Date(p.at) : null;
+    if (!p?.listingId || !at || Number.isNaN(at.getTime())) continue;
+    picks.push({ taskId: e.taskId, listingId: p.listingId, at, pickedAt: e.createdAt });
+  }
+  if (picks.length === 0) return { waits: [], due: new Set(), free: new Set() };
+  const homes = [...new Set(picks.map((p) => p.listingId))];
+  const tasks = [...new Set(picks.map((p) => p.taskId))];
+  const [yes, visits, gates] = await Promise.all([
+    db.brokerRequest.findMany({ where: { listingId: { in: homes }, status: "AVAILABLE", respondedAt: { not: null } }, select: { listingId: true } }),
+    db.listingVisit.findMany({ where: { taskId: { in: tasks }, listingId: { in: homes }, outcome: "Scheduled" }, select: { taskId: true, listingId: true } }),
+    Promise.all(tasks.map(async (t) => [t, !!(await gateForTask(t).catch(() => null))?.ok] as const)),
+  ]);
+  const real = new Set(gates.filter(([, ok]) => ok).map(([t]) => t));
+  const { waits, due } = silentPicks(
+    picks.filter((p) => real.has(p.taskId)),
+    { now, answered: new Set(yes.map((y) => y.listingId)), booked: new Set(visits.map((v) => `${v.taskId}:${v.listingId}`)) },
+  );
+  return { waits, due, free: new Set(waits.map((w) => w.listingId)) };
+}
+
+/**
+ * One WhatsApp to Mkan's person (MKAN_REP_WHATSAPP) per silent home per Kigali day, with the broker to phone. Deduped by its
+ * label the way `rep-viewing:` is, but by lookup too: sendMessages does not refuse a repeated label. Returns the cards sent.
+ * `free`: homes where the broker never said the home is free (the other kind is a time ask nobody confirmed).
+ */
+async function callRepCards(waits: RepCallWait[], due: Set<number>, free: ReadonlySet<number>, now: Date): Promise<number> {
+  const repPhone = process.env.MKAN_REP_WHATSAPP?.trim();
+  const cards = repCallCards(waits, due, now);
+  if (!repPhone || cards.length === 0) return 0;
+  const day = kigaliDay(now);
+  const rep = viewingRep();
+  const byHome = await import("./broker").then((m) => m.brokersFor(cards.map((c) => c.listingId), now)).catch(() => new Map());
+  let sent = 0;
+  for (const card of cards) {
+    const label = repCallLabel(card.listingId, day);
+    if (await db.outboundMessage.findFirst({ where: { label }, select: { id: true } })) continue;
+    const link = byHome.get(card.listingId)?.[0];
+    const person = link ? await db.broker.findFirst({ where: { userId: link.userId }, select: { contactName: true, name: true } }).catch(() => null) : null;
+    const title = scrubTitle((await db.listing.findUnique({ where: { id: card.listingId }, select: { title: true } }).catch(() => null))?.title) || `K${card.listingId}`;
+    const handle = link?.user.sourceHostId?.startsWith("tiktok:") ? link.user.sourceHostId.slice(7) : null;
+    const body = repCallMessage({ rep, title, ref: `K${card.listingId}`, broker: link ? { name: person?.contactName ?? person?.name, phone: link.user.phoneNumber, handle } : null, en: viewingLabel(card.at, "en"), tenants: card.tenants, why: free.has(card.listingId) ? "free" : "time" });
+    await sendMessages([{ kind: "TENANT_ALERT", to: plus(repPhone), body, label }], `Silent broker → ${rep} (home #${card.listingId})`).catch(() => {});
+    sent += 1;
+  }
+  return sent;
 }
 
 /**

@@ -205,8 +205,8 @@ export async function askBodyNow(seed: string, requestIds: string[], to?: string
 /** Enough of a need to tell a broker: a size, a type, a place or a budget. */
 const hasNeed = (r: Requirements) => r.bedrooms != null || !!r.homeType || !!r.district || !!r.neighbourhood || !!r.maxPrice;
 
-type RecentRequest = { id: string; listingId: number; brokerUserId: string; status: string; expiresAt: Date; taskId: string | null; createdAt: Date };
-const RECENT_SELECT = { id: true, listingId: true, brokerUserId: true, status: true, expiresAt: true, taskId: true, createdAt: true } as const;
+export type RecentRequest = { id: string; listingId: number; brokerUserId: string; status: string; expiresAt: Date; taskId: string | null; createdAt: Date; channel?: string | null };
+const RECENT_SELECT = { id: true, listingId: true, brokerUserId: true, status: true, expiresAt: true, taskId: true, createdAt: true, channel: true } as const;
 
 /** Phones are stored "+250…" on users and as given on outbox rows. */
 const phoneVariants = (phones: string[]) => [...new Set(phones.map(phoneKey).filter(Boolean).flatMap((k) => [`+${k}`, k]))];
@@ -319,10 +319,19 @@ export async function brokerAnswerRates(now = new Date(), days = 30): Promise<{ 
   return [...answerStats(rows, now)].map(([brokerUserId, s]) => ({ brokerUserId, asked: s.asked, answered: s.answered }));
 }
 
-/** The newest request per (home, broker). */
-function newestPerBroker(rows: RecentRequest[]): Map<string, RecentRequest> {
+/**
+ * The newest ask per (home, broker). A later tenant's `joined` row is not an ask: it carries the question on but
+ * can outlive it. Listing 7106 (2026-12-01): its one ask was never sent, the outbox dropped it as stale and
+ * pulled its expiry forward, but the joined rows kept the old expiry and, being newest, were what the next
+ * tenants joined — for six more hours, on an ask nobody would answer. The newest real ask decides; a joined row
+ * stands in only when no ask of the window is left.
+ */
+export function newestPerBroker(rows: RecentRequest[]): Map<string, RecentRequest> {
   const recent = new Map<string, RecentRequest>();
-  for (const q of [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())) if (!recent.has(`${q.listingId}:${q.brokerUserId}`)) recent.set(`${q.listingId}:${q.brokerUserId}`, q);
+  const key = (q: RecentRequest) => `${q.listingId}:${q.brokerUserId}`;
+  const newestFirst = [...rows].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  for (const q of newestFirst) if (!recent.has(key(q)) && q.channel !== "joined") recent.set(key(q), q);
+  for (const q of newestFirst) if (!recent.has(key(q))) recent.set(key(q), q);
   return recent;
 }
 
