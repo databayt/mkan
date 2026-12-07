@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { captionV2, refInText, tagsV3, tagsV3On, type PostRow } from '../../scripts/crm/tiktok-post-pure';
+import { FOLLOW_ASK_V2, captionMarks, captionV2, followAskOn, refInText, tagsV3, tagsV3On, type PostRow } from '../../scripts/crm/tiktok-post-pure';
 import { reserveCode } from '../../scripts/crm/tiktok-short-code-pure';
 import { CARD, CARD_V3, SAFE, cardLines, cardLinesV3, cardTint, cardStale, cardTintV3, cardV3On, formatRwfShort, glassGraph, inkContrast, quantile } from '../../scripts/crm/tiktok-v2-pure';
 import { loadFont, textShape } from '../../scripts/crm/tiktok-v3-text';
@@ -135,6 +135,22 @@ describe('flags are off unless set, and read each time', () => {
       ['2-bedroom villa, KIMIHURURA, RWF 300,000 a month', 'WhatsApp +250 780 984 777 and send K6972', 'Video: @somebroker', '#kigali #houseforrent'].join('\n'),
     );
     expect(captionV2(row(), '+250 780 984 777')).toBe(captionV2(row(), '+250 780 984 777', { tags: false }));
+  });
+});
+
+describe('captionV2 follow ask — lever 4', () => {
+  it('is off unless TIKTOK_FOLLOW_ASK=1', () => {
+    expect(followAskOn({})).toBe(false);
+    expect(followAskOn({ TIKTOK_FOLLOW_ASK: '1' })).toBe(true);
+  });
+  it('adds one line under the WhatsApp line, which stays second, and is read back from the live caption', () => {
+    const c = captionV2(row(), '+250 780 984 777', { short: 72, tags: false, follow: true });
+    expect(c.split('\n')[1]).toBe('WhatsApp +250 780 984 777 and send 72');
+    expect(c.split('\n')[2]).toBe(FOLLOW_ASK_V2);
+    expect(captionMarks(c)).toEqual({ askFollow: true, waLine: 2 });
+    // TikTok returns the description on one line: the code still reads.
+    expect(refInText(captionV2(row(), '+250 780 984 777', { follow: true }).replace(/\n/g, ' '))).toBe('K6972');
+    expect(captionMarks(captionV2(row(), '+250 780 984 777', { follow: false })).askFollow).toBe(false);
   });
 });
 

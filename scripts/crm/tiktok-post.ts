@@ -71,6 +71,7 @@ import {
   captionV2,
   formatV2On,
   asksForFollow,
+  followAskOn,
   captionMarks,
   parseStudioMetrics,
   interactionRate,
@@ -422,7 +423,8 @@ async function pick(): Promise<PostRow[]> {
   // Lever 4: alternate the follow ask by post number (homes the ledger already holds + index).
   const posted = Object.keys(ledger).length;
   picked.forEach((r, i) => {
-    r.askFollow = asksForFollow(posted + i);
+    // With the v2 follow line on, every post asks: the stored tag says what the caption will say.
+    r.askFollow = (formatV2On() && followAskOn()) || asksForFollow(posted + i);
   });
   // One row per home attempt: the page counts featured → enhanced → posted from these.
   for (const r of picked) {

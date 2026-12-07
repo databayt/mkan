@@ -597,7 +597,7 @@ export const formatV2On = (env: Record<string, string | undefined> = process.env
  * searches, the WhatsApp line second (lever 8 — it shows before "more"), the broker's credit, two tags.
  * "send K6527" stays bare: refInText reads it without the quotes.
  */
-export function captionV2(r: PostRow, whatsapp: string, opts: { short?: number | null; tags?: boolean } = {}): string {
+export function captionV2(r: PostRow, whatsapp: string, opts: { short?: number | null; tags?: boolean; follow?: boolean } = {}): string {
   const beds = r.bedrooms ? `${r.bedrooms}-bedroom ` : '';
   const place = r.area?.trim() || r.district?.trim() || 'Kigali';
   const broker = brokerHandle(r.hostSourceId);
@@ -605,11 +605,20 @@ export function captionV2(r: PostRow, whatsapp: string, opts: { short?: number |
     `${beds}${kindEn(r)}, ${place}, ${formatRwf(r.priceMonth ?? 0)} a month`,
     // Lever 14: the 2-digit number when one was reserved for this home (the K code stays its identity everywhere else).
     `WhatsApp ${whatsapp} and send ${opts.short != null ? opts.short : refOf(r)}`,
+    ...((opts.follow ?? followAskOn()) ? [FOLLOW_ASK_V2] : []),
     // The broker agreed to reposts with their name on them: credited here.
     ...(broker ? [`Video: @${broker}`] : []),
     (opts.tags ?? tagsV3On()) ? tagsV3(r).join(' ') : '#kigali #houseforrent',
   ].join('\n');
 }
+
+/**
+ * Lever 4 again (2026-12-07): the v2 caption dropped the follow line, and follow rate is the page's weakest number.
+ * On EVERY post while on (Studio gives no per-post followers, so two arms could never be judged). OFF unless
+ * TIKTOK_FOLLOW_ASK=1. captionMarks reads askFollow back from these words.
+ */
+export const followAskOn = (env: Record<string, string | undefined> = process.env): boolean => env.TIKTOK_FOLLOW_ASK === '1';
+export const FOLLOW_ASK_V2 = 'Follow for new Kigali homes every day';
 
 /** Lever 13 switch: the wider hashtag set. OFF unless TIKTOK_TAGS_V3=1. */
 export const tagsV3On = (env: Record<string, string | undefined> = process.env): boolean => env.TIKTOK_TAGS_V3 === '1';
