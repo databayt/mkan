@@ -34,7 +34,7 @@ fi
 lane_own "$LOCK"
 cd "$REPO" || exit 0
 wait_ready 600 || { lane_end defer "$(lane_not_ready)"; exit 0; }
-vault_ready || { lane_end fail "the session-vault Chrome (:9222) hangs every CDP attach, even after a restart"; echo "⚠️ The session-vault Chrome is stuck — restart it: launchctl kickstart -k gui/$(id -u)/com.databayt.chrome-session"; exit 0; }
+vault_ready || { lane_end fail "the session-vault Chrome (:9222) cannot open a tab — $VAULT_ERROR"; echo "⚠️ The Maps lane cannot use the session-vault Chrome (:9222): $VAULT_ERROR"; exit 0; }
 echo "── $(date '+%Y-%m-%d %H:%M:%S') hermes cron (detached) ──" >>"$LOGDIR/sweep.log"
 /usr/bin/caffeinate -i pnpm -s crm:agencies --limit "$LIMIT" >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log"
 code=$?

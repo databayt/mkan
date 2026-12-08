@@ -94,19 +94,26 @@ wait_ready() {
 # The name before 11-02's gate; copies installed earlier still call it.
 wait_online() { wait_ready "$@"; }
 
-# The session-vault Chrome (:9222, launchd com.databayt.chrome-session) that the TikTok sweep, the
-# uploads, the stats and the Maps lane drive. It can answer HTTP yet hang every CDP attach; then
-# restart it once (same profile, logins kept) and check again. Returns 1 when it stays unusable.
+# The session-vault Chrome (:9222, launchd com.databayt.chrome-session) that the Maps lane drives.
+# The check opens, uses and closes one tab, as the lane itself does. Nothing listening: start it
+# (hidden). A running one is never restarted — it is Abdout's own browser. (The old
+# `kickstart -k` only bounced the launchd runner anyway: Chrome kept its PID.) Returns 1 when it
+# is unusable, with the reason in VAULT_ERROR.
 vault_ready() {
-  node "$REPO/scripts/crm/vault-check.mjs" 2>>"${LOGDIR:-/tmp}/vault.log" && return 0
-  echo "$(date '+%F %T') vault Chrome unreachable over CDP — restarting it" >>"${LOGDIR:-/tmp}/vault.log"
-  launchctl kickstart -k "gui/$(id -u)/com.databayt.chrome-session" 2>/dev/null
-  for _ in $(seq 1 30); do curl -s -m 2 http://127.0.0.1:9222/json/version >/dev/null && break; sleep 2; done
-  node "$REPO/scripts/crm/vault-check.mjs" 2>>"${LOGDIR:-/tmp}/vault.log"
+  local log="${LOGDIR:-/tmp}/vault.log" _
+  if ! curl -s -m 5 -o /dev/null http://127.0.0.1:9222/json/version; then
+    echo "$(date '+%F %T') vault Chrome is not running — starting it" >>"$log"
+    launchctl kickstart "gui/$(id -u)/com.databayt.chrome-session" 2>/dev/null
+    for _ in $(seq 1 30); do curl -s -m 2 -o /dev/null http://127.0.0.1:9222/json/version && break; sleep 2; done
+  fi
+  VAULT_ERROR=$("$REPO/node_modules/.bin/tsx" "$REPO/scripts/crm/vault-tab-check.ts" 2>&1) && return 0
+  VAULT_ERROR=$(printf '%s\n' "$VAULT_ERROR" | tail -n 1 | cut -c1-160)
+  echo "$(date '+%F %T') $VAULT_ERROR" >>"$log"
+  return 1
 }
 
 # The TikTok jobs' own headless Chrome (:9223, launchd com.databayt.tiktok-chrome) since 11-30.
-# The same CDP check as the vault; a hung one is restarted once. It never touches the vault (:9222):
+# A Playwright attach, as those jobs make; a hung one is restarted once. It never touches the vault (:9222):
 # that is Abdout's own browser, and restarting it closed his tabs while the TikTok lanes checked it.
 tiktok_ready() {
   TIKTOK_CDP_URL=http://127.0.0.1:9223 node "$REPO/scripts/crm/vault-check.mjs" 2>>"${LOGDIR:-/tmp}/tiktok-chrome.log" && return 0

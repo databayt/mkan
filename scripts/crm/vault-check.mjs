@@ -1,6 +1,7 @@
-// Can a Playwright client attach to the session-vault Chrome (:9222)? Exit 0 yes, 1 no.
-// It can answer HTTP and still hang every CDP attach (11-05: a Gemini-in-Chrome panel target
-// stalled it; the 18:00 sweep and its re-run both timed out). lane.sh vault_ready restarts it.
+// Can a Playwright client attach to a Chrome over CDP? Exit 0 yes, 1 no. lane.sh tiktok_ready
+// points it at the TikTok Chrome (:9223) with TIKTOK_CDP_URL. A Chrome can answer HTTP and still
+// hang every attach (11-05: a Gemini-in-Chrome panel target stalled it).
+// The Maps lane does not use Playwright; its check is vault-tab-check.ts.
 import { createRequire } from 'node:module';
 const require = createRequire(new URL('../../package.json', import.meta.url));
 const { chromium } = require('playwright');
