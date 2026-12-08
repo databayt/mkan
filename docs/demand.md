@@ -210,7 +210,7 @@ inbound is **33 people a week against 23**, over the floor of 7. The falling sid
 
 - **Why this one:** /k home pages are the most visited door (32 people this week, 9 tapped WhatsApp) and had no
   way to pass a home on. Lever 8 said "after the first viewings"; this is its form that needs no viewing, no
-  message from Mkan and no one's time. It aims at the web side.
+  message from Mkan and no one's time. It brings friends to the web page; the ones who write do it on WhatsApp.
 - **What:** a "Send this home to a friend" button on every free home's /k page (en, ar, rw). The link is
   `/{lang}/k/K<code>?s=ref-k`.
 - **Baseline:** 0 people, 0 visits from `ref-k` (it did not exist). /k visitors: 32 a week.
@@ -220,7 +220,10 @@ inbound is **33 people a week against 23**, over the floor of 7. The falling sid
     here as `chat_open`, because web people are all listed as `web`);
   - share taps: `SiteSignal` rows with `kind = 'share'` (a tap, not proof it was sent).
 - **Guess:** 0–2 people a week. The pool is small.
-- **Judge:** the first Sunday at least 7 days after the deploy. **Keep** if any friend arrived (a `ref-k`
-  person, or a `ref-k` visit from a browser that did not tap share that day; visitor ids change daily). **Move the button up** if there are no share taps but /k still has
-  visitors. **Kill** after two weeks with share taps and no friend.
-- A friend who already visited Mkan in the last 30 days keeps their first source, so they are not counted.
+- **Judge:** the first Sunday at least 7 days after the deploy. Sunday's message shows only the people; visits
+  and share taps need a direct query of `SiteSignal`.
+  - **Keep** if one real `ref-k` person arrived (a team test does not count).
+  - **Move the button up** if there are no share taps but /k still has visitors.
+  - **Kill** after two weeks with share taps and no person.
+- A friend whose first visit in the last 30 days came from a marker or another site keeps that source, so they
+  are not counted.

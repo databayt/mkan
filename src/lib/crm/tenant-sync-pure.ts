@@ -20,6 +20,7 @@ const SOURCE_OF: Record<string, (typeof TENANT_SOURCES)[number]> = {
   web: "WEB",
   whatsapp: "WHATSAPP",
   referral: "REFERRAL",
+  "ref-k": "REFERRAL",
   organic: "ORGANIC",
 };
 const LANGS = ["EN", "AR", "RW", "FR", "SW"];
