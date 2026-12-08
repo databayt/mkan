@@ -61,7 +61,7 @@ function send(payload: string): void {
  * mirror src/lib/analytics/signals.ts (kept as strings here so this file stays free of server imports).
  * The source is the visitor's first touch (source.ts) — a `?s=` marker or the referrer.
  */
-export type SignalKind = "visit" | "wa_tap" | "chat_open";
+export type SignalKind = "visit" | "wa_tap" | "chat_open" | "share";
 export type SignalPlace = "home" | "find" | "today" | "tt" | "k" | "listing" | "bubble" | "sheet";
 
 export function trackSignal(kind: SignalKind, place: SignalPlace): void {

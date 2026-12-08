@@ -8,6 +8,7 @@
  * a numbered option with its digit: `readPick` turns that back into words the
  * agent's readers already understand, or into "check home N".
  */
+import { FRIEND_SOURCE } from "@/lib/analytics/source";
 import { districtName } from "@/lib/geo/rwanda-places";
 import { KIGALI_ZONE_BY_SLUG, zoneLabel, zoneNamed } from "@/lib/geo/kigali-zones";
 import { forTenant } from "./home-path";
@@ -272,14 +273,15 @@ const TIKTOK_WORDS_RE =
 
 /**
  * The marker first (a /tt message is that page whatever else it carries); then a code with the /k page's mark is that page; a code carried with a web chat's `ref:` is /find;
- * then an ` s:<marker>` the site appended (the link that brought the person); a bare code is what a TikTok
+ * then an ` s:<marker>` the site appended (the link that brought the person; a friend's `ref-k` beats the /k mark); a bare code is what a TikTok
  * caption asks viewers to send. No code: TikTok when the words say so, else organic.
  */
 export function refSourceOf(text: string, webRef: string | null): RefSource {
   if (/\btiktok_bio\b/i.test(text)) return "tiktok_bio";
   if (/\bmkan_today\b/i.test(text)) return "today";
   const hasCode = readHomeRef(text) != null;
-  if (hasCode && /\bmkan\.sd\b/i.test(text)) return "k_page";
+  // The /k page's mark, unless a friend sent them there: that is the referral's person (2026-12-08).
+  if (hasCode && /\bmkan\.sd\b/i.test(text)) return readShareMarker(text) === FRIEND_SOURCE ? FRIEND_SOURCE : "k_page";
   if (webRef) return "web";
   // A share marker beats the guesses below, never the page markers above (2026-11-16).
   const shared = readShareMarker(text);

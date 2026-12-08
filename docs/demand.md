@@ -186,3 +186,41 @@ The /monetize ladder marks it as "next" now, so the move is ready when this one 
 - **No bought followers, no spam in groups.** One useful post a day per group, the way a member would.
 - **No paid reach before an organic post shows it works** (lever 9's rule).
 - **Never stop the TikTok house posting.** Only the count is tuned. The other video kinds come on top.
+
+## 9. Experiments
+
+One at a time. Each has its marker, its baseline and the rule that judges it.
+
+**Reading on 2026-12-08** (the 7 days to that day, against the 7 before). The top of this doc is out of date:
+inbound is **33 people a week against 23**, over the floor of 7. The falling side is the web.
+
+| | This week | Week before |
+| --- | --- | --- |
+| New people, web | 4 | 9 |
+| New people, WhatsApp | 29 | 14 |
+| Web visitors → opened the chat | 32 → 3 | 33 → 7 |
+| WhatsApp taps (people) | 9 | 5 |
+| TikTok views | 4,360 | 5,191 |
+
+- **Last week's experiment:** none was written here, and no `?s=` marker brought anyone, so there is nothing to
+  judge. This week's sources are `organic`, `tiktok`, `k_page` and `web` only.
+- The funnel's bottleneck after arrival is now **booked** (viewings), not inbound.
+
+### E1 · Send a home to a friend — `?s=ref-k` (lever 8, started 2026-12-08)
+
+- **Why this one:** /k home pages are the most visited door (32 people this week, 9 tapped WhatsApp) and had no
+  way to pass a home on. Lever 8 said "after the first viewings"; this is its form that needs no viewing, no
+  message from Mkan and no one's time. It aims at the web side.
+- **What:** a "Send this home to a friend" button on every free home's /k page (en, ar, rw). The link is
+  `/{lang}/k/K<code>?s=ref-k`.
+- **Baseline:** 0 people, 0 visits from `ref-k` (it did not exist). /k visitors: 32 a week.
+- **Counted as:**
+  - people: source `ref-k` in this week's WhatsApp sources (it counts over the /k page's `k_page` mark);
+  - friends who visited: `SiteSignal` rows with `source = 'ref-k'` (a friend who chats on the web instead shows
+    here as `chat_open`, because web people are all listed as `web`);
+  - share taps: `SiteSignal` rows with `kind = 'share'` (a tap, not proof it was sent).
+- **Guess:** 0–2 people a week. The pool is small.
+- **Judge:** the first Sunday at least 7 days after the deploy. **Keep** if any friend arrived (a `ref-k`
+  person, or a `ref-k` visit from a browser that did not tap share that day; visitor ids change daily). **Move the button up** if there are no share taps but /k still has
+  visitors. **Kill** after two weeks with share taps and no friend.
+- A friend who already visited Mkan in the last 30 days keeps their first source, so they are not counted.

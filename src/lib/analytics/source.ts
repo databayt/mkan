@@ -13,6 +13,15 @@ export const SOURCE_MAX_AGE = 30 * 24 * 3600;
 
 const MARKER_RE = /^[a-z0-9_-]{1,32}$/;
 
+/**
+ * "Send this home to a friend" on /k (inbound experiment, 2026-12-08; docs/demand.md): the shared link's
+ * marker. It names a person who sent a person, so on WhatsApp it counts over the /k page's own mark.
+ */
+export const FRIEND_SOURCE = "ref-k";
+
+/** The link a visitor sends a friend: the home's page with the friend marker, nothing else from their visit. */
+export const friendLink = (origin: string, lang: string, code: string): string => `${origin}/${lang}/k/${encodeURIComponent(code)}?s=${FRIEND_SOURCE}`;
+
 /** A source marker as the route stores it: lowercase, [a-z0-9-_], 1 to 32 characters; else null. */
 export function sanitizeSource(raw: unknown): string | null {
   if (typeof raw !== "string") return null;

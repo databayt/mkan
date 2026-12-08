@@ -8,12 +8,12 @@ import { kigaliDayOf } from "@/lib/monetize/inbound-pure";
 
 /**
  * People upstream of a chat (2026-11-16): per Kigali day, how many distinct visitors visited, tapped a
- * WhatsApp button, or opened the chat, and from where. Same shape as recordListingEvent: one row per
+ * WhatsApp button, opened the chat, or tapped "send to a friend", and from where. Same shape as recordListingEvent: one row per
  * (day, kind, place, visitor), later events only raise `hits`, so counts are people not refreshes.
  * Never throws: analytics must not break the page it measures.
  */
 
-export const SIGNAL_KINDS = ["visit", "wa_tap", "chat_open"] as const;
+export const SIGNAL_KINDS = ["visit", "wa_tap", "chat_open", "share"] as const;
 export type SignalKind = (typeof SIGNAL_KINDS)[number];
 
 export const SIGNAL_PLACES = ["home", "find", "today", "tt", "k", "listing", "bubble", "sheet"] as const;

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import en from "@/components/internationalization/en.json";
 import ar from "@/components/internationalization/ar.json";
 import { aboutHomes, askAroundText, asksForHome, botText, checkText, firstMessageKind, formatWhatsApp, isBareYes, isFresh, isThanks, K_PAGE_MARK, TIKTOK_BIO_MARK, onlyGreetedSoFar, personAfterHello, pickInWords, readHomeRef, readPick, readRef, readShareMarker, refSourceOf, withoutShareMarker, saysYes, shownHomes, thanksText, waLang, wantsPerson, whichOneText, type WaDict } from "@/components/agent/whatsapp-format";
+import { friendLink, sourceOfVisit, withSourceMarker } from "@/lib/analytics/source";
 import type { AgentMessage, AgentTaskView, ShortlistItem } from "@/components/agent/types";
 
 const dict = (d: typeof en): WaDict => d.agent as unknown as WaDict;
@@ -353,6 +354,20 @@ describe("the chat keeps its language on a message that has none (2026-11-06)", 
     expect(waLang("I want 2 bedrooms in Remera", "ar")).toBe("en");
     expect(waLang("أريد شقة في كيميهورورا", "en")).toBe("ar");
     expect(waLang("ndashaka inzu", "en")).toBe("rw");
+  });
+});
+
+describe("refSourceOf — a friend's link to a home (ref-k, 2026-12-08)", () => {
+  const link = new URL(friendLink("https://www.mkan.sd", "en", "K5808"));
+  it("the shared link's marker survives to the chat, over the /k page's mark", () => {
+    const source = sourceOfVisit({ search: link.search });
+    const href = withSourceMarker(`https://wa.me/250000000000?text=${encodeURIComponent(`Check K5808 for me ${K_PAGE_MARK}`)}`, source);
+    expect(link.pathname).toBe("/en/k/K5808");
+    expect(refSourceOf(new URL(href).searchParams.get("text")!, null)).toBe("ref-k");
+  });
+  it("any other first touch on /k still counts as the page", () => {
+    expect(refSourceOf(`Check K5808 for me ${K_PAGE_MARK} s:tiktok`, null)).toBe("k_page");
+    expect(refSourceOf(`Check K5808 for me ${K_PAGE_MARK} s:other`, null)).toBe("k_page");
   });
 });
 
