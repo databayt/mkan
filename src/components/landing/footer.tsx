@@ -11,6 +11,7 @@ import {
 } from "@/components/atom/icons";
 import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
+import { CompanyLine } from "@/components/atom/company-line";
 
 const FooterSection = () => {
   const dict = useDictionary();
@@ -84,6 +85,7 @@ const FooterSection = () => {
           <Link href="/cookies">{dict.landing?.footer?.cookiePolicy ?? "Cookie Policy"}</Link>
           <ReportIssue />
         </div>
+        <CompanyLine className="mt-3 text-center" />
       </div>
     </footer>
   );

@@ -130,7 +130,7 @@ describe('flags are off unless set, and read each time', () => {
     expect(tagsV3On({ TIKTOK_TAGS_V3: '1' })).toBe(true);
   });
   it('with no flag the v2 card lines and caption are what they were', () => {
-    expect(cardLines(row(), '+250 780 984 777')).toEqual({ price: 'RWF 300,000 / month', home: '2-bedroom villa · Kimihurura', contact: 'WhatsApp +250 780 984 777 · send', code: 'K6972' });
+    expect(cardLines(row(), '+250 780 984 777')).toEqual({ price: 'RWF 300,000 / month', home: '2-bedroom villa · Kimihurura', contact: 'WhatsApp +250 780 984 777 · send', code: 'K6972', company: 'Mkan is a product of Databayt Ltd · TIN 157332933' });
     expect(captionV2(row(), '+250 780 984 777', { tags: false })).toBe(
       ['2-bedroom villa, KIMIHURURA, RWF 300,000 a month', 'WhatsApp +250 780 984 777 and send K6972', 'Video: @somebroker', '#kigali #houseforrent'].join('\n'),
     );

@@ -3031,6 +3031,7 @@
     }
   },
   "siteFooter": {
+    "productOf": "Mkan ni igicuruzwa cya {company} · TIN {tin}",
     "support": "Ubufasha",
     "helpCenter": "Ikigo cy'ubufasha",
     "docs": "Inyandiko",

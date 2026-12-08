@@ -12,6 +12,7 @@
  * (displacementMaps) and the ffmpeg graph that lays it on the moving video (glassGraph). The
  * frosted backdrop is the ONLY blur in v2, and it stays inside the card's own rounded rectangle.
  */
+import { companyLine } from '../../src/lib/company';
 import type { PostRow } from './tiktok-post-pure';
 import { formatRwf, kindEn, refOf } from './tiktok-post-pure';
 
@@ -56,6 +57,9 @@ export const cardV3On = (env: Record<string, string | undefined> = process.env):
 export const cardStale = (meta: { card?: { format?: string } | null } | null | undefined, env: Record<string, string | undefined> = process.env): boolean =>
   Boolean(meta?.card) && (meta?.card?.format === 'v3') !== cardV3On(env);
 
+/** The card's trust line: who is behind Mkan, with the TIN. On unless TIKTOK_COMPANY_LINE=0. */
+export const companyCardLine = (env: Record<string, string | undefined> = process.env): string | null => (env.TIKTOK_COMPANY_LINE === '0' ? null : companyLine());
+
 /** Brand colours (kun brand-kit, production.mkan). */
 export const BRAND = { ink: '#1a2530', canvas: '#faf8f5', accent: '#e05638' } as const;
 
@@ -68,6 +72,8 @@ export interface CardLines {
   contact: string;
   /** "K6527" */
   code: string;
+  /** The trust line along the bottom (companyCardLine); null = switched off */
+  company: string | null;
 }
 
 /** Title-cases a place as people write it ("NYAMIRAMBO" / "nyamirambo" → "Nyamirambo"). */
@@ -90,6 +96,7 @@ export function cardLines(r: PostRow, whatsapp: string, code?: string): CardLine
     home: `${beds}${kind} · ${placeName(where)}`,
     contact: `WhatsApp ${whatsapp} · send`,
     code: code ?? refOf(r),
+    company: companyCardLine(),
   };
 }
 
@@ -116,6 +123,8 @@ export interface CardLinesV3 {
   contact: string | null;
   /** "No. 72" or "K6527", in the accent pill */
   code: string;
+  /** The trust line along the bottom (companyCardLine); null = switched off */
+  company: string | null;
 }
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -134,7 +143,7 @@ export function cardLinesV3(r: PostRow, whatsapp: string, code?: string): CardLi
     r.kitchen ? '1 kitchen' : '',
     r.bathrooms ? plural(r.bathrooms, 'bathroom') : '',
   ].filter(Boolean);
-  return { title, details: facts.join(' · '), price: `${formatRwfShort(r.priceMonth ?? 0)} / mo`, contact: whatsapp ? `WhatsApp ${whatsapp}` : null, code: code ?? refOf(r) };
+  return { title, details: facts.join(' · '), price: `${formatRwfShort(r.priceMonth ?? 0)} / mo`, contact: whatsapp ? `WhatsApp ${whatsapp}` : null, code: code ?? refOf(r), company: companyCardLine() };
 }
 
 /** sRGB 0–255 → relative luminance 0–1 (WCAG). */

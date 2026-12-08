@@ -3031,6 +3031,7 @@
     }
   },
   "siteFooter": {
+    "productOf": "Mkan is a product of {company} · TIN {tin}",
     "support": "Support",
     "helpCenter": "Help Center",
     "docs": "Docs",

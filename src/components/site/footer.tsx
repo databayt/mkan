@@ -4,6 +4,7 @@ import { Globe } from "lucide-react";
 import Link from "next/link";
 import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
+import { CompanyLine } from "@/components/atom/company-line";
 import { PHASE1 } from "@/config/phase-flags";
 
 export default function Footer() {
@@ -82,10 +83,11 @@ export default function Footer() {
       {/* Bottom Bar */}
       <div>
         <div className="layout-container py-6">
+          <CompanyLine className="mb-3" />
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             {/* Left side - Copyright */}
             <div className="flex flex-wrap items-center gap-2 md:gap-4 text-sm text-gray-600">
-              <span>{f.copyright ?? "© 2026 Mkan, Inc."}</span>
+              <span>{f.copyright ?? "© 2026 Mkan"}</span>
               <span className="hidden md:inline">·</span>
               <ReportIssue />
             </div>

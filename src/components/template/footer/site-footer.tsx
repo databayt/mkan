@@ -8,6 +8,7 @@ import { Facebook, Twitter, Instagram } from "@/components/atom/brand-icons";
 import { Button } from "@/components/ui/button";
 import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
+import { CompanyLine } from "@/components/atom/company-line";
 
 export default function SiteFooter() {
 	const dict = useDictionary();
@@ -175,6 +176,7 @@ export default function SiteFooter() {
 
 				{/* Bottom section */}
 				<div className='pt-4 sm:pt-6 px-2 sm:px-6'>
+					<CompanyLine className='mb-3' />
 					<div className='flex flex-col gap-4 sm:gap-6 lg:flex-row justify-between items-start lg:items-center'>
 						{/* Left side - Copyright and legal links */}
 						<div className='flex flex-wrap items-center gap-4 text-sm text-muted-foreground'>

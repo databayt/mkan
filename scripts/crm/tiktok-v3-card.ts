@@ -69,6 +69,7 @@ export async function cardStillsV3(dir: string, lines: CardLinesV3, tint: number
   const price = textShape(fSemi, lines.price, { size: 48, fill: ink, maxW: maxW - 330 });
   const code = textShape(fSemi, lines.code, { size: 30, fill: '#ffffff', maxW: 240 });
   const contact = lines.contact ? textShape(fMed, lines.contact, { size: 28, fill: ink, alpha: 0.66, maxW: 420 }) : null;
+  const company = lines.company ? textShape(fMed, lines.company, { size: 24, fill: ink, alpha: 0.74, maxW }) : null;
   const sign = await francSign(price.cap, ink);
   const signGap = 12;
   const pillH = 56;
@@ -84,12 +85,14 @@ export async function cardStillsV3(dir: string, lines: CardLinesV3, tint: number
 
   // Vertical, by baselines: title, details, then the rent row (sign + price on one baseline, the pill centred on the capitals).
   // The block is centred in the card.
-  const place = (t0: number): { yTitle: number; yDetails: number; yPrice: number; rowTop: number; bottom: number } => {
+  const place = (t0: number): { yTitle: number; yDetails: number; yPrice: number; rowTop: number; yCompany: number; bottom: number } => {
     const yTitle = t0 + title.cap;
     const yDetails = details ? yTitle + 28 + Math.round(details.cap) : yTitle;
     const yPrice = yDetails + 32 + price.cap;
     const rowTop = Math.round(yPrice - price.cap / 2 - pillH / 2);
-    return { yTitle, yDetails, yPrice, rowTop, bottom: rowTop + pillH };
+    const rowEnd = rowTop + pillH;
+    const yCompany = company ? rowEnd + 18 + Math.round(company.cap) : rowEnd;
+    return { yTitle, yDetails, yPrice, rowTop, yCompany, bottom: yCompany };
   };
   const t0 = Math.max(12, Math.round((h - place(0).bottom) / 2));
   const at = place(t0);
@@ -101,6 +104,8 @@ export async function cardStillsV3(dir: string, lines: CardLinesV3, tint: number
     { input: pill, left: padX + maxW - pillW, top: at.rowTop },
   );
   if (contactShown && contact) texts.push({ input: await still(contact), left: padX + contactX, top: Math.round(at.yPrice - price.cap / 2 + contact.cap / 2 - contact.baseline) });
+
+  if (company) texts.push({ input: await still(company), left: padX, top: at.yCompany - company.baseline });
 
   const face = join(dir, 'card-face.png');
   await sharp(glass).composite(texts).png().toFile(face);
@@ -124,7 +129,7 @@ export async function cardStillsV3(dir: string, lines: CardLinesV3, tint: number
   await sharp(Buffer.from(maps.dx), { raw: { width: w, height: h, channels: 1 } }).png().toFile(dx);
   await sharp(Buffer.from(maps.dy), { raw: { width: w, height: h, channels: 1 } }).png().toFile(dy);
 
-  const sizes = { title: title.size, details: details?.size ?? 0, price: price.size, code: code.size };
+  const sizes = { title: title.size, details: details?.size ?? 0, price: price.size, code: code.size, company: company?.size ?? 0 };
   writeFileSync(join(dir, 'card.json'), JSON.stringify({ format: 'v3', lines, tint, sizes, contactShown }, null, 2));
   return { face, mask, shadow, shadowPad, dx, dy, sizes, contactShown };
 }

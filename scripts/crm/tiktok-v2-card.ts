@@ -92,7 +92,7 @@ export async function cardStills(dir: string, lines: CardLines, tint: number, ca
 </svg>`);
 
   const maxW = w - 2 * padX;
-  const price = await line(lines.price, { file: SEMI, face: 'Geist SemiBold', size: 68, color: BRAND.canvas, maxW });
+  const price = await line(lines.price, { file: SEMI, face: 'Geist SemiBold', size: lines.company ? 60 : 68, color: BRAND.canvas, maxW });
   const home = await line(lines.home, { file: MEDIUM, face: 'Geist Medium', size: 42, color: BRAND.canvas, alpha: 0.94, maxW });
   // The code sits in a capsule of the brand's accent at the end of the contact line.
   const code = await line(lines.code, { file: SEMI, face: 'Geist SemiBold', size: 32, color: '#ffffff', maxW: 240 });
@@ -109,15 +109,17 @@ export async function cardStills(dir: string, lines: CardLines, tint: number, ca
   // Rows, top to bottom: price, home, then contact + capsule on one baseline — the free height
   // shared evenly above, between and below, so the card reads as one block whatever the font.
   const rowH = Math.max(capH, contact.h);
-  const gap = Math.max(10, Math.round((h - price.h - home.h - rowH) / 4));
+  const company = lines.company ? await line(lines.company, { file: MEDIUM, face: 'Geist Medium', size: 24, color: BRAND.canvas, alpha: 0.86, maxW }) : null;
+  const gap = Math.max(10, Math.round((h - price.h - home.h - rowH - (company?.h ?? 0)) / (company ? 5 : 4)));
   const yPrice = gap;
   const yHome = yPrice + price.h + Math.round(gap * 0.2);
-  const yRow = h - gap - rowH;
+  const yRow = h - gap - rowH - (company ? company.h + gap : 0);
   const texts: OverlayOptions[] = [];
   for (const [t, x, y] of [
     [price, padX, yPrice],
     [home, padX, yHome],
     [contact, padX, yRow + Math.round((rowH - contact.h) / 2)],
+    ...(company ? [[company, padX, h - gap - company.h] as const] : []),
   ] as const) {
     const s = await softShadow(t.png, t.w, t.h);
     texts.push({ input: s, left: x - 15, top: y - 15 + 2 }, { input: t.png, left: x, top: y });

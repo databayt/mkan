@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
+import { CompanyLine } from "@/components/atom/company-line";
 
 // Minimal legal footer on the mobile hosting surface (menu, Today):
 // "Terms of Service · Privacy Policy" over the © line, centered, 12px.
@@ -38,6 +39,7 @@ export function HostingFooter({
           String(year),
         )}
       </p>
+      <CompanyLine className="mt-1" />
     </div>
   );
 }
