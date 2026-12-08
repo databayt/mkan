@@ -1,6 +1,7 @@
 /**
- * Lever 12 (card v3), 13 (tags v3) and the flag discipline around them: every new behaviour is OFF by default, so with
- * no flag in the environment the v2 card, graph and caption are exactly what they were. Fixtures are made up.
+ * Lever 12 (card v3), 13 (tags v3) and the flag discipline around them: every new lever is OFF by default, so with
+ * no flag in the environment the v2 graph and caption are exactly what they were. The company line is the one exception:
+ * it is on the card unless TIKTOK_COMPANY_LINE=0. Fixtures are made up.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -129,7 +130,7 @@ describe('flags are off unless set, and read each time', () => {
     expect(tagsV3On({})).toBe(false);
     expect(tagsV3On({ TIKTOK_TAGS_V3: '1' })).toBe(true);
   });
-  it('with no flag the v2 card lines and caption are what they were', () => {
+  it('with no flag the v2 card lines (plus the company line) and caption are what they were', () => {
     expect(cardLines(row(), '+250 780 984 777')).toEqual({ price: 'RWF 300,000 / month', home: '2-bedroom villa · Kimihurura', contact: 'WhatsApp +250 780 984 777 · send', code: 'K6972', company: 'Mkan is a product of Databayt Ltd · TIN 157332933' });
     expect(captionV2(row(), '+250 780 984 777', { tags: false })).toBe(
       ['2-bedroom villa, KIMIHURURA, RWF 300,000 a month', 'WhatsApp +250 780 984 777 and send K6972', 'Video: @somebroker', '#kigali #houseforrent'].join('\n'),
