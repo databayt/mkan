@@ -12,9 +12,10 @@
  *      → handleTenantWhatsApp: homes back, the chat stamped tiktok + that home
  *   2. "1" — check it → the team-number path: a #mkan TEST card, no BrokerRequest, and the viewing time asked
  *      in the same reply; the time named is kept on a BrokerRequest made here, and the broker's ask names it
- *   3. the broker's typed "yes" → broker-inbox.ts recordTypedAnswer: the deal sheet, and one Yes / No
- *      booking decision on the open sprint (pick-time.ts)
- *   4. the Yes → deal.ts bookViewing with the decision's params → ListingVisit + Deal; the broker is told
+ *   3. the broker's typed "yes" → broker-inbox.ts recordTypedAnswer: the deal sheet. A team number never
+ *      reaches a broker, so the line falls back to the #mkan card: no one-tap decision is opened any more
+ *   4. what a person does with that card: deal.ts bookViewing (`pnpm deal:book`) → ListingVisit + Deal; the
+ *      tenant's confirmation names the broker (free mode), nothing waits on /monetize
  *   5. setDealStatus SIGNED, PAID (`pnpm deal:status`) → RevenueEntry COMMISSION
  *   6. /monetize's first-share funnel counts the chat, attributed to a post
  *   8. a direct intro on a second home (deal-intro.ts, until 10 deals are paid): the broker's yes →
@@ -35,10 +36,11 @@ import { config } from "dotenv";
 config({ override: true, quiet: true } as never);
 
 import { randomBytes, createHash } from "node:crypto";
-import type { DecisionRecord } from "../../src/lib/monetize/actions";
 
 // ── the locks, before any src module reads env ──────────────────────────────
 process.env.MKAN_WA_OUTBOX = "0";
+// The default mode: the broker meets the tenant alone, a broker's yes books the tenant's time (databayt/mkan#128).
+process.env.MKAN_VIEWING_MODE = "free";
 delete process.env.SLACK_BOT_TOKEN;
 // Steps 1–7 walk the relay path (Mkan in the middle); step 8 turns direct intros on (deal-intro.ts).
 process.env.MKAN_INTRO_CAP = "0";
@@ -95,8 +97,7 @@ async function main() {
   const { markTimeCarried } = await import("../../src/components/agent/pick-time");
   const { readPickTime } = await import("../../src/components/agent/pick-time-pure");
   const { viewingLabel } = await import("../../src/components/agent/deal-pure");
-  const { confirmPickToBroker, offerSlots } = await import("../../src/components/agent/viewing-loop");
-  const { decisionKey, decisionSig, parseAction, verifyDecision } = await import("../../src/lib/monetize/actions");
+  const { offerSlots } = await import("../../src/components/agent/viewing-loop");
   const { loadFirstShare } = await import("../../src/lib/monetize/first-share");
 
   // Both the deployed (HEAD: `phone`) and the working tree (`address`) signatures.
@@ -309,10 +310,13 @@ async function main() {
     // booking without one is refused before anything is written.
     const agreedBefore = brokersTouched.some((b) => b.id === link?.brokerId && (b.sharePct != null || b.shareFlatRwf != null));
     if (!agreedBefore) {
+      // The share rule belongs to `rep` mode: free mode asks Mkan's share of no one, so it books without one.
+      process.env.MKAN_VIEWING_MODE = "rep";
       const refused = await bookViewing({ taskId, listingId: home.id, at: slot!, place: "deal:e2e", by: "deal:e2e", terms: null }).then(
         () => null,
         (err: Error) => err.message,
       );
+      process.env.MKAN_VIEWING_MODE = "free";
       check(!!refused && /no share agreed/.test(refused), "a booking with no share agreed is refused", refused ?? "it booked");
       const half = await db.deal.count({ where: { taskId } });
       check(half === 0, "…and wrote nothing", `${half} deal(s)`);
@@ -336,34 +340,22 @@ async function main() {
     const shortlist3 = ((await db.agentTask.findUnique({ where: { id: taskId }, select: { shortlist: true } }))?.shortlist as { id: number; availability?: string }[]) ?? [];
     check(shortlist3.find((s) => s.id === home.id)?.availability === "confirmed", "the chat's card reads confirmed");
 
-    check(sheet.some((m) => m.body.includes(label)), "the tenant hears their time is being locked in", sheet.map((m) => m.body.replace(/\s+/g, " ").slice(-200)).join(" | "));
     check(sheet.every((m) => !brokerPhone || !m.body.includes(brokerPhone.replace(/\D/g, "").slice(-9))), "…with no broker number");
     check((await db.deal.count({ where: { taskId } })) === 0, "nothing is booked before the Yes");
 
-    // ── 4. one tap ──────────────────────────────────────────────────────────
-    console.log(`\n4. one Yes on /monetize books it (the deal.book decision)`);
-    const prompts = await db.sprintPrompt.findMany({ where: { status: "blocked", text: { startsWith: `viewing ask ${taskId} K${home.id}` } }, select: { id: true } });
-    if (!check(prompts.length === 1, "one booking decision waits on /monetize", `${prompts.length} (needs an active sprint)`)) return;
-    const record = (await db.waState.findUnique({ where: { key: decisionKey(prompts[0]!.id) }, select: { value: true } }))?.value as unknown as DecisionRecord;
-    const parsed = parseAction(record.kind, record.params);
-    if (!check(parsed.ok && record.kind === "deal.book", "…a valid deal.book", `${record.ask}`)) return;
-    // The Yes, signed with a throwaway secret: the real one stays on the Worker and in the Keychain.
-    const decidedAt = new Date().toISOString();
-    const yes: DecisionRecord = { ...record, decision: "yes", decidedAt, sig: decisionSig(record, "yes", decidedAt, RUN)! };
-    check(verifyDecision(yes, RUN), "the signed Yes verifies");
-    const p = yes.params;
-    const at = new Date(`${String(p.at).replace(" ", "T")}:00+02:00`);
-    check(at.getTime() === slot!.getTime() && p.task === taskId && p.listing === home.id, "…for the time asked at the pick", String(p.at));
-    // What `pnpm deal:book` runs from those params (that command refuses an unattended run), then the broker's word.
-    const share = p.sharePct != null ? { pct: Number(p.sharePct) / 100 } : p.shareRwf != null ? { flatRwf: Number(p.shareRwf) } : { none: true };
+    // ── 4. booked by hand: the team number's fallback ───────────────────────
+    console.log(`\n4. a person books it (pnpm deal:book) — no one-tap decision waits on /monetize`);
+    const waiting4 = await db.sprintPrompt.count({ where: { status: "blocked", text: { startsWith: `viewing ask ${taskId} K${home.id}` } } });
+    check(waiting4 === 0, "no booking decision is opened on /monetize", `${waiting4}`);
+    const at = slot!;
+    const brokerNow = link?.brokerId ? await db.broker.findUnique({ where: { id: link.brokerId }, select: { sharePct: true } }) : null;
+    const share = brokerNow?.sharePct ? { pct: Number(brokerNow.sharePct) } : { none: true };
     const booked = await bookViewing({ taskId, listingId: home.id, at, place: "deal:e2e — not a real viewing", by: "deal:e2e", terms: null, share });
     made.visitId = booked.visitId;
     made.dealId = booked.dealId;
-    check(await confirmPickToBroker(taskId, home.id, at, booked.visitId), "the broker who said yes is told");
-    const told = await db.outboundMessage.findMany({ where: { to: { in: brokerVariants }, createdAt: { gte: t0 }, label: { contains: "booked" } }, select: { status: true, body: true } });
-    check(told.length === 1 && told[0]!.status !== "QUEUED" && !told[0]!.body.includes(TEST_DIGITS.slice(-9)), "…not QUEUED, and with no tenant number", told.map((m) => `${m.status}: ${m.body.slice(0, 120)}`).join(" | "));
     const confirmation = await db.outboundMessage.findMany({ where: { to: { in: variants }, createdAt: { gte: t0 } }, select: { body: true } });
-    check(!!brokerPhone && confirmation.every((m) => !m.body.includes(brokerPhone.replace(/\D/g, "").slice(-9))), "no number is swapped: the tenant never gets the broker's");
+    const named = !!brokerPhone && confirmation.some((m) => m.body.includes(brokerPhone.replace(/\D/g, "").slice(-9)));
+    check(named, "free mode: the tenant's confirmation names the broker (name + number) and says nothing of a Mkan person", confirmation.map((m) => m.body.replace(/\s+/g, " ").slice(0, 160)).join(" | "));
     const priced = await db.deal.findUnique({ where: { id: booked.dealId }, select: { brokerCommission: true, mkanShare: true } });
     const sharePct = "pct" in share ? share.pct! : 0;
     const wantShare = priced?.brokerCommission && sharePct ? Math.round(priced.brokerCommission * sharePct) : null;

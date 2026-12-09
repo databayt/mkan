@@ -12,6 +12,8 @@ import { feedMode } from "./loop-feed-pure";
 import { loadInbound } from "@/lib/monetize/inbound";
 import { numbersReport, loadNumbers } from "./loop-numbers";
 import { inboundBlock, numbersShort } from "./loop-numbers-pure";
+import { freeViewingStats } from "./deal";
+import { viewingMode } from "./viewing-loop-pure";
 import { dayLine, inboundCardKey, isMondayMorning, numbersLabel, scheduleLabel, scheduleMessage, scheduleSlot, type DayCounts, type ScheduleViewing } from "./loop-schedule-pure";
 import { repDigits } from "./rep-word-pure";
 import type { ShortlistItem } from "./types";
@@ -110,9 +112,15 @@ export async function sendSchedule(now = new Date()): Promise<{ sent: string[]; 
     const line = numbersShort(await loadNumbers(now).catch(() => []));
     extra = [extra, line || null].filter(Boolean).join("\n") || null;
   }
+  // Free mode: how many free viewings are booked against the limit — reported, never acted on (the owner decides when to charge).
+  const free = viewingMode() === "free";
+  if (free && slot.part === "pm") {
+    const f = await freeViewingStats(now).catch(() => null);
+    if (f) extra = [extra, `Free viewings: ${f.booked} of ${f.limit} booked in the last 30 days${f.reached ? " — the limit is reached: decide whether to start charging (nothing switches by itself)." : "."}`].filter(Boolean).join("\n");
+  }
   const label = scheduleLabel(slot);
   if (!(await db.outboundMessage.findFirst({ where: { label }, select: { id: true } }))) {
-    await sendMessages([{ kind: "TENANT_ALERT", to, body: scheduleMessage(slot, viewings, extra), label }], `Schedule → Mkan's person (${slot.forDay})`);
+    await sendMessages([{ kind: "TENANT_ALERT", to, body: scheduleMessage(slot, viewings, extra, free), label }], `Schedule → Mkan's person (${slot.forDay})`);
     sent.push(label);
   }
   if (slot.weekly) {

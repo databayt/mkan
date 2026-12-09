@@ -45,6 +45,46 @@ export const MAX_TIME_BROKERS = 3;
 /** A broker's yes older than this is re-checked by the time ask: "Still free?". */
 export const STALE_YES_MS = 12 * HOUR_MS;
 
+// ── who meets the tenant: MKAN_VIEWING_MODE (2026-12-09) ────────────────────────────────────────
+
+/**
+ * `free` (default): the broker meets the tenant alone, Mkan sends nobody and charges nothing, so Mkan's person's
+ * diary (gap, days off, his own viewings) never blocks a time. `rep`: Mkan's person goes to every viewing, as before.
+ * Read on every call, like MKAN_VIEWING_AUTO.
+ */
+export type ViewingMode = "free" | "rep";
+export const viewingMode = (env: string | undefined = process.env.MKAN_VIEWING_MODE): ViewingMode => (env?.trim().toLowerCase() === "rep" ? "rep" : "free");
+
+/** In free mode a broker's "it is free" books a tenant's time without a second ask for this long (databayt/mkan#128). */
+export const FREE_YES_WINDOW_MS = 72 * HOUR_MS;
+/** A broker said the home is free recently enough that the tenant's time is booked at once, without asking again. */
+export const freshYes = (yesAt: Date | null | undefined, now: Date): boolean => !!yesAt && now.getTime() - yesAt.getTime() <= FREE_YES_WINDOW_MS && yesAt.getTime() <= now.getTime() + 5 * 60_000;
+
+/** The diary checks free mode skips: no gap between viewings and no days off (hours and days still apply). */
+export const FREE_SLOT_OPTS: SlotOpts = { gapMs: 0, off: new Set<string>() };
+
+/**
+ * How many free viewings Mkan gives before the owner decides to charge (MKAN_FREE_UNTIL_VIEWINGS, 20). Nothing switches by
+ * itself: the line only reports it. `bookedLast30d` is the count of viewings booked in the last 30 days.
+ */
+export const FREE_UNTIL_VIEWINGS = 20;
+export function freeThreshold(bookedLast30d: number, env: string | undefined = process.env.MKAN_FREE_UNTIL_VIEWINGS): { limit: number; booked: number; reached: boolean } {
+  const n = Number(env?.trim());
+  const limit = env?.trim() && Number.isFinite(n) && n >= 1 ? Math.round(n) : FREE_UNTIL_VIEWINGS;
+  const booked = Math.max(0, Math.round(Number.isFinite(bookedLast30d) ? bookedLast30d : 0));
+  return { limit, booked, reached: booked >= limit };
+}
+
+/**
+ * A viewing the line booked in free mode, kept for the broker who was told (WaState `viewing-booked:<number>`, a list):
+ * their later "another time" or "taken" is about it. Not a time ask: nothing chases it and the sweep never reads it.
+ */
+export type BookedMark = { taskId: string; listingId: number; tenant: string; lang: Lang; at: string; bookedAt: string; visitId: number };
+export const viewingBookedKey = (phone: string) => `viewing-booked:${phone.replace(/\D/g, "")}`;
+/** A booked viewing is the broker's to change until it is over (12 h after its time). */
+export const BOOKED_MARK_TTL_MS = 12 * HOUR_MS;
+export const liveMarks = (marks: readonly BookedMark[], now: Date): BookedMark[] => marks.filter((m) => m?.at && Date.parse(m.at) + BOOKED_MARK_TTL_MS > now.getTime());
+
 /** The time ask waiting on one broker (WaState `viewing-time:<number>` holds a list of these). */
 export type ViewingTimeAsk = {
   /** The time was asked at the pick (pick-time.ts): the broker's yes becomes one Yes / No on /monetize. */
@@ -208,12 +248,12 @@ const isFrench = (lang: string | null | undefined) => (lang ?? "").toUpperCase()
  * The tenant picked a time: one line to the broker with that exact time and the same /k link the first ask carried
  * (2026-11-29). `stale`: their yes is over STALE_YES_MS old, so it doubles as "is it still free?".
  */
-export function viewingTimeAskMessage(v: { name?: string | null; lang?: string | null; title: string; link?: string | null; en: string; rw: string; fr?: string; rep: string; stale?: boolean }): string {
+export function viewingTimeAskMessage(v: { name?: string | null; lang?: string | null; title: string; link?: string | null; en: string; rw: string; fr?: string; /** "" (free mode): nobody from Mkan comes, so the line says nothing of one. */ rep: string; stale?: boolean }): string {
   const home = v.link ? `${v.title}\n${v.link}` : v.title;
   if (isFrench(v.lang))
-    return `${hi(v.name, "Bonjour")}, ici Mkan. ${v.stale ? "Toujours libre ? " : ""}Notre locataire viendrait le ${v.fr ?? v.en} :\n${home}\n1 = oui, ou envoyez un autre moment. ${v.rep} de Mkan l'accompagnera.`;
-  const rw = `${hi(v.name, "Muraho")}, ni Mkan. ${v.stale ? "Iracyahari? " : ""}Umukiriya wacu araza ${v.rw}:\n${home}\n1 = yego, cyangwa wohereze ikindi gihe. ${v.rep} wo muri Mkan azazana na we.`;
-  const en = `${hi(v.name, "Hi")}, Mkan here. ${v.stale ? "Still free? " : ""}Our tenant comes ${v.en}. 1 = yes, or send another time. ${v.rep} from Mkan will come with them.`;
+    return `${hi(v.name, "Bonjour")}, ici Mkan. ${v.stale ? "Toujours libre ? " : ""}Notre locataire viendrait le ${v.fr ?? v.en} :\n${home}\n1 = oui, ou envoyez un autre moment.${v.rep ? ` ${v.rep} de Mkan l'accompagnera.` : ""}`;
+  const rw = `${hi(v.name, "Muraho")}, ni Mkan. ${v.stale ? "Iracyahari? " : ""}Umukiriya wacu araza ${v.rw}:\n${home}\n1 = yego, cyangwa wohereze ikindi gihe.${v.rep ? ` ${v.rep} wo muri Mkan azazana na we.` : ""}`;
+  const en = `${hi(v.name, "Hi")}, Mkan here. ${v.stale ? "Still free? " : ""}Our tenant comes ${v.en}. 1 = yes, or send another time.${v.rep ? ` ${v.rep} from Mkan will come with them.` : ""}`;
   return `${rw}\n\n${en}`;
 }
 
@@ -285,6 +325,19 @@ export function viewingBookedBrokerMessage(v: { en: string; fr?: string; rep: st
 }
 
 /**
+ * Free mode (2026-12-09): the broker is TOLD, not asked — the time is booked, the tenant's name and number, and "reply with
+ * another time if it doesn't work". No Mkan person, no fee, no terms. Kinyarwanda first with English under it, French alone.
+ */
+export function viewingBookedFreeBrokerMessage(v: { en: string; fr?: string; rw?: string; lang?: string | null; tenant: string; tenantName?: string | null; spot?: MeetingSpot }): string {
+  const who = [v.tenantName?.trim(), v.tenant].filter(Boolean).join(" ");
+  const spot = v.spot ?? null;
+  const en = `Booked, thank you: ${v.en}. The tenant: ${who}. They will come to the home${spot?.kind === "place" ? ` (${spot.text})` : spot?.kind === "pin" ? ` (${spot.text})` : spot?.kind === "area" ? ` (${spot.text})` : ""} and you meet them there. If the time doesn't work, reply with another time. Murakoze!`;
+  if (isFrench(v.lang)) return `Réservé, merci : ${v.fr ?? v.en}. Le locataire : ${who}. Il viendra au logement${spot ? ` (${spot.text})` : ""} et vous le retrouvez sur place. Si l'heure ne convient pas, répondez avec un autre moment. Merci !`;
+  if ((v.lang ?? "").toUpperCase() === "RW") return `Byemejwe, murakoze: ${v.rw ?? v.en}. Umukiriya: ${who}. Azaza ku nzu${spot ? ` (${spot.text})` : ""} mukahurirayo. Niba igihe kitabaye cyiza, musubize n'ikindi gihe. Murakoze!\n\n${en}`;
+  return en;
+}
+
+/**
  * One short line on a booking's message when the broker has agreed no share: Mkan's terms, in their language
  * (Kinyarwanda first with English under it, as every message to a broker). Their YES records the agreement.
  */
@@ -294,6 +347,14 @@ export function viewingShareAskLine(lang?: string | null): string {
   if (isFrench(lang)) return `Une dernière chose, pour les locataires que Mkan vous amène : nous demandons ${pct} % de votre commission à la signature, et aucun frais de visite pour eux. Répondez OUI si cela vous convient.`;
   if ((lang ?? "").toUpperCase() === "RW") return `Ikindi: ku bakiriya Mkan ibazanira, dusaba ${pct}% bya komisiyo yawe bamaze gusinya, kandi nta mafaranga yo gusura. Subiza YEGO niba bikunyuze.\n${en}`;
   return en;
+}
+
+/** Free mode: the broker named a time outside the viewing hours/days — the nearest one that works goes back to them. */
+export const viewingHoursBrokerMessage = (v: { en: string; alt: string }) => `Thank you. We can only book viewings inside our viewing hours, so ${v.en} won't work. Could you do ${v.alt}? Reply 1 = yes, or send another time.`;
+
+/** Free mode: the one FYI line to Mkan's person — nothing to do, the broker meets the tenant alone. */
+export function viewingFreeRepMessage(v: { title: string; ref: string; en: string; place: string | null; tenant: string; broker: string | null }): string {
+  return `FYI: a viewing is booked: ${v.title} (${v.ref}), ${v.en}${v.place ? `, ${v.place}` : ""}. Tenant ${v.tenant}${v.broker ? ` · broker ${v.broker}` : ""}. The broker meets the tenant alone; nobody from Mkan goes.`;
 }
 
 /** They named another time: it goes to the tenant first. */

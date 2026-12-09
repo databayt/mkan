@@ -3,6 +3,8 @@
  * to the broker, the broker's yes books it with no command typed, another time goes back to the tenant, and
  * anything the line may not do itself is left to the old path (null).
  */
+// The rep-attendance rules under test (gap, days off, "Osman comes") are `rep` mode; free is the default since 2026-12-09.
+process.env.MKAN_VIEWING_MODE = "rep";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Msg = { kind: string; to: string; body: string; label: string };

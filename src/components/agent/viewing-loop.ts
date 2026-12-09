@@ -60,8 +60,8 @@ import { awakeMs } from "./broker-rank";
 import { gateForTask } from "./broker-sends";
 import { dealEvent } from "./deal-event";
 import { agreementOf, bookViewing, viewingAskKey, type ViewingAsk } from "./deal";
-import { keepPickTime, offerPickBooking, pendingBrokerText, readPickDecision, withdrawPickDecision } from "./pick-time";
-import { pickDecisionKey, pickPendingTenantLine } from "./pick-time-pure";
+import { keepPickTime } from "./pick-time";
+import { freeBookedReply, freeCounterToTenant, freeTimeAlt } from "./phrasebook-pure";
 import { shareLabel, viewingLabel, viewingProposedMessage, type DealLang } from "./deal-pure";
 import { termsAskKey, type TermsAsk } from "./deal-intro";
 import { toLang, type Lang } from "./language";
@@ -76,7 +76,11 @@ import {
   noBrokerMessage,
   noSlotMessage,
   pickSlots,
+  type BookedMark,
   type BrokerViewingReply,
+  FREE_SLOT_OPTS,
+  freshYes,
+  liveMarks,
   type FallbackWhy,
   type PlaceFacts,
   REP_OFF_PREFIX,
@@ -95,6 +99,11 @@ import {
   type SlotOpts,
   VIEWING_ASK_TTL_MS,
   viewingBookedBrokerMessage,
+  viewingBookedFreeBrokerMessage,
+  viewingBookedKey,
+  viewingFreeRepMessage,
+  viewingHoursBrokerMessage,
+  viewingMode,
   type PickFact,
   viewingChaseMessage,
   viewingCounterAckMessage,
@@ -124,6 +133,8 @@ const dealLang = (l: Lang): DealLang => (l === "ar" || l === "rw" ? l : "en");
 
 /** The rep's gap between viewings and the days they marked off (WaState `rep-off:<date>`, set by the word `off`). */
 async function slotOpts(): Promise<SlotOpts> {
+  // Free mode: the broker meets the tenant alone, so Mkan's person's gap and days off never block a time (hours and days still do).
+  if (viewingMode() === "free") return FREE_SLOT_OPTS;
   let rows: { key: string }[] = [];
   try {
     rows = await db.waState.findMany({ where: { key: { startsWith: REP_OFF_PREFIX } }, select: { key: true } });
@@ -135,6 +146,7 @@ async function slotOpts(): Promise<SlotOpts> {
 
 /** The other viewings Mkan's person has around `at` (this chat's own viewing of this home is the one being moved). */
 async function repBusy(at: Date, taskId: string, listingId: number): Promise<Date[]> {
+  if (viewingMode() === "free") return [];
   const rows = await db.listingVisit.findMany({
     where: { outcome: "Scheduled", scheduledFor: { gte: new Date(at.getTime() - 86_400_000), lte: new Date(at.getTime() + 15 * 86_400_000) } },
     select: { scheduledFor: true, taskId: true, listingId: true },
@@ -246,7 +258,7 @@ export type SettleOutcome =
   | "countered"
   /** The broker's time does not work for Mkan's person: the nearest one went back to the broker. */
   | "rep-cannot"
-  /** The broker's yes to a time asked at the pick: one Yes / No booking waits on /monetize. */
+  /** Legacy (a one-tap Yes / No on /monetize, removed 2026-12-09): the line books by itself now and never returns this. */
   | "decision"
   | "what-time"
   | "asked-when"
@@ -289,6 +301,10 @@ async function repAlternative(at: Date, taskId: string, listingId: number, now: 
   return slotVerdict(at, askable, busy, hours, opts) === "ok" ? null : (nextSlot(at, askable, busy, hours, opts) ?? "none");
 }
 
+/** The tenant's time is off: the nearest one goes back to them (free mode never names Mkan's person). */
+const busyReply = (lang: Lang, at: Date, alt: Date, rep: string): string =>
+  viewingMode() === "free" ? freeTimeAlt(lang, { label: viewingLabel(at, lang), alt: viewingLabel(alt, lang) }) : repBusyMessage(lang, { label: viewingLabel(at, lang), alt: viewingLabel(alt, lang), rep });
+
 export const repCanMake = async (at: Date, taskId: string, listingId: number, now = new Date()): Promise<boolean> => (await repAlternative(at, taskId, listingId, now)) === null;
 
 // ── the tenant names a time ──────────────────────────────────────────────────────────────────────
@@ -296,9 +312,6 @@ export const repCanMake = async (at: Date, taskId: string, listingId: number, no
 async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Lang, now: Date, mayAskAvailability: boolean): Promise<SettleResult> {
   const out = (outcome: SettleOutcome, reply: string | null, more: Partial<SettleResult> = {}): SettleResult => ({ outcome, listingId: ask.listingId, reply, ...more });
   if (ask.pick) {
-    // A new time replaces any Yes still open for the old one.
-    const open = await readPickDecision(ask.taskId, ask.listingId);
-    if (open && open.at !== at.toISOString()) await withdrawPickDecision(ask.taskId, ask.listingId, "the tenant named another time");
     // The time asked at the pick, the broker still silent: one Mkan's person can make is kept on the ask, so it names it.
     const waiting = await db.brokerRequest.count({ where: { taskId: ask.taskId, listingId: ask.listingId, status: "PENDING" } });
     if (waiting > 0) {
@@ -306,7 +319,7 @@ async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Lan
       if (alt === "none") return out("no-slot", noSlotMessage(lang));
       if (alt) {
         await setTenantAsk(tenant, { taskId: ask.taskId, listingId: ask.listingId, offered: alt.toISOString(), offeredBy: "mkan", wanted: undefined });
-        return out("rep-busy", repBusyMessage(lang, { label: viewingLabel(at, lang), alt: viewingLabel(alt, lang), rep: viewingRep() }));
+        return out("rep-busy", busyReply(lang, at, alt, viewingRep()));
       }
       await keepPickTime(ask.taskId, ask.listingId, at);
     }
@@ -340,14 +353,22 @@ async function proposeInner(ask: ViewingAsk, at: Date, tenant: string, lang: Lan
     if (!alt) return out("no-slot", noSlotMessage(lang));
     // The nearest time Mkan's person can be there: the tenant's yes proposes it to the broker.
     await setTenantAsk(tenant, { taskId: ask.taskId, listingId: ask.listingId, offered: alt.toISOString(), offeredBy: "mkan", wanted: undefined });
-    return out("rep-busy", repBusyMessage(lang, { label: viewingLabel(at, lang), alt: viewingLabel(alt, lang), rep }));
+    return out("rep-busy", busyReply(lang, at, alt, rep));
   }
 
   const iso = at.toISOString();
   const pending = await pendingFor(broker.phone, now);
+  // Free mode: the broker already said the home is free (within 72 h), so their yes stands for the tenant's time too. It is
+  // booked now and the broker is TOLD, not asked a second time (0 viewings in 8 days came of asking twice, databayt/mkan#128).
+  if (viewingMode() === "free" && freshYes(broker.yesAt, now)) {
+    await savePending(broker.phone, without(pending, ask));
+    const booked = await book({ taskId: ask.taskId, listingId: ask.listingId, tenant: plus(tenant), lang, at: iso, askedAt: now.toISOString(), stage: "time" }, at, broker.phone, null);
+    await sendMessages([{ kind: "BROKER_REQUEST", to: broker.phone, body: booked.text, label: brokerLabel("booked", ask.listingId), brokerId: broker.brokerId }], `Viewing booked → broker (home #${ask.listingId})`);
+    return out("booked", freeBookedReply(lang, { title: broker.title, label: viewingLabel(at, lang) }), { visitId: booked.visitId, dealId: booked.dealId });
+  }
   await savePending(broker.phone, withAsk(pending, { taskId: ask.taskId, listingId: ask.listingId, tenant: plus(tenant), lang, at: iso, askedAt: now.toISOString(), stage: "time", tried: [phoneKey(broker.phone)], ...(ask.pick ? { pick: true } : {}) }));
   await sendMessages(
-    [{ kind: "BROKER_REQUEST", to: broker.phone, body: viewingTimeAskMessage({ name: broker.name, lang: broker.lang, title: broker.title, link: broker.link, ...labels(at), rep, stale: !broker.yesAt || now.getTime() - broker.yesAt.getTime() > STALE_YES_MS }), label: brokerLabel("ask", ask.listingId), brokerId: broker.brokerId }],
+    [{ kind: "BROKER_REQUEST", to: broker.phone, body: viewingTimeAskMessage({ name: broker.name, lang: broker.lang, title: broker.title, link: broker.link, ...labels(at), rep: viewingMode() === "free" ? "" : rep, stale: !broker.yesAt || now.getTime() - broker.yesAt.getTime() > STALE_YES_MS }), label: brokerLabel("ask", ask.listingId), brokerId: broker.brokerId }],
     `Viewing time → broker (home #${ask.listingId})`,
   );
   await setTenantAsk(tenant, { taskId: ask.taskId, listingId: ask.listingId, proposedAt: iso, offered: undefined, offeredBy: undefined, wanted: undefined });
@@ -384,7 +405,34 @@ async function book(ask: ViewingTimeAsk, at: Date, brokerPhone: string, place: s
     share: broker?.agreement ? null : { none: true },
   });
   const text = await afterBooked(ask, at, brokerPhone, place, booked.visitId);
+  // Free mode: the broker may still move it or say it is taken — keep what that later word is about.
+  if (viewingMode() === "free") await markBooked(brokerPhone, { taskId: ask.taskId, listingId: ask.listingId, tenant: ask.tenant, lang: ask.lang, at: at.toISOString(), bookedAt: new Date().toISOString(), visitId: booked.visitId });
   return { text, visitId: booked.visitId, dealId: booked.dealId };
+}
+
+const marksOf = async (phone: string, now: Date): Promise<BookedMark[]> => {
+  const list = await readState<BookedMark[]>(viewingBookedKey(phone), []).catch(() => [] as BookedMark[]);
+  return liveMarks(Array.isArray(list) ? list : [], now);
+};
+
+/** One booked viewing per chat and home: a moved one replaces the old mark. */
+async function markBooked(phone: string, mark: BookedMark): Promise<void> {
+  const cur = await marksOf(phone, new Date(mark.bookedAt));
+  await writeState(viewingBookedKey(phone), [...cur.filter((m) => !(m.taskId === mark.taskId && m.listingId === mark.listingId)), mark]);
+}
+
+const unmark = async (phone: string, mark: Pick<BookedMark, "taskId" | "listingId">): Promise<void> => {
+  const rest = (await marksOf(phone, new Date())).filter((m) => !(m.taskId === mark.taskId && m.listingId === mark.listingId));
+  await (rest.length ? writeState(viewingBookedKey(phone), rest) : db.waState.deleteMany({ where: { key: viewingBookedKey(phone) } }).then(() => undefined));
+};
+
+/** The tenant's name when a deal on this chat and home carries one (never throws: no name is just a number). */
+async function tenantNameOf(taskId: string, listingId: number): Promise<string | null> {
+  try {
+    return (await db.deal.findFirst({ where: { taskId, listingId }, select: { tenantName: true } }))?.tenantName ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** Mkan's person hears of the booking, and the broker's confirmation is written (with Mkan's terms when none are agreed). */
@@ -394,12 +442,15 @@ async function afterBooked(ask: ViewingTimeAsk, at: Date, brokerPhone: string, p
   const title = broker?.title ?? (await titleIn(ask.taskId, ask.listingId));
   const spot = meetingSpot(place, loc, "en");
   const repPhone = process.env.MKAN_REP_WHATSAPP?.trim();
+  const free = viewingMode() === "free";
   if (repPhone) {
-    await sendMessages(
-      [{ kind: "TENANT_ALERT", to: plus(repPhone), body: viewingRepMessage({ rep, title, ref: `K${ask.listingId}`, en: viewingLabel(at, "en"), place: spot?.text ?? null, tenant: ask.tenant, broker: brokerPhone, share: shareLabel(broker?.agreement ?? null) }), label: `rep-viewing:v${visitId}` }],
-      `Viewing booked → ${rep}`,
-    ).catch(() => {});
+    const body = free
+      ? viewingFreeRepMessage({ title, ref: `K${ask.listingId}`, en: viewingLabel(at, "en"), place: spot?.text ?? null, tenant: ask.tenant, broker: brokerPhone })
+      : viewingRepMessage({ rep, title, ref: `K${ask.listingId}`, en: viewingLabel(at, "en"), place: spot?.text ?? null, tenant: ask.tenant, broker: brokerPhone, share: shareLabel(broker?.agreement ?? null) });
+    await sendMessages([{ kind: "TENANT_ALERT", to: plus(repPhone), body, label: `rep-viewing:v${visitId}` }], `Viewing booked → ${rep}`).catch(() => {});
   }
+  // Free mode: the broker is told who comes (name + number) and may answer with another time; no Mkan person, fee or terms.
+  if (free) return viewingBookedFreeBrokerMessage({ ...labels(at), lang: broker?.lang, tenant: ask.tenant, tenantName: await tenantNameOf(ask.taskId, ask.listingId), spot });
   let text = viewingBookedBrokerMessage({ ...labels(at), rep, askPlace: !place, lang: broker?.lang, spot });
   if (!broker?.agreement && broker?.brokerId) {
     // Mkan's terms ride on the booking's message. Kept as a terms ask already "handed" (deal-intro.ts
@@ -412,27 +463,12 @@ async function afterBooked(ask: ViewingTimeAsk, at: Date, brokerPhone: string, p
   return text;
 }
 
-/**
- * After the Yes on /monetize booked a pick's viewing (`deal:book`, which tells the tenant): the broker who
- * said yes is told, without the tenant's number. False when the booking was not a pick's decision.
- */
-export async function confirmPickToBroker(taskId: string, listingId: number, at: Date, visitId: number): Promise<boolean> {
-  const open = await readPickDecision(taskId, listingId);
-  if (!open || Math.abs(Date.parse(open.at) - at.getTime()) >= 60_000) return false;
-  const broker = await brokerFor(listingId, open.brokerPhone);
-  const text = await afterBooked({ taskId, listingId, tenant: open.tenant, lang: langOf(open.lang), at: open.at, askedAt: open.at, stage: "time" }, at, open.brokerPhone, null, visitId);
-  await sendMessages([{ kind: "BROKER_REQUEST", to: plus(open.brokerPhone), body: text, label: brokerLabel("booked", listingId), brokerId: broker?.brokerId ?? null }], `Viewing booked → broker (home #${listingId})`);
-  await db.waState.deleteMany({ where: { key: pickDecisionKey(taskId, listingId) } });
-  return true;
-}
-
-
 // ── the broker speaks ────────────────────────────────────────────────────────────────────────────
 
 export type ViewingReply = { listingId: number; outcome: "booked" | "decision" | "countered" | "rep-cannot" | "what-time" | "asked-when" | "taken" | "place"; reply: string | null };
 
 /** A broker's reading, placed on the ask it answers. */
-async function applyBrokerReading(phone: string, ask: ViewingTimeAsk, pending: ViewingTimeAsk[], r: BrokerViewingReply, at: Date): Promise<SettleResult | null> {
+async function applyBrokerReading(phone: string, ask: ViewingTimeAsk, pending: ViewingTimeAsk[], r: BrokerViewingReply, at: Date, heldBooking = false): Promise<SettleResult | null> {
   const rest = without(pending, ask);
   const title = await titleIn(ask.taskId, ask.listingId);
   const tenantLabel = (d: Date) => viewingLabel(d, ask.lang);
@@ -447,12 +483,6 @@ async function applyBrokerReading(phone: string, ask: ViewingTimeAsk, pending: V
   }
   if (r.kind === "yes" && ask.stage === "time") {
     await savePending(phone, rest);
-    // A time asked at the pick: the broker's yes puts one Yes / No booking on /monetize.
-    if (ask.pick && (await offerPickBooking({ taskId: ask.taskId, listingId: ask.listingId, at: new Date(ask.at), tenant: ask.tenant, lang: ask.lang, brokerPhone: phone }))) {
-      await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: pickPendingTenantLine(ask.lang, tenantLabel(new Date(ask.at))), label: ALERT_LABEL.brokerAnswer }], `Viewing time agreed → tenant (home #${ask.listingId})`);
-      const who = await brokerFor(ask.listingId, phone);
-      return out("decision", pendingBrokerText(who?.lang, new Date(ask.at)));
-    }
     const booked = await book(ask, new Date(ask.at), phone, r.place);
     return out("booked", booked.text, { visitId: booked.visitId, dealId: booked.dealId });
   }
@@ -476,12 +506,14 @@ async function applyBrokerReading(phone: string, ask: ViewingTimeAsk, pending: V
       const alt = nextSlot(r.at, askable, busy, hours, opts);
       if (!alt) return null;
       await savePending(phone, withAsk(rest, { ...ask, at: alt.toISOString(), stage: "time", askedAt: at.toISOString(), chasedAt: undefined }));
-      return out("rep-cannot", viewingRepCannotMessage({ en: viewingLabel(r.at, "en"), alt: viewingLabel(alt, "en") }));
+      const cannot = { en: viewingLabel(r.at, "en"), alt: viewingLabel(alt, "en") };
+      return out("rep-cannot", viewingMode() === "free" ? viewingHoursBrokerMessage(cannot) : viewingRepCannotMessage(cannot));
     }
     await savePending(phone, withAsk(rest, { ...ask, at: r.at.toISOString(), stage: "tenant", askedAt: at.toISOString(), chasedAt: undefined }));
     await setTenantAsk(ask.tenant, { taskId: ask.taskId, listingId: ask.listingId, offered: r.at.toISOString(), offeredBy: "broker", offeredPhone: phone });
     void dealEvent("TIME_PROPOSED", { listingId: ask.listingId, taskId: ask.taskId, tenantPhone: ask.tenant, viewingAt: r.at, note: "the broker's time, asked of the tenant" });
-    await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: await tenantNotice("slotOffer", { home: title, slots: [tenantLabel(r.at)] }, { phone: ask.tenant, taskId: ask.taskId, locale: ask.lang }), label: ALERT_LABEL.brokerAnswer }], `Viewing time → tenant (home #${ask.listingId})`);
+    const offer = heldBooking ? freeCounterToTenant(ask.lang, { title, label: tenantLabel(r.at) }) : await tenantNotice("slotOffer", { home: title, slots: [tenantLabel(r.at)] }, { phone: ask.tenant, taskId: ask.taskId, locale: ask.lang });
+    await sendMessages([{ kind: "TENANT_ALERT", to: ask.tenant, body: offer, label: ALERT_LABEL.brokerAnswer }], `Viewing time → tenant (home #${ask.listingId})`);
     return out("countered", viewingCounterAckMessage(viewingLabel(r.at, "en")));
   }
   return null;
@@ -527,18 +559,43 @@ async function brokerInner(ev: Extract<SettleEvent, { by: "broker" }>): Promise<
     if ("text" in ev && !ev.quoted && ev.newestAvailabilityAskAt && ev.newestAvailabilityAskAt.getTime() > Date.parse(ask.askedAt)) return null;
     return applyBrokerReading(phone, ask, pending, reading, at);
   }
+  // A viewing the line booked in free mode and told them about: their later "another time" or "taken" is about it. A bare
+  // yes or "1" to the told message is not (it must never book a second time).
+  if (reading.kind === "time" || reading.kind === "taken") {
+    const mark = (await marksOf(phone, at)).filter((m) => !ev.listingId || m.listingId === ev.listingId).sort((a, b) => Date.parse(b.bookedAt) - Date.parse(a.bookedAt))[0];
+    if (mark) return applyBookedReading(phone, mark, reading, at);
+  }
   // No time is on the table: only a time the broker names themselves is placed (a "yes" alone answers something else).
   if (reading.kind !== "time") return null;
   const waiting = await waitingTenantOf(phone, ev.listingId, at);
   if (!waiting) return null;
-  const open = await readPickDecision(waiting.taskId, waiting.listingId);
-  if (open) {
-    // The broker repeating the time already waiting for the Yes changes nothing; another time withdraws it.
-    if (Date.parse(open.at) === reading.at.getTime()) return { outcome: "decision", listingId: waiting.listingId, reply: pendingBrokerText((await brokerFor(waiting.listingId, phone))?.lang, reading.at) };
-    await withdrawPickDecision(waiting.taskId, waiting.listingId, "the broker named another time");
-  }
   ask = waiting;
   return applyBrokerReading(phone, ask, withAsk(pending, ask), reading, at);
+}
+
+/**
+ * The broker's word about a viewing already booked and told to them (free mode): "taken" cancels it and the tenant hears
+ * the home is gone and is offered another (broker.ts applyAnswer); another time goes to the tenant, who is asked while
+ * the booking stands, and their yes re-books it (acceptInner → bookViewing moves the open visit and deal).
+ */
+async function applyBookedReading(phone: string, mark: BookedMark, r: BrokerViewingReply, at: Date): Promise<SettleResult | null> {
+  const out = (outcome: SettleOutcome, reply: string | null): SettleResult => ({ outcome, listingId: mark.listingId, reply });
+  if (r.kind === "taken") {
+    await unmark(phone, mark);
+    // The viewing will not happen: no reminder goes out for it, the deal is lost.
+    await db.listingVisit.updateMany({ where: { id: mark.visitId, outcome: "Scheduled" }, data: { outcome: "Cancelled" } });
+    const lost = await db.deal.updateMany({ where: { taskId: mark.taskId, listingId: mark.listingId, status: "VIEWING_BOOKED" }, data: { status: "LOST", notes: "the broker said the home was taken after the viewing was booked" } });
+    if (lost.count > 0) void dealEvent("LOST", { listingId: mark.listingId, taskId: mark.taskId, tenantPhone: mark.tenant, note: "the broker said the home was taken after it was booked" });
+    await db.waState.deleteMany({ where: { key: viewingAskKey(mark.tenant) } }).catch(() => {});
+    // The home leaves /find and the tenant is told it is gone and offered the next best homes (broker.ts).
+    await applyAnswer(mark.listingId, "RENTED", phone, "typed");
+    return out("taken", takenAckMessage(mark.taskId));
+  }
+  if (r.kind !== "time") return null;
+  const when = new Date(mark.at);
+  if (Math.abs(r.at.getTime() - when.getTime()) < 60_000) return null;
+  const ask: ViewingTimeAsk = { taskId: mark.taskId, listingId: mark.listingId, tenant: mark.tenant, lang: mark.lang, at: mark.at, askedAt: at.toISOString(), stage: "time" };
+  return applyBrokerReading(phone, ask, await pendingFor(phone, at), r, at, true);
 }
 
 /**
@@ -567,7 +624,9 @@ async function acceptInner(ask: ViewingAsk, tenant: string, lang: Lang, now: Dat
   await savePending(broker.phone, without(pending, mine));
   const booked = await book({ ...mine, at: ask.offered }, at, broker.phone, null);
   await sendMessages([{ kind: "BROKER_REQUEST", to: broker.phone, body: booked.text, label: brokerLabel("booked", ask.listingId), brokerId: broker.brokerId }], `Viewing booked → broker (home #${ask.listingId})`);
-  return { outcome: "booked", listingId: ask.listingId, reply: await tenantNotice("bookingConfirmed", { home: broker.title, when: viewingLabel(at, lang) }, { phone: tenant, taskId: ask.taskId, lang }), visitId: booked.visitId, dealId: booked.dealId };
+  // Free mode: the confirmation names the broker (bookViewing sent it); the chat's own line must not promise a Mkan person.
+  const reply = viewingMode() === "free" ? freeBookedReply(lang, { title: broker.title, label: viewingLabel(at, lang) }) : await tenantNotice("bookingConfirmed", { home: broker.title, when: viewingLabel(at, lang) }, { phone: tenant, taskId: ask.taskId, lang });
+  return { outcome: "booked", listingId: ask.listingId, reply, visitId: booked.visitId, dealId: booked.dealId };
 }
 
 /**
@@ -624,7 +683,7 @@ async function handOnTime(ask: ViewingTimeAsk, fromPhone: string, now: Date): Pr
   const at = new Date(ask.at);
   const title = await titleIn(ask.taskId, ask.listingId);
   await sendMessages(
-    [{ kind: "BROKER_REQUEST", to: next.phone, body: viewingTimeAskMessage({ name: person?.contactName, lang: person?.preferredLanguage, title, link: askLinkFor(ask.listingId), ...labels(at), rep: viewingRep(), stale: true }), label: brokerLabel("next", ask.listingId), brokerId: person?.id ?? null }],
+    [{ kind: "BROKER_REQUEST", to: next.phone, body: viewingTimeAskMessage({ name: person?.contactName, lang: person?.preferredLanguage, title, link: askLinkFor(ask.listingId), ...labels(at), rep: viewingMode() === "free" ? "" : viewingRep(), stale: true }), label: brokerLabel("next", ask.listingId), brokerId: person?.id ?? null }],
     `Viewing time → next broker (home #${ask.listingId})`,
   );
   return { phone: next.phone, ask: { ...ask, stage: "time", askedAt: now.toISOString(), chasedAt: undefined, tenantToldAt: undefined, handedOnAt: now.toISOString(), tried: [...tried, phoneKey(next.phone)] } };
@@ -780,10 +839,12 @@ async function callRepCards(waits: RepCallWait[], due: Set<number>, free: Readon
 export async function offerSlots(now = new Date(), n = 2): Promise<Date[]> {
   const [opts, busy] = await Promise.all([
     slotOpts(),
-    db.listingVisit
-      .findMany({ where: { outcome: "Scheduled", scheduledFor: { gte: new Date(now.getTime() - 86_400_000), lte: new Date(now.getTime() + 15 * 86_400_000) } }, select: { scheduledFor: true } })
-      .then((rows) => rows.map((r) => r.scheduledFor))
-      .catch(() => [] as Date[]),
+    viewingMode() === "free"
+      ? Promise.resolve([] as Date[])
+      : db.listingVisit
+          .findMany({ where: { outcome: "Scheduled", scheduledFor: { gte: new Date(now.getTime() - 86_400_000), lte: new Date(now.getTime() + 15 * 86_400_000) } }, select: { scheduledFor: true } })
+          .then((rows) => rows.map((r) => r.scheduledFor))
+          .catch(() => [] as Date[]),
   ]);
   return pickSlots(now, busy, opts, n);
 }

@@ -24,8 +24,8 @@ import { viewingRep } from "./broker-message";
 import { replyLang, toLang, type Lang } from "./language";
 import { tenantNotice, sentLinesFor } from "./notice";
 import { langFor } from "./prefer-lang";
-import { withFreeViewing } from "./phrasebook-pure";
-import { meetingSpot, viewingFallbackCard } from "./viewing-loop-pure";
+import { freeBookingConfirmed, tookItAsk, tookItThanks, withFreeViewing } from "./phrasebook-pure";
+import { freeThreshold, meetingSpot, viewingFallbackCard, viewingMode } from "./viewing-loop-pure";
 import { newHomesFor } from "./follow-homes";
 import { dealEvent } from "./deal-event";
 import { repAfterMessage, repReminderMessage } from "./loop-schedule-pure";
@@ -66,8 +66,6 @@ import {
   type DealLang,
   type ShareAgreement,
 } from "./deal-pure";
-import { buildViewingDecision, viewingMarker } from "./viewing-decision";
-import { pickPendingTenantLine } from "./pick-time-pure";
 import type { ShortlistItem } from "./types";
 import { postSlackCard, sendMessages } from "./whatsapp";
 import { scrubTitle } from "@/lib/redact";
@@ -158,7 +156,7 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
   // The person's language as stored (prefer-lang.ts), the chat's locale when none is, and the free-viewing line once per chat.
   const lang = await langFor({ address: to, task });
   const sent = await sentLinesFor(to, task.id);
-  const body = withFreeViewing(dealSheetMessage(
+  const sheet = dealSheetMessage(
     {
       title: scrubTitle(item?.title) || `#${listingId}`,
       ref: `K${listingId}`,
@@ -168,17 +166,13 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
       askedOn: askedOnLabel(lastTenantAt(task.messages), new Date(), lang),
     },
     lang,
-  ), lang, sent);
+  );
+  // The "one of us goes with you" pitch is only true while Mkan's person goes (MKAN_VIEWING_MODE=rep).
+  const body = viewingMode() === "rep" ? withFreeViewing(sheet, lang, sent) : sheet;
   const kept = await readViewingAsk(to);
-  // A time asked at the pick (pick-time.ts). When the broker's ask named it, their yes answers both:
-  // one Yes / No booking on /monetize, no second round trip.
-  const picking = await import("./pick-time");
-  const picked = await picking.pickTimeOnYes(task.id, listingId).catch(() => null);
-  if (picked && picked.carried && picked.brokerPhone && (await import("./viewing-loop").then((m) => m.repCanMake(picked.at, task.id, listingId)).catch(() => false))) {
-    if (await picking.offerPickBooking({ taskId: task.id, listingId, at: picked.at, tenant: to, lang, brokerPhone: picked.brokerPhone })) {
-      return { to, body: `${stripTimeAsk(body)}\n\n${pickPendingTenantLine(lang, viewingLabel(picked.at, lang))}` };
-    }
-  }
+  // A time asked at the pick (pick-time.ts) is the tenant's time the moment the broker says the home is free: it is
+  // settled below like any other (books at once, the broker is told) — no second ask, no one-tap decision (databayt/mkan#128).
+  const picked = await (await import("./pick-time")).pickTimeOnYes(task.id, listingId).catch(() => null);
   const ahead = picked && picked.at.getTime() > Date.now() ? picked.at : null;
   const slotTimes = ahead || (kept && kept.taskId === task.id && kept.listingId === listingId && kept.wanted) ? [] : await import("./viewing-loop").then((m) => m.offerSlots()).catch(() => [] as Date[]);
   const slotLabels = slotTimes.map((d) => viewingLabel(d, lang));
@@ -273,45 +267,11 @@ export async function proposeViewing(ask: ViewingAsk, at: Date, tenant: string, 
     `${viewingFallbackCard({ title: home?.title ?? `#${ask.listingId}`, ref: `K${ask.listingId}`, label: viewingLabel(at, "en"), why, tenant: `<${waLink(tenant, "")}|${tenant}>`, broker, command, rep: viewingRep() })}\n` +
       `💵 Mkan's share: ${share ? `${share} (agreed)` : "*none agreed*"}`,
   ).catch(() => {});
-  // The one-tap Yes on /monetize is kept for the case where a choice is really his: the automation is off.
-  const decided = why === "auto-off" ? await offerViewingDecision(ask, at, agreed, shown?.period === "month" ? Math.round(shown.headline) : null).catch(() => false) : false;
-  await trace(ask.taskId, "viewing_proposed", "waiting_person", { listingId: ask.listingId, at: iso, decision: decided, fallback: why });
+  // Nothing waits for a one-tap Yes any more (databayt/mkan#128): the card above says what to run, the rest is the tenant's wait.
+  await trace(ask.taskId, "viewing_proposed", "waiting_person", { listingId: ask.listingId, at: iso, fallback: why });
   const value = { ...ask, proposedAt: iso } satisfies ViewingAsk;
   await db.waState.update({ where: { key: askKey(tenant) }, data: { value } }).catch(() => {});
   return viewingProposedMessage(lang, label);
-}
-
-/**
- * The same viewing as one Yes on /monetize: a blocked prompt in the open sprint plus its `deal.book`
- * decision (WaState `decision:<promptId>`). A second time from the same chat for the same home moves the
- * open, unanswered one instead of stacking a second; an answered one is never touched. False when there
- * is no open sprint or the ask cannot be a valid action — the Slack card above is still the path then.
- */
-export async function offerViewingDecision(ask: ViewingAsk, at: Date, agreed: ShareAgreement | null, rent: number | null, opts: { brokerSaidYes?: boolean } = {}): Promise<boolean> {
-  const d = buildViewingDecision({ taskId: ask.taskId, listingId: ask.listingId, at, agreed, rent, brokerSaidYes: opts.brokerSaidYes });
-  if (!d) return false;
-  const sprint = await db.sprint.findFirst({ where: { status: "active" }, orderBy: { startsAt: "desc" }, select: { id: true } });
-  if (!sprint) return false;
-  const { decisionKey, actionEffect } = await import("@/lib/monetize/actions");
-  const record = (promptId: string) => ({ promptId, ask: d.ask, kind: "deal.book" as const, params: d.params, effect: actionEffect("deal.book", d.params), createdAt: new Date().toISOString() });
-  const open = await db.sprintPrompt.findMany({ where: { sprintId: sprint.id, status: "blocked", text: { startsWith: viewingMarker(ask.taskId, ask.listingId) } }, select: { id: true } });
-  for (const p of open) {
-    const row = await db.waState.findUnique({ where: { key: decisionKey(p.id) }, select: { value: true } });
-    const cur = row?.value as { decision?: string; consumedAt?: string } | null;
-    if (cur && !cur.decision && !cur.consumedAt) {
-      const value = record(p.id);
-      await db.waState.update({ where: { key: decisionKey(p.id) }, data: { value } });
-      return true;
-    }
-  }
-  const now = new Date();
-  const order = await db.sprintPrompt.count({ where: { sprintId: sprint.id } });
-  const p = await db.sprintPrompt.create({
-    data: { sprintId: sprint.id, text: d.text, order, status: "blocked", metric: "viewingsBooked", blockedAt: now, processedAt: now, result: "Waiting for Abdout's Yes on /monetize: the viewing a WhatsApp tenant asked for." },
-  });
-  const value = record(p.id);
-  await db.waState.create({ data: { key: decisionKey(p.id), value } });
-  return true;
 }
 
 type HomeTerms = { depositMonths: number | null; commissionPct: number | null; noCommission: boolean | null; viewingFee: number | null; waterIncluded: boolean | null; electricityIncluded: boolean | null };
@@ -359,6 +319,8 @@ export async function bookViewing(input: {
   terms?: BrokerTerms | null;
   /** Mkan's share as the broker agreed it now (`--share-pct=` / `--share-rwf=`), or `none` (`--no-share`). */
   share?: (ShareAgreement & { none?: boolean }) | null;
+  /** Free mode: who the tenant meets (the answering broker). Else the broker who said yes, from the database. */
+  meet?: { name?: string | null; phone?: string | null } | null;
 }): Promise<{ visitId: number; dealId: string; share: number | null; economics: string }> {
   const task = await db.agentTask.findUnique({ where: { id: input.taskId }, select: { id: true, locale: true, shortlist: true, messages: true, ...TENANT_REACH } });
   if (!task) throw new Error(`no task ${input.taskId}`);
@@ -368,18 +330,20 @@ export async function bookViewing(input: {
   const yes = await db.brokerRequest.findFirst({
     where: { listingId: input.listingId, status: "AVAILABLE", respondedAt: { not: null } },
     orderBy: { respondedAt: "desc" },
-    select: { brokerUserId: true },
+    select: { brokerUserId: true, broker: { select: { phoneNumber: true } } },
   });
   const answered = yes ? await db.listingBroker.findFirst({ where: { listingId: input.listingId, userId: yes.brokerUserId, brokerId: { not: null } }, select: { brokerId: true } }) : null;
   const link = answered ?? (await db.listingBroker.findFirst({ where: { listingId: input.listingId }, orderBy: [{ role: "desc" }, { createdAt: "asc" }], select: { brokerId: true } }));
   // Mkan's share is settled before anything is written: Mkan sends a person and pays the viewing fee
   // only for a deal that pays it back, or on purpose with --no-share (2026-11-07).
   const brokerRow = link?.brokerId
-    ? await db.broker.findUnique({ where: { id: link.brokerId }, select: { id: true, sharePct: true, shareFlatRwf: true, relationship: true } })
+    ? await db.broker.findUnique({ where: { id: link.brokerId }, select: { id: true, sharePct: true, shareFlatRwf: true, relationship: true, contactName: true, name: true } })
     : null;
   const given = input.share && !input.share.none && (input.share.pct || input.share.flatRwf) ? { pct: input.share.pct ?? null, flatRwf: input.share.flatRwf ?? null } : null;
   const agreement = given ?? agreementOf(brokerRow);
-  if (!agreement && !input.share?.none) {
+  // Free mode (MKAN_VIEWING_MODE, default): the broker meets the tenant alone and Mkan asks no share for it.
+  const free = viewingMode() === "free";
+  if (!agreement && !input.share?.none && !free) {
     throw new Error("no share agreed with this home's broker — add --share-pct=<% of their commission> or --share-rwf=<RWF a lease> (or record it first with pnpm deal:terms), or --no-share to book without one");
   }
   // Booking the same home for the same chat again is a new time, not a second deal: the open one moves.
@@ -437,7 +401,7 @@ export async function bookViewing(input: {
     brokerCommission: round(commission),
     viewingFeePaid: round(viewingFee),
     mkanShare: share,
-    ...(input.share?.none ? { notes: "booked with --no-share: no share agreed" } : {}),
+    ...(free ? { notes: "free viewing: the broker met the tenant alone" } : input.share?.none ? { notes: "booked with --no-share: no share agreed" } : {}),
   };
   let visit: { id: number };
   let deal: { id: string };
@@ -477,16 +441,32 @@ export async function bookViewing(input: {
     const where = await db.listing
       .findUnique({ where: { id: input.listingId }, select: { location: { select: { latitude: true, longitude: true, neighbourhood: true, sector: true } } } })
       .catch(() => null);
-    const body = viewingConfirmedMessage(chatLang, {
-      title: item?.title?.trim() || `#${input.listingId}`,
-      label: viewingLabel(input.at, chatLang),
-      place: input.place?.trim() || null,
-      // The broker's spot, else the home's map pin, else its area.
-      spot: meetingSpot(input.place, where?.location ?? null, chatLang),
-      rep,
-      terms: terms ? confirmedTermsLine(chatLang, terms, moveIn) : null,
-      toConfirm: true,
-    });
+    const title = item?.title?.trim() || `#${input.listingId}`;
+    // The broker's spot, else the home's map pin, else its area.
+    const spot = meetingSpot(input.place, where?.location ?? null, chatLang);
+    const phone = input.meet?.phone ?? yes?.broker.phoneNumber ?? null;
+    const body = free
+      ? [
+          freeBookingConfirmed(chatLang, {
+            title,
+            label: viewingLabel(input.at, chatLang),
+            broker: input.meet?.name ?? brokerRow?.contactName ?? brokerRow?.name ?? null,
+            phone: phone ? `+${phone.replace(/\D/g, "")}` : null,
+            where: spot?.text ?? input.place?.trim() ?? null,
+          }),
+          terms ? confirmedTermsLine(chatLang, terms, moveIn) : null,
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : viewingConfirmedMessage(chatLang, {
+          title,
+          label: viewingLabel(input.at, chatLang),
+          place: input.place?.trim() || null,
+          spot,
+          rep,
+          terms: terms ? confirmedTermsLine(chatLang, terms, moveIn) : null,
+          toConfirm: true,
+        });
     await sendMessages([{ kind: "TENANT_ALERT", to: tenant, body, label: ALERT_LABEL.viewingConfirmed }], `Viewing confirmed → tenant (home #${input.listingId})`);
     await db.waState.delete({ where: { key: askKey(tenant) } }).catch(() => {});
   }
@@ -556,7 +536,82 @@ export async function viewingReminders(now = new Date()): Promise<number> {
     await db.listingVisit.update({ where: { id: v.id }, data: { reminders: { push: note } } });
     sent += 1;
   }
+  // Seven days on: "did you take it?" (the owner's loop, databayt/mkan#128).
+  sent += await tookItAsks(now).catch((err) => {
+    console.warn(`[deal] day-7 ask: ${(err as Error).message}`);
+    return 0;
+  });
   return sent;
+}
+
+// ── day 7: did you take it? ──────────────────────────────────────────────────────────────────────
+
+const DAY_MS = 86_400_000;
+const hasMark = (reminders: readonly string[], mark: string) => reminders.some((r) => r === mark || r.startsWith(`${mark}:`));
+/** The outbox label of the day-7 ask: one per visit, never sent twice (a lookup too: sendMessages does not refuse a repeated label). */
+export const tookItLabel = (visitId: number) => `tenant-day7:v${visitId}`;
+
+/**
+ * Hourly (with viewingReminders): a tenant whose viewing was 7 to 10 days ago and whose deal is still open (booked or
+ * viewed — not signed, paid or lost) is asked once "did you take it?". The mark `day7` is written when it is queued (the
+ * outbox only marks 24h / 2h / after), and the label is the second guard. Returns the asks queued.
+ */
+export async function tookItAsks(now = new Date()): Promise<number> {
+  if (!inSendWindow(now)) return 0;
+  const visits = await db.listingVisit.findMany({
+    where: { taskId: { not: null }, contactPhone: { not: null }, outcome: { in: ["Scheduled", "Completed"] }, scheduledFor: { lte: new Date(now.getTime() - 7 * DAY_MS), gte: new Date(now.getTime() - 10 * DAY_MS) } },
+    select: { id: true, taskId: true, contactPhone: true, reminders: true, listing: { select: { title: true } }, deal: { select: { status: true } } },
+  });
+  let sent = 0;
+  for (const v of visits) {
+    if (!v.contactPhone || hasMark(v.reminders, "day7")) continue;
+    if (v.deal && v.deal.status !== "VIEWING_BOOKED" && v.deal.status !== "VIEWED") continue;
+    if (await saidStop(v.contactPhone)) {
+      await db.listingVisit.update({ where: { id: v.id }, data: { reminders: { push: "day7:stopped" } } });
+      continue;
+    }
+    const label = tookItLabel(v.id);
+    if (await db.outboundMessage.findFirst({ where: { label }, select: { id: true } })) continue;
+    const task = v.taskId ? await db.agentTask.findUnique({ where: { id: v.taskId }, select: { locale: true } }) : null;
+    const lang = await langFor({ address: v.contactPhone, task: { locale: task?.locale ?? "en" } });
+    const title = scrubTitle(v.listing.title) || `#${v.id}`;
+    await sendMessages([{ kind: "TENANT_ALERT", to: v.contactPhone, body: tookItAsk(lang, title), label }], "Did you take it? → tenant");
+    await db.listingVisit.update({ where: { id: v.id }, data: { reminders: { push: "day7:queued" } } });
+    sent += 1;
+  }
+  return sent;
+}
+
+/** The tenant's viewing whose day-7 "did you take it?" went out and is still unanswered (the next 14 days): their next message answers it. */
+export async function tookItFor(address: string | null | undefined, now = new Date()) {
+  if (!address) return null;
+  const digits = address.replace(/\D/g, "");
+  const rows = await db.listingVisit.findMany({
+    where: { contactPhone: { in: [`+${digits}`, digits] }, scheduledFor: { gte: new Date(now.getTime() - 24 * DAY_MS), lte: now } },
+    orderBy: { scheduledFor: "desc" },
+    take: 5,
+    select: { id: true, listingId: true, taskId: true, reminders: true, listing: { select: { title: true } }, deal: { select: { id: true, status: true } } },
+  });
+  return rows.find((v) => hasMark(v.reminders, "day7") && !hasMark(v.reminders, "day7:answered") && (!v.deal || v.deal.status === "VIEWING_BOOKED" || v.deal.status === "VIEWED")) ?? null;
+}
+
+/**
+ * The tenant's answer to "did you take it?": yes closes the deal SIGNED, no closes it LOST (setDealStatus, which writes the
+ * deal-event step). A signed deal needs Mkan's share unless none is asked: free mode asks none, rep mode closes it only when a
+ * share is on record and otherwise tells #mkan to close it. Returns the reply.
+ */
+export async function recordTookIt(v: NonNullable<Awaited<ReturnType<typeof tookItFor>>>, took: boolean, phone: string, lang: Lang): Promise<string> {
+  await db.listingVisit.update({ where: { id: v.id }, data: { reminders: { push: "day7:answered" } } }).catch(() => {});
+  const ref = `K${v.listingId}`;
+  const title = scrubTitle(v.listing.title) || ref;
+  if (v.deal) {
+    try {
+      await setDealStatus(v.deal.id, took ? "SIGNED" : "LOST", { noShare: took && viewingMode() === "free", notes: `the tenant answered the day-7 ask: ${took ? "took it" : "did not take it"} (WhatsApp)` });
+    } catch (err) {
+      await postSlackCard(`✍️ FYI — ${phone} says they took *${ref}* (${title}), but the deal could not close by itself: ${(err as Error).message}${v.deal ? `\nWhen it is signed: \`${dealCommand(v.deal.id, "signed")}\`` : ""}`).catch(() => {});
+    }
+  }
+  return tookItThanks(lang, took);
 }
 
 /**
@@ -793,4 +848,10 @@ export async function recordAfterViewing(
   // (nobody did). #mkan gets what they wrote, as an FYI.
   await postSlackCard(`💬 FYI — ${phone} wrote about the viewing of *K${v.listingId}* (${title}); the line asked them again whether they want it:\n> ${text.slice(0, 400)}`).catch(() => {});
   return afterViewingUnsureText(lang, title);
+}
+
+/** Viewings booked in the last 30 days against MKAN_FREE_UNTIL_VIEWINGS (20): reported, never acted on — the owner decides when to charge. */
+export async function freeViewingStats(now = new Date()): Promise<{ limit: number; booked: number; reached: boolean }> {
+  const booked = await db.listingVisit.count({ where: { createdAt: { gte: new Date(now.getTime() - 30 * DAY_MS) }, taskId: { not: null } } }).catch(() => 0);
+  return freeThreshold(booked);
 }

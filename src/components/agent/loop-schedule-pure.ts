@@ -83,20 +83,23 @@ export const TENANT_QUESTIONS = ["How did you find your last home?", "What did a
 /** The words that close the deal. */
 const closeWords = (ref: string) => `After: viewed ${ref} · signed ${ref} share <RWF> · lost ${ref} <why>`;
 
-export function viewingBlock(v: ScheduleViewing): string {
+/**
+ * `free` (MKAN_VIEWING_MODE=free, 2026-12-09): the broker meets the tenant alone, so this is an FYI — no terms to confirm, no
+ * Mkan share to agree, nothing he has to do before it.
+ */
+export function viewingBlock(v: ScheduleViewing, free = false): string {
   const ref = `K${v.listingId}`;
   const share = Math.round(MKAN_TERMS.pct * 100);
   const amount = v.commission && v.commission > 0 ? ` — about ${shortRwf(v.commission * MKAN_TERMS.pct)} on a commission of ${shortRwf(v.commission)}` : "";
   const who = [v.tenantName, v.tenantPhone, v.tenantLang ? v.tenantLang.toUpperCase() : null].filter(Boolean).join(" · ") || "no tenant number on file";
   const broker = [v.brokerName, v.brokerPhone].filter(Boolean).join(" · ") || "no broker number on file";
   return [
-    `🕘 ${kigaliLabel(v.at)}`,
+    `🕘 ${kigaliLabel(v.at)}${free ? " — FYI: the broker meets the tenant alone" : ""}`,
     `${ref} · ${[v.title, v.area].filter(Boolean).join(" · ")}${v.rent ? ` · ${shortRwf(v.rent)} a month` : ""}`,
     `Meet: ${v.meetingPoint ?? "meeting point not set yet"}`,
     `Tenant: ${who}`,
     `Broker: ${broker}`,
-    `Confirm: ${v.terms.join(" · ") || "nothing left to confirm"}`,
-    `Agree Mkan's share: ${share}% of the broker's commission${amount}`,
+    ...(free ? [] : [`Confirm: ${v.terms.join(" · ") || "nothing left to confirm"}`, `Agree Mkan's share: ${share}% of the broker's commission${amount}`]),
     `Calendar: ${calendarLink(v)}`,
     `Ask the tenant: 1) ${TENANT_QUESTIONS[0]} 2) ${TENANT_QUESTIONS[1]} 3) ${TENANT_QUESTIONS[2]} — write: note ${ref} <what they said>`,
     closeWords(ref),
@@ -123,11 +126,11 @@ const WEEKDAY = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday
 const dayName = (ymd: string) => `${WEEKDAY[new Date(`${ymd}T12:00:00Z`).getUTCDay()]} ${ymd.slice(8)}/${ymd.slice(5, 7)}`;
 
 /** The message: every viewing of the day, or one short line saying there are none, plus the day's line. */
-export function scheduleMessage(slot: Pick<ScheduleSlot, "part" | "forDay">, viewings: ScheduleViewing[], extra: string | null = null): string {
+export function scheduleMessage(slot: Pick<ScheduleSlot, "part" | "forDay">, viewings: ScheduleViewing[], extra: string | null = null, free = false): string {
   const when = slot.part === "am" ? "today" : "tomorrow";
   const sorted = [...viewings].sort((a, b) => a.at.getTime() - b.at.getTime());
   const head = sorted.length === 0 ? `No viewings ${when} (${dayName(slot.forDay)}).` : `${sorted.length} ${sorted.length === 1 ? "viewing" : "viewings"} ${when} — ${dayName(slot.forDay)}`;
-  return [head, ...sorted.map(viewingBlock), extra].filter(Boolean).join("\n\n");
+  return [head, ...sorted.map((v) => viewingBlock(v, free)), extra].filter(Boolean).join("\n\n");
 }
 
 /** Two hours before: the rep's own nudge (the tenant has theirs). */

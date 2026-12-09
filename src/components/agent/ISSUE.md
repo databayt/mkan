@@ -1,5 +1,21 @@
 # Agent — open issues
 
+## 2026-12-09 — Book on the broker's first yes: free mode (databayt/mkan#128)
+
+- **Why:** 0 viewings ever. A broker said a home was free, the tenant named a time, and `proposeInner` asked the broker a
+  second time; 125 of 143 asks went unanswered in 8 days. The one-tap `deal.book` decision on /monetize (986bdb06) was
+  never acted on either.
+- **Shipped:** `MKAN_VIEWING_MODE` = `free` (default) | `rep`. In free mode a broker yes of the last 72 h plus a time inside
+  `MKAN_VIEWING_HOURS` / `DAYS` is booked at once (`bookViewing`); the broker is told (time, tenant name + number, "reply with
+  another time"), the tenant gets the broker's name + number and the meeting point. A later counter-time re-uses `countered`
+  (tenant asked, yes re-books), "taken" cancels the visit and loses the deal. The `deal.book` decision path is removed
+  (`withdrawPickDecision` stays only to clear old ones). `freeThreshold` + `MKAN_FREE_UNTIL_VIEWINGS` (20) is reported in
+  the 20:00 schedule, never acted on. Day 7: "did you take it?" → `setDealStatus` SIGNED / LOST.
+- **Owed:** `deal-pure.ts` still words the deal sheet, the two-times line and the after-viewing texts with "Osman from Mkan
+  comes with you" and "Viewing: free for you. Mkan covers it" (free mode should drop the Mkan person there); the 2 h reminder
+  ("we'll be there") is the phrasebook's; `pnpm deal:e2e` was edited, not run (it writes to the production database);
+  native read of the new rw / fr / sw / ar lines.
+
 ## 2026-11-22 — The line read again: bursts, two addresses, dead links, and media
 
 - **Why:** a read of all 68 chats on the line (21 days, 502 messages) showed that 11-21's fixes had never reached a

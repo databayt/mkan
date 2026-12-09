@@ -41,7 +41,7 @@ import { parseBrokerReply } from "./broker-reply";
 import { homeForRef, homeForShortCode } from "./home-ref";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { isPersonal } from "./personal";
-import { afterViewingFor, openViewingAsk, prepareDealSheet, proposeViewing, readViewingAsk, recordAfterViewing } from "./deal";
+import { afterViewingFor, openViewingAsk, prepareDealSheet, proposeViewing, readViewingAsk, recordAfterViewing, recordTookIt, tookItFor } from "./deal";
 import { askTimeMessage, dealLang, readAfterViewing, readViewingTime, viewingLabel } from "./deal-pure";
 import { toLang } from "./language";
 import { notePersonWords } from "./prefer-lang";
@@ -272,6 +272,15 @@ export async function handleTenantWhatsApp(input: {
       if (viewed.taskId) await stampSeen(viewed.taskId, input.msgId, viewed.listingId);
       return { reply, taskId: viewed.taskId };
     }
+  }
+
+  // Day 7: "did you take it?" (deal.ts tookItAsks). Only a clear 1 / 2 answers it: the deal closes SIGNED / LOST.
+  const tookAsk = !isFresh(rest) && !readHomeRef(rest) ? await tookItFor(profile.waPhone).catch(() => null) : null;
+  const tookVerdict = tookAsk ? readAfterViewing(rest) : null;
+  if (tookAsk && tookVerdict) {
+    const reply = await recordTookIt(tookAsk, tookVerdict === "want", profile.waPhone ?? `+${digits}`, lang);
+    if (tookAsk.taskId) await stampSeen(tookAsk.taskId, input.msgId, tookAsk.listingId);
+    return { reply, taskId: tookAsk.taskId };
   }
 
   // The deal sheet asked "when can you come?": a day and a time go to the person who books the viewing.

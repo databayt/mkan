@@ -4,6 +4,8 @@
  * rep's hours, days off and the 90-minute gap, offers the next free slot to whoever is waiting, books through
  * bookViewing on a yes, and tells both sides in their own language. The database and the sends are mocked.
  */
+// The rep-attendance rules under test (gap, days off, "Osman comes") are `rep` mode; free is the default since 2026-12-09.
+process.env.MKAN_VIEWING_MODE = "rep";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 type Msg = { kind: string; to: string; body: string; label: string };

@@ -59,11 +59,6 @@ async function main() {
       const terms = parseTermFlags(arg);
       const share = parseShareFlags(arg, has);
       const res = await deal.bookViewing({ taskId, listingId, at, place: arg("place") ?? null, by: arg("by") ?? null, terms, share });
-      const told = await (await import("../../src/components/agent/viewing-loop")).confirmPickToBroker(taskId, listingId, at, res.visitId).catch((err) => {
-        console.warn(`the broker was not told: ${(err as Error).message}`);
-        return false;
-      });
-      if (told) console.log("the broker who said yes was told (no tenant number)");
       console.log(`booked: visit ${res.visitId}, deal ${res.dealId} — ${viewingLabel(at, "en")} (Kigali)`);
       const said = confirmedTermsLine("en", terms, null);
       console.log(said ? `  ${said}` : "  no terms recorded — the tenant's confirmation keeps the deal sheet's usual terms");

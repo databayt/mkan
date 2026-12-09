@@ -169,3 +169,110 @@ export const shouldPitchFreeViewing = (sentHistory: readonly string[]): boolean 
 /** The text with the free-viewing line after it, once per chat: only when no earlier Mkan line (nor this one) already carries the pitch. */
 export const withFreeViewing = (text: string, lang: Lang, sentHistory: readonly string[]): string =>
   shouldPitchFreeViewing(sentHistory) && !isFreeViewingLine(text) ? `${text}\n${freeViewingLine(lang)}` : text;
+
+// ── a viewing the broker holds alone (MKAN_VIEWING_MODE=free, 2026-12-09) ─────────────────────
+
+/** Who the tenant meets: the broker's name (when known) and number, and where. */
+export interface FreeMeet {
+  title: string;
+  label: string;
+  /** The broker's name, when it is known. */
+  broker?: string | null;
+  /** The broker's number, as the tenant can dial it. */
+  phone?: string | null;
+  /** Where to meet (the broker's place, the pin link or the area), already worded. */
+  where?: string | null;
+}
+
+const whoFree = (m: FreeMeet): string => [m.broker?.trim(), m.phone?.trim()].filter(Boolean).join(" ");
+
+/**
+ * The booking confirmation when the broker meets the tenant alone: names the broker (name + number) and the meeting
+ * point; no Mkan person, no fee, no terms. Five languages, deterministic.
+ */
+export function freeBookingConfirmed(lang: Lang, m: FreeMeet): string {
+  const who = whoFree(m);
+  const at = m.where ? ` · ${m.where}` : "";
+  switch (lang) {
+    case "ar":
+      return `تم تأكيد المعاينة: «${m.title}»، ${m.label}${at}. ستلتقي الوسيط${who ? ` ${who}` : ""} هناك. اتصل به إن تأخرت، وأخبرنا هنا إن تغيّر شيء.`;
+    case "rw":
+      return `Gusura byemejwe: "${m.title}", ${m.label}${at}. Muzahurira na komisiyoneri${who ? ` ${who}` : ""} aho. Mumuhamagare nuramuka utinze, kandi utubwire hano niba hari icyahindutse.`;
+    case "fr":
+      return `Visite confirmée : « ${m.title} », ${m.label}${at}. Vous retrouvez le courtier${who ? ` ${who}` : ""} sur place. Appelez-le si vous avez du retard, et dites-nous ici si quelque chose change.`;
+    case "sw":
+      return `Ziara imethibitishwa: "${m.title}", ${m.label}${at}. Utakutana na dalali${who ? ` ${who}` : ""} hapo. Mpigie simu ukichelewa, na tuambie hapa kama kuna mabadiliko.`;
+    default:
+      return `Viewing confirmed: "${m.title}", ${m.label}${at}. You meet the broker${who ? ` ${who}` : ""} there. Call them if you're running late, and tell us here if anything changes.`;
+  }
+}
+
+/** The short line that answers the tenant's time in the chat itself, when the booking is already made. */
+export function freeBookedReply(lang: Lang, m: Pick<FreeMeet, "title" | "label">): string {
+  switch (lang) {
+    case "ar":
+      return `تم الحجز: «${m.title}»، ${m.label}. أرسلت لك بيانات الوسيط للقائه هناك.`;
+    case "rw":
+      return `Byemejwe: "${m.title}", ${m.label}. Nakoherereje amakuru ya komisiyoneri muzahurira aho.`;
+    case "fr":
+      return `C'est réservé : « ${m.title} », ${m.label}. Je vous ai envoyé les coordonnées du courtier qui vous retrouve sur place.`;
+    case "sw":
+      return `Imewekwa: "${m.title}", ${m.label}. Nimekutumia maelezo ya dalali utakayekutana naye hapo.`;
+    default:
+      return `Booked: "${m.title}", ${m.label}. I've sent you the broker's details; you meet them there.`;
+  }
+}
+
+/** A booked time the broker moved: the tenant is asked, the booking holds until they say yes. */
+export function freeCounterToTenant(lang: Lang, m: { title: string; label: string }): string {
+  switch (lang) {
+    case "ar":
+      return `الوسيط يطلب تغيير موعد «${m.title}» إلى ${m.label}. هل يناسبك؟ أرسل «نعم» أو اكتب وقتًا آخر. موعدك الحالي يبقى كما هو حتى تردّ.`;
+    case "rw":
+      return `Komisiyoneri asabye guhindura igihe cya "${m.title}" kikaba ${m.label}. Birakubereye? Subiza yego, cyangwa wandike ikindi gihe. Igihe cyawe cya mbere kiguma kugeza usubije.`;
+    case "fr":
+      return `Le courtier demande de décaler la visite de « ${m.title} » à ${m.label}. Ça vous va ? Répondez oui, ou écrivez un autre moment. Votre créneau actuel reste valable jusqu'à votre réponse.`;
+    case "sw":
+      return `Dalali anaomba kubadilisha ziara ya "${m.title}" iwe ${m.label}. Inakufaa? Jibu ndiyo, au andika wakati mwingine. Muda wako wa sasa unabaki hadi ujibu.`;
+    default:
+      return `The broker asks to move the viewing of "${m.title}" to ${m.label}. Does that work? Reply yes, or write another time. Your current time stands until you answer.`;
+  }
+}
+
+/** Day 7 after the viewing: did they take it? (1 / 2, the same words "how did it go?" reads). */
+export function tookItAsk(lang: Lang, title: string): string {
+  switch (lang) {
+    case "ar":
+      return `مرحبًا من مكان. هل أخذت «${title}»؟ أرسل 1 إن أخذته، أو 2 إن لم تأخذه.`;
+    case "rw":
+      return `Muraho, ni Mkan. Wafashe "${title}"? Ohereza 1 niba wayifashe, cyangwa 2 niba utayifashe.`;
+    case "fr":
+      return `Bonjour, c'est Mkan. Avez-vous pris « ${title} » ? Répondez 1 si oui, 2 si non.`;
+    case "sw":
+      return `Habari, ni Mkan. Je, ulichukua "${title}"? Jibu 1 ukiichukua, au 2 kama hukuichukua.`;
+    default:
+      return `Hi, Mkan here. Did you take "${title}"? Reply 1 if you did, 2 if not.`;
+  }
+}
+
+/** The thank-you after the tenant says whether they took it. */
+export function tookItThanks(lang: Lang, took: boolean): string {
+  if (took) return lang === "ar" ? "مبروك! سجلتها عندنا. شكرًا لثقتك." : lang === "rw" ? "Amahirwe masa! Narabyanditse. Murakoze." : lang === "fr" ? "Félicitations ! C'est noté, merci." : lang === "sw" ? "Hongera! Nimeandika. Asante." : "Congratulations! Noted, thank you.";
+  return lang === "ar" ? "تمام، شكرًا لإخباري. إن أحببت أن أبحث لك عن غيره اكتب لي هنا." : lang === "rw" ? "Sawa, murakoze kumbwira. Niba ushaka ko nkurebera indi nzu, wandike hano." : lang === "fr" ? "D'accord, merci de me le dire. Si vous voulez que j'en cherche une autre, écrivez ici." : lang === "sw" ? "Sawa, asante kwa kuniambia. Ukitaka nikutafutie nyingine, andika hapa." : "Okay, thanks for telling me. If you'd like me to look for another, write here.";
+}
+
+/** The tenant's time falls outside the viewing hours/days (free mode): the nearest one that works. */
+export function freeTimeAlt(lang: Lang, m: { label: string; alt: string }): string {
+  switch (lang) {
+    case "ar":
+      return `${m.label} خارج أوقات المعاينة. هل يناسبك ${m.alt}؟ أرسل «نعم»، أو يوماً ووقتاً آخرين.`;
+    case "rw":
+      return `${m.label} ntibyemewe mu masaha yo gusura. ${m.alt} byagushobokera? Subiza yego, cyangwa wohereze undi munsi n'isaha.`;
+    case "fr":
+      return `${m.label} est hors des heures de visite. ${m.alt}, ça vous irait ? Répondez oui, ou envoyez un autre jour et une autre heure.`;
+    case "sw":
+      return `${m.label} iko nje ya saa za ziara. ${m.alt} inakufaa? Jibu ndiyo, au tuma siku na saa nyingine.`;
+    default:
+      return `${m.label} is outside viewing hours. Can you do ${m.alt}? Reply yes, or send another day and time.`;
+  }
+}

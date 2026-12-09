@@ -266,10 +266,36 @@ Plan of record: the Kigali rental agent plan (2026-10-17), from the "Kigali Rent
 A pick that waits on a broker (WhatsApp digit, the driver's check, "Check K1234 for me", /find's card) also asks the
 tenant when they want to see it; the broker ask never waits for the answer. The time is kept on the request
 (`BrokerRequest.need.wantedAt`) and the ask names it when worded at send time (`carriedAt` once sent). The broker's
-yes to that time — to the ask that named it, or to the time ask that follows — puts one Yes / No `deal.book` decision
-on /monetize; the Yes books it, tells the tenant and the broker, and swaps no number. Another time from either side,
-or "taken", withdraws the open decision. With no open sprint the line books on the broker's yes as before.
-`pnpm deal:e2e` steps 2–4 walk it on the team's test number.
+yes makes it the tenant's time: `prepareDealSheet` settles it like any other (`settleViewingTime`) and it is booked
+at once. There is no one-tap `deal.book` decision on /monetize any more (removed 2026-12-09, databayt/mkan#128);
+`withdrawPickDecision` only clears one left over from before. `pnpm deal:e2e` steps 2–4 walk it on the team's test number.
+
+### Who meets the tenant — `MKAN_VIEWING_MODE` (2026-12-09, databayt/mkan#128)
+
+0 viewings were ever booked: the broker said a home was free, the tenant named a time, and the line asked the broker a
+SECOND time to confirm it (125 of 143 asks went unanswered in 8 days). Now:
+
+```
+broker says the home is free (AVAILABLE, respondedAt ≤ 72 h) ─┐
+tenant names a time inside MKAN_VIEWING_HOURS / DAYS ─────────┴► bookViewing (deal.ts, the one path)
+   ├─ the tenant: "Viewing confirmed … you meet the broker <name> <number> there"   (phrasebook-pure.ts freeBookingConfirmed)
+   └─ the broker is TOLD, not asked: time, the tenant's name + number, "reply with another time if it doesn't work"
+the broker later: another time ─► countered (the tenant is asked, the booking stands; their yes re-books it)
+                  "taken"      ─► taken (visit Cancelled, deal LOST, applyAnswer RENTED tells the tenant + offers the next best)
+                  a bare yes   ─► nothing (never books twice)       WaState `viewing-booked:<number>` holds the mark
+```
+
+- `free` (default): the broker meets the tenant alone. Mkan's person's gap (`MKAN_VIEWING_GAP_MIN`), `off` days and
+  own viewings are skipped; `MKAN_VIEWING_HOURS` / `MKAN_VIEWING_DAYS` still apply. No Mkan fee, terms or share wording in
+  the confirmations; a booking needs no agreed share. A broker yes older than 72 h (or none on record) is asked as before.
+- `rep`: today's behaviour — Mkan's person goes to every viewing, the broker is asked to confirm, the share rule applies.
+- `MKAN_FREE_UNTIL_VIEWINGS` (20): `freeThreshold(bookedLast30d)` → `{limit, booked, reached}`. The 20:00 schedule message
+  reports it; nothing switches by itself — the owner decides when to charge.
+- Day 7 after the viewing (`deal.ts tookItAsks`, hourly with `viewingReminders`): the tenant is asked "did you take it?"
+  once (label `tenant-day7:v<id>`, mark `day7`); their 1 / 2 (`whatsapp-chat.ts`, `tookItFor`) closes the deal SIGNED
+  (no share asked in free mode) / LOST through `setDealStatus`, which writes the deal-event step.
+- Reminders (24 h, 2 h) and the 3 h "how did it go?" are unchanged. The `deal-event` feed lines to `MKAN_REP_WHATSAPP`
+  are FYI only: nothing waits for him.
 
 ## Abdout in the loop — the first 10 deals (2026-11-15)
 
@@ -294,8 +320,9 @@ his words (rep-word*.ts, from MKAN_REP_WHATSAPP, en + ar): signed / paid / viewe
        what it means and when to act; the pivot gate is 20 real WhatsApp tenants and 1 viewing by 2026-11-29)
 ```
 
-- Viewing times keep a gap for him between viewings (`MKAN_VIEWING_GAP_MIN`, 90) and skip his `off` days
-  (WaState `rep-off:<day>`), inside `MKAN_VIEWING_HOURS` / `MKAN_VIEWING_DAYS`.
+- In `rep` mode viewing times keep a gap for him between viewings (`MKAN_VIEWING_GAP_MIN`, 90) and skip his `off` days
+  (WaState `rep-off:<day>`), inside `MKAN_VIEWING_HOURS` / `MKAN_VIEWING_DAYS`. In `free` mode (the default) he does not go
+  and the broker meets the tenant alone, so only the hours and days apply.
 - Messages to him skip the daily cap and may go 06:00–22:00 (`scripts/wa/outbox-pure.ts` `isRepLabel`); labels
   `loop:*` / `rep-*` are never sent twice.
 - Nothing here runs until `MKAN_REP_WHATSAPP` is set.
