@@ -138,8 +138,10 @@ import {
 import { shortCodeFor, loadPool } from './tiktok-short-code';
 import { shortCodeOn, shortLabel } from './tiktok-short-code-pure';
 import { cardStills } from './tiktok-v2-card';
-import { CARD, CARD_V3, TAKEN, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, quantile, type CardGeom, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
+import { CARD, CARD_V3, TAKEN, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, cardV4On, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, quantile, type CardGeom, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
 import { cardStillsV3 } from './tiktok-v3-card';
+import { cardStillsV4 } from './tiktok-v4-card';
+import { cardLinesV4, graphV4 } from './tiktok-v4-pure';
 
 const argv = (n: string, d = ''): string => {
   const h = process.argv.find((a) => a.startsWith(`--${n}=`));
@@ -1136,13 +1138,23 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   const dur = probe(body)?.dur || c.dur;
   // The card. v2 (default): one ink glass, as dark as the brightest tenth under it needs. v3 (TIKTOK_CARD=v3): a light
   // glass at the top whose white veil follows the darkest tenth and the middle of what is under it.
-  const v3 = cardV3On();
-  const geom: CardGeom = v3 ? CARD_V3 : CARD;
+  // v4 (TIKTOK_CARD=v4): the news-caption look, a flat dark box low in the frame (tiktok-v4-card.ts), checked first.
+  const v4 = cardV4On();
+  const v3 = !v4 && cardV3On();
   const codeLabel = short != null ? shortLabel(short) : undefined;
+  let geom: CardGeom = v3 ? CARD_V3 : CARD;
   let tint: number;
   let stills: Awaited<ReturnType<typeof cardStills>>;
   let graph: string;
-  if (v3) {
+  let bracket: string | null = null;
+  if (v4) {
+    const s4 = await cardStillsV4(work, cardLinesV4(r, phone, codeLabel));
+    stills = s4;
+    bracket = s4.bracket;
+    geom = s4.geom;
+    tint = 0.58;
+    graph = graphV4(s4.shadowPad, s4.geom);
+  } else if (v3) {
     const lums = await underCardLums(body, dur, work, CARD_V3);
     tint = cardTintV3(quantile(lums, 0.1), quantile(lums, 0.5));
     stills = await cardStillsV3(work, cardLinesV3(r, phone, codeLabel), tint);
@@ -1156,13 +1168,14 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   ffmpeg([
     '-i', body,
     '-loop', '1', '-i', stills.shadow, '-loop', '1', '-i', stills.dx, '-loop', '1', '-i', stills.dy, '-loop', '1', '-i', stills.mask, '-loop', '1', '-i', stills.face,
+    ...(bracket ? ['-loop', '1', '-i', bracket] : []),
     '-filter_complex', graph,
     '-map', '[v]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-c:a', 'copy', '-t', String(dur), mezz,
   ]);
   const voiced = audioGuard(ref, { path: mezz, dur }, work);
   reelEncode(voiced.path, out);
   meta.edit = editProject(ref, dir, body, stills.face, voiced.path, dur, geom);
-  meta.card = { tint, ...(v3 ? { format: 'v3' } : {}), ...(short != null ? { short } : {}) };
+  meta.card = { tint, ...(v4 ? { format: 'v4' } : v3 ? { format: 'v3' } : {}), ...(short != null ? { short } : {}) };
   meta.seconds = Math.round((Date.now() - t0) / 1000);
   writeFileSync(join(dir, `${ref}.meta.json`), JSON.stringify(meta, null, 2));
   const note = `v2 ${plan.mode}${plan.mode === 'fill' ? ` (${plan.masks.length} region${plan.masks.length === 1 ? '' : 's'})` : ''}; card tint ${tint}; ${voiced.note}; ${meta.seconds} s`;
