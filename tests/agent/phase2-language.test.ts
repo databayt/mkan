@@ -88,7 +88,7 @@ describe("a French tenant is answered in French, never English", () => {
 describe("an English tenant with an error stays in English", () => {
   it("the error and the taken line read English", () => {
     expect(langAfter(["Hi, I need a 2 bedroom in Kimironko"])).toBe("en");
-    expect(checkText("en", "retry", "")).toMatch(/Sorry, something slipped on my side/);
+    expect(checkText("en", "retry", "")).toMatch(/slipped on my side|didn't catch that/);
     expect(detectLang(checkText("en", "retry", ""), null).lang).toBe("en");
   });
 });
@@ -152,8 +152,8 @@ describe("the shortlist is in the person's language", () => {
       expect(text, lang).not.toMatch(/Reply with a number|All homes, photos/);
       expect(homeLines([item(1)], lang, "https://mkan.sd")[0]).toContain("120,000");
     }
-    expect(formatWhatsApp(view(2), dict, "fr", "https://mkan.sd/c", "https://mkan.sd")).toMatch(/Répondez/);
-    expect(formatWhatsApp(view(2), dict, "sw", "https://mkan.sd/c", "https://mkan.sd")).toMatch(/Jibu/);
+    expect(formatWhatsApp(view(2), dict, "fr", "https://mkan.sd/c", "https://mkan.sd")).toMatch(/Dites-moi lequel/);
+    expect(formatWhatsApp(view(2), dict, "sw", "https://mkan.sd/c", "https://mkan.sd")).toMatch(/Niambie ipi|Niambie/);
   });
 });
 

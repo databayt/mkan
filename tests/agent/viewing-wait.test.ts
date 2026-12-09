@@ -93,7 +93,7 @@ describe("…927: a counter-time is read, never an error", () => {
       expect(t, lang).not.toMatch(/""|«»|"\s*"/);
       expect(t.length).toBeGreaterThan(20);
     }
-    expect(checkText("en", "retry", "2-bed in Gikondo")).toMatch(/something slipped on my side/);
+    expect(checkText("en", "retry", "2-bed in Gikondo")).toMatch(/slipped on my side|didn't catch that/);
   });
 });
 
@@ -124,7 +124,7 @@ describe("money answers: the Kigali norm, stated as a norm", () => {
   });
 
   it("the driver is told to answer money from that field", () => {
-    expect(DRIVER_SYSTEM).toMatch(/Money is the exception.*never as "the ad does not say"/s);
+    expect(DRIVER_SYSTEM).toMatch(/answered from the money field.*never as "the ad does not say"/s);
   });
 
   it("the booking confirmation to the broker asks the missing terms", async () => {

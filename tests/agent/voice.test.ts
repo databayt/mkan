@@ -17,6 +17,9 @@ import { allPhrases, freeViewingLine, phrase, shouldPitchFreeViewing, type Phras
 import { guardNotice, isRepeat, mixedLanguage, repeatsSentence } from "@/components/agent/voice-pure";
 import { writeNotice } from "@/components/agent/voice";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 const facts = { home: "2-bedroom in Kimironko", ref: "K6523", nextHome: "Studio in Remera", nextRef: "K7001", when: "tomorrow 10:00", slots: ["Sat 10:00", "Sat 16:00"] };
 const KINDS: PhraseKind[] = ["brokerPending", "homeTaken", "followUp", "softClose", "slotOffer", "bookingConfirmed", "reminderDay", "reminder2h", "error", "stopConfirm", "freeViewing"];
 
@@ -29,7 +32,8 @@ describe("phrasebook", () => {
         expect(t).not.toMatch(/#\s?\d|\bcards?\b|undefined|null/i);
         expect(t.includes("{")).toBe(false);
       }
-      expect(phrase("brokerPending", lang, facts)).toContain("K6523");
+      // A K-code is an id, not something a person says: the lines name the home in words (2026-12-09).
+      expect(phrase("brokerPending", lang, facts)).not.toContain("K6523");
     }
   });
 
@@ -46,7 +50,8 @@ describe("phrasebook", () => {
   });
 
   it("homeTaken offers the next best home, or a new search", () => {
-    expect(phrase("homeTaken", "en", facts)).toContain("K7001");
+    expect(phrase("homeTaken", "en", facts)).not.toContain("K7001");
+    expect(phrase("homeTaken", "en", facts)).toMatch(/Studio in Remera/);
     expect(phrase("homeTaken", "en", { home: "X", ref: "K1" })).toMatch(/another/);
   });
 
@@ -168,6 +173,6 @@ describe("writeNotice", () => {
 
   it("all kinds come out in every language when the model is off", async () => {
     for (const l of LANGS) for (const k of KINDS) expect((await writeNotice(k, facts, { ...base, lang: l }, { allowed: async () => false })).text.length).toBeGreaterThan(10);
-    expect(allPhrases("softClose").length).toBe(10);
+    expect(allPhrases("softClose").length).toBe(15);
   });
 });

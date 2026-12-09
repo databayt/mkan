@@ -5,6 +5,9 @@ import { asOn, plan48h, selectAsks, RULE_WINDOW_MS, NUDGE_AFTER_MS, type AskRow 
 import { dealNudgeMessage } from "@/components/agent/deal-pure";
 import { dueFollowUps, followUpTenantMessage, readTenantFollowUp, saysSigned } from "@/components/agent/intro-pure";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 const H = 3_600_000;
 const t0 = new Date("2026-11-09T08:00:00Z");
 const at = (h: number) => new Date(t0.getTime() + h * H);
@@ -66,7 +69,7 @@ describe("dealNudgeMessage", () => {
       expect(m).toContain("2-bed in Kibagabaga");
       expect(m).toContain("Osman");
     }
-    expect(dealNudgeMessage("en", "x", "O")).toMatch(/still available/);
+    expect(dealNudgeMessage("en", "x", "O")).toMatch(/still free/);
     expect(dealNudgeMessage("ar", "x", "O")).toMatch(/متاح/);
     expect(dealNudgeMessage("rw", "x", "O")).toMatch(/iracyahari/);
   });

@@ -1,10 +1,14 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { brokerAnswerMessage } from "@/components/agent/broker-message";
 import { hookToken, hookUrl } from "@/lib/whatsapp/evolution";
 
 const LINK = "https://mkan.sd/en/find?c=task1";
 
+// The Mkan-person wording below is MKAN_VIEWING_MODE=rep; the default (free) is pinned at the end.
 describe("brokerAnswerMessage", () => {
+  const was = process.env.MKAN_VIEWING_MODE;
+  beforeAll(() => { process.env.MKAN_VIEWING_MODE = "rep"; });
+  afterAll(() => { if (was === undefined) delete process.env.MKAN_VIEWING_MODE; else process.env.MKAN_VIEWING_MODE = was; });
   it("tells the tenant a home is free, with the chat link", () => {
     const m = brokerAnswerMessage("en", "2BR in Kicukiro", true, LINK);
     expect(m).toContain('"2BR in Kicukiro" is still available');
@@ -27,6 +31,23 @@ describe("brokerAnswerMessage", () => {
 
   it("says taken in the tenant's language", () => {
     expect(brokerAnswerMessage("ar", "شقة", false, LINK)).toContain("مؤجَّر");
+    expect(brokerAnswerMessage("rw", "Inzu", false, LINK)).toContain("yamaze gufatwa");
+  });
+});
+
+describe("brokerAnswerMessage in free mode (the default)", () => {
+  const was = process.env.MKAN_VIEWING_MODE;
+  beforeAll(() => { delete process.env.MKAN_VIEWING_MODE; });
+  afterAll(() => { if (was !== undefined) process.env.MKAN_VIEWING_MODE = was; });
+  it("says it plainly: the broker meets them, no Mkan person is promised, no 'Mkan:' prefix", () => {
+    const m = brokerAnswerMessage("en", "2BR in Kicukiro", true, LINK, true, "Osman");
+    expect(m).toContain('the broker says "2BR in Kicukiro" is still free');
+    expect(m).toContain("the broker meets you at the house");
+    expect(m).not.toMatch(/Osman|from Mkan|^Mkan:/);
+    expect(m.endsWith(LINK)).toBe(true); // the picker link only when the broker offered times
+    expect(brokerAnswerMessage("en", "2BR", true, LINK, false)).not.toContain(LINK);
+    expect(brokerAnswerMessage("en", "2BR", false, LINK)).toMatch(/got taken, sorry/);
+    expect(brokerAnswerMessage("ar", "شقة", false, LINK)).toContain("تأجّر");
     expect(brokerAnswerMessage("rw", "Inzu", false, LINK)).toContain("yamaze gufatwa");
   });
 });

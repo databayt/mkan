@@ -114,7 +114,7 @@ describe("formatWhatsApp under a checked home", () => {
   });
   it("still asks first without a check", () => {
     const out = formatWhatsApp(view({ role: "agent", kind: "shortlist", count: 1, pin: { id: 5808, found: true }, at }, [lead(5808)]), d, "en", "c", "https://mkan.sd");
-    expect(out).toContain("Reply *1*");
+    expect(out).toContain("Want me to check it's still free");
   });
 });
 

@@ -5,6 +5,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 type Msg = { kind: string; to: string; body: string; label: string };
 const sent: Msg[] = [];
 const cards: string[] = [];
@@ -101,7 +104,7 @@ describe("not for me", () => {
   it("is LOST, and the line offers the next best homes from the brief", async () => {
     newHomesFor.mockResolvedValue([{ id: 6711, bedrooms: 2, zone: "gasabo/kimironko", rent: 350_000 }]);
     const reply = await recordAfterViewing(visit("VIEWING_BOOKED"), "not", "2", PHONE, "en", now);
-    expect(reply).toBe("Thanks for telling me. I found another one:\n• 2-bedroom in Kimironko, RWF 350,000 a month (K6711)\nSend the code, like K6711, and I'll check with its broker that it's free, or tell me what to change.");
+    expect(reply).toBe("Thanks for telling me. I found another one: 2-bedroom in Kimironko, RWF 350,000 a month. Want me to check with its broker that it's free?");
     expect(dealUpdates[0]).toMatchObject({ data: { status: "LOST" } });
     expect(events.map((e) => e[0])).toEqual(["LOST"]);
     expect(cards[0]).toMatch(/passed on \*K7\*.*The line offered 1 other home \(K6711\)/);

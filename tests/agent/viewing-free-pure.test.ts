@@ -69,7 +69,7 @@ describe("the words", () => {
       expect(freeCounterToTenant(lang, meet), lang).toContain("Tue 17 Nov, 10:00");
       expect(freeTimeAlt(lang, { label: "Sun", alt: "Mon" }), lang).toContain("Mon");
       expect(tookItAsk(lang, "K7"), lang).toContain("K7");
-      expect(tookItAsk(lang, "K7"), lang).toMatch(/1/);
+      expect(tookItAsk(lang, "K7"), lang).not.toMatch(/\b1\s*[=:-]/); // a question, not a menu
       expect(tookItThanks(lang, true).length, lang).toBeGreaterThan(5);
       expect(tookItThanks(lang, false).length, lang).toBeGreaterThan(5);
     }
@@ -85,7 +85,7 @@ describe("the words", () => {
     expect(viewingBookedFreeBrokerMessage({ ...base, lang: "FR" })).not.toMatch(/Mkan/);
     const rw = viewingBookedFreeBrokerMessage({ ...base, lang: "RW" });
     expect(rw).toContain("Kuwa kabiri 17 Ugu, 10:00");
-    expect(rw).toContain("Booked, thank you"); // English under the Kinyarwanda, as every broker message
+    expect(rw).not.toContain("Booked, thank you"); // one language (2026-12-09), as every broker message
     expect(viewingBookedFreeBrokerMessage({ ...base, tenantName: null })).toContain("The tenant: +250720000019");
   });
 });

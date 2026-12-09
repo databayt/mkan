@@ -81,19 +81,19 @@ describe("the tenant hears the next best homes at once", () => {
     const next = nextBestAfterTaken(shortlist, 1);
     const lines = homeLines(next, "en", "https://mkan.sd").join("\n\n");
     const msg = takenNextMessage("en", "Room 1", lines, next.length);
-    expect(msg).toContain('"Room 1" is taken, sorry. Next best for you:');
-    expect(msg).toContain("*1. Room 3*");
+    expect(msg).toContain('"Room 1" is taken, sorry. This is the closest now:');
+    expect(msg).toContain("Room 3");
     expect(msg).toContain("https://mkan.sd/en/k/K3");
-    expect(msg).toContain("*2. Room 2*");
-    expect(msg).toMatch(/Reply with a number and I'll check it's still free/);
+    expect(msg).toContain("Room 2");
+    expect(msg).toMatch(/Which one do you like\? I'll check it's still free/);
     expect(msg).not.toMatch(/other homes are here/);
   });
   it("one next home asks for '1'; Arabic and Kinyarwanda follow", () => {
-    expect(takenNextMessage("en", "Room 1", "*1. Room 2*", 1)).toMatch(/Reply 1 and/);
-    expect(takenNextMessage("ar", "غرفة", "*1. x*", 2)).toContain("مؤجَّر للأسف");
+    expect(takenNextMessage("en", "Room 1", "*1. Room 2*", 1)).toMatch(/Want me to check it's still free\?/);
+    expect(takenNextMessage("ar", "غرفة", "*1. x*", 2)).toContain("تأجّر للأسف");
     expect(takenNextMessage("rw", "Icyumba", "*1. x*", 2)).toContain("yamaze gufatwa");
   });
   it("the old dead-end line is what remains only when nothing else is left", () => {
-    expect(brokerAnswerMessage("en", "Room 1", false, "https://x")).toMatch(/Your other homes are here/);
+    expect(brokerAnswerMessage("en", "Room 1", false, "https://x")).toMatch(/Other homes for you here/);
   });
 });

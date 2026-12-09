@@ -23,6 +23,7 @@ import { noteSentLine } from "./notice";
 import { langFor } from "./prefer-lang";
 import type { Lang } from "./language";
 import { followTikTokLine, lateLine, startLine, typePleaseLine } from "./tenant-lines-pure";
+import { BUBBLE_GAP_MS, humanDelayOn, typingDelayMs } from "./typing-pure";
 import { pickHomeMedia } from "./wa-media-pure";
 import { postSlackCard } from "./whatsapp";
 
@@ -97,18 +98,22 @@ export interface TenantMessage {
 /** A few seconds between photos: three images at once from a number this young reads as spam to WhatsApp. */
 const PHOTO_GAP_MS = 2_500;
 
-/** Photo + caption per home; one that fails is skipped, never retried, never the reason a reply is not sent. */
-async function sendHomePhotos(phone: string, media: { url: string; caption: string }[]): Promise<number> {
+/**
+ * The home's video or photos, sent the way a broker would, before the words. A caption only when the media has one
+ * (a Phase 1 list); the driver's media has none, its message carries the facts. One that fails is skipped, never retried,
+ * never the reason a reply is not sent.
+ */
+async function sendHomeMedia(phone: string, media: { url: string; caption: string; kind?: "image" | "video" }[]): Promise<number> {
   let sent = 0;
-  for (const item of media) {
+  for (const [i, item] of media.entries()) {
     try {
-      await new Promise((r) => setTimeout(r, PHOTO_GAP_MS));
+      if (i > 0) await new Promise((r) => setTimeout(r, PHOTO_GAP_MS));
       await recordSent(phone, undefined, item.caption, true);
-      const out = await sendMedia(phone, { url: item.url, caption: item.caption });
+      const out = await sendMedia(phone, { url: item.url, caption: item.caption, mediatype: item.kind === "video" ? "video" : "image" });
       await recordSent(phone, out?.key?.id, item.caption, true);
       sent += 1;
     } catch (err) {
-      console.warn(`[wa] photo to +${phone} not sent: ${(err as Error).message}`);
+      console.warn(`[wa] media to +${phone} not sent: ${(err as Error).message}`);
     }
   }
   return sent;
@@ -322,10 +327,11 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
       }
       // A message the line took long to reach (the webhook missed it, a restart): say sorry first.
       const late = now.getTime() - m.sentAt.getTime() > LATE_AFTER_MS;
-      const body = late ? `${lateLine(await chatLocale(m.phone, m.text))}\n\n${res.reply}` : res.reply;
+      // "Sorry, just saw this." opens the same message as the answer (Track E), not a heading of its own.
+      const body = late ? `${lateLine(await chatLocale(m.phone, m.text), m.phone)} ${res.reply}` : res.reply;
       // The first reply that shows homes points to the TikTok page, once per phone, ever; never to Abdout's own contacts.
       const followKey = `tfollow:${m.phone}`;
-      const askFollow = !personal && showsAHome(body) && !(await readState<{ at?: string }>(followKey, {})).at;
+      const askFollow = !personal && (showsAHome(body) || (media.length > 0 && mediaEnabled())) && !(await readState<{ at?: string }>(followKey, {})).at;
       let plugged = askFollow;
       // A "same homes" line shows nothing new: no photo goes with it.
       let sameAsBefore = false;
@@ -356,14 +362,28 @@ export function answerTenant(m: TenantMessage): Promise<TenantOutcome> {
       await holdReply(m.msgId, reply, claim.tries);
       // Marked with the held reply: a failed send is re-sent with the line already in it.
       if (plugged) await writeState(followKey, { at: new Date().toISOString() });
+      // The video or photos go first, like a broker sending the clip and then the words (MKAN_WA_MEDIA, on unless set
+      // off); a media that fails to send costs nothing, the words still go. A Phase 1 list keeps its photos after it.
+      const toSend = media.length && mediaEnabled() && !personal && !sameAsBefore ? pickHomeMedia(media, m.text) : [];
+      const mediaFirst = toSend.length > 0 && toSend.every((x) => (x as { ready?: boolean }).ready);
+      if (mediaFirst) {
+        await sendHomeMedia(m.phone, toSend);
+        await new Promise((r) => setTimeout(r, BUBBLE_GAP_MS));
+      }
+      // "typing…" for a moment scaled to the reply (about 1.5 to 6 s), counting what the turn already took.
+      // Never for a late reply: it was already slow, and never minutes.
+      if (humanDelayOn() && !late) {
+        const wait = typingDelayMs(reply.length, Date.now() - now.getTime());
+        if (wait > 0) {
+          void sendPresence(m.phone, wait).catch(() => {});
+          await new Promise((r) => setTimeout(r, wait));
+        }
+      }
       await recordSent(m.phone, undefined, reply);
       const out = await sendText(m.phone, reply);
       await recordSent(m.phone, out?.key?.id, reply);
       await settle();
-      // The homes' own photos, as native media with a short caption (MKAN_WA_MEDIA, on unless set off). The
-      // list above already carries every link, so a photo that fails to send costs nothing.
-      // Top home first, a second only when the tenant asked to see them; a send that fails costs nothing (sendHomePhotos).
-      if (media.length && mediaEnabled() && !personal && !sameAsBefore) await sendHomePhotos(m.phone, pickHomeMedia(media, m.text));
+      if (toSend.length && !mediaFirst) await sendHomeMedia(m.phone, toSend);
       log(`tenant +${m.phone} answered${late ? " late" : ""}${plugged ? " + TikTok follow line" : ""} (${reply.length} chars)`);
       return "sent";
     } catch (err) {

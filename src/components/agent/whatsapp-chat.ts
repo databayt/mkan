@@ -27,6 +27,7 @@ import { startTurn, TURN_DEADLINE_MS } from "./run";
 import { loadTask, STUCK_AFTER_MS } from "./task-view";
 import type { AgentMessage, AgentTaskView } from "./types";
 import { busyText, checkText, formatWhatsApp, homeMedia, isFresh, panelLocale, readPick, readRef, retryPlan, takenIn, wantsViewing, type CheckOutcome, type HomeMedia, type WaDict, type WaLang } from "./whatsapp-format";
+import { asksIfBot } from "./honesty-pure";
 import { askAroundText, botText, firstMessageKind, isBareYes, isThanks, lastAgent, MAX_HOMES, personAfterHello, asksForHome, readHomeRef, refSourceOf, shownHomes, thanksText, asksToTalk, talkText, whichOneText, withoutShareMarker, type RefSource } from "./whatsapp-format";
 import { afterHomesKind, chatText, helloText, unsureText, visitText } from "./whatsapp-format";
 import { hintsFromWords, resolveTikTokAd } from "./ad-match";
@@ -213,7 +214,7 @@ export async function handleTenantWhatsApp(input: {
   if ((row?.turns ?? 0) >= MAX_TURNS_PER_HOUR) return { reply: busyText(d, "rate"), taskId: current?.id ?? null };
 
   // "Are you a bot?" gets the truth; the team hears it in #mkan.
-  if (parseBrokerReply(rest).asksIfBot) {
+  if (asksIfBot(rest) || parseBrokerReply(rest).asksIfBot) {
     await noteHandoff(input.msgId, "asked-bot");
     await postSlackCard(`🤖 A tenant asked if they're talking to a bot — ${profile.waPhone ?? "unknown number"}${current ? ` · chat ${current.id}` : ""}\n> ${rest.slice(0, 300)}`).catch(() => {});
     if (current) await stampSeen(current.id, input.msgId, 0);

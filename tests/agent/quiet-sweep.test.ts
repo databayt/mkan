@@ -73,7 +73,7 @@ describe("quietSweep", () => {
     expect(await quietSweep(now)).toBe(1);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: "TENANT_ALERT", to: "+250720000019", label: "tenant-quiet-nudge" });
-    expect(sent[0]!.body).toMatch(/^Hi, it's Mkan\. A new one just came in that fits what you asked for: 2-bedroom in Kimironko, RWF 350,000 a month \(K6711\)\. .*Send K6711\./);
+    expect(sent[0]!.body).toMatch(/^Hi, it's Mkan\. Something new for you: 2-bedroom in Kimironko, RWF 350,000 a month\. Shall I check it's still free\?$/);
     expect(state.get("quiet:t1")).toMatchObject({ n: 1 });
     expect(touched).toEqual(["t1"]);
     expect(events).toEqual([["STALLED", expect.objectContaining({ listingId: 5, n: 1, note: "first follow-up sent: 1 new Kimironko home (K6711), no reply yet" })]]);
@@ -90,7 +90,7 @@ describe("quietSweep", () => {
     state.set("quiet:t1", { at: ago(50).toISOString(), n: 1 });
     expect(await quietSweep(now)).toBe(1);
     expect(sent[0]).toMatchObject({ label: "tenant-quiet-nudge-2" });
-    expect(sent[0]!.body).toMatch(/leave it here for now.*Write any time/);
+    expect(sent[0]!.body).toMatch(/no pressure.*Message me whenever/);
     expect(newHomesFor).not.toHaveBeenCalled();
     expect(state.get("quiet:t1")).toMatchObject({ n: 2 });
     expect(events[0]![1]).toMatchObject({ n: 2 });

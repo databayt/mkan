@@ -10,6 +10,9 @@ import { isTikTokHost, tiktokLink, videoIdOf, withoutTikTokLink } from "@/compon
 import { botText, checkText, helloText, personText, refSourceOf, unsureText, videoNotFoundText } from "@/components/agent/whatsapp-format";
 import { saidJustNow, REPEAT_WINDOW_MS, type Sent } from "../../scripts/wa/tenant-pure";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 vi.mock("@/lib/db", () => ({ db: {} }));
 const { guardHomeAnswer, PERSON_PROMISE_RE } = await import("@/components/agent/writer");
 type WriterHome = import("@/components/agent/writer").WriterHome;
@@ -33,8 +36,8 @@ describe("the line's own words", () => {
   });
 
   it("say what the assistant is, and that a person comes to the viewing", () => {
-    expect(botText("en", "Osman")).toMatch(/Mkan's assistant/);
-    expect(botText("en", "Osman")).toMatch(/Osman from our team comes to the viewing/);
+    expect(botText("en", "Osman")).toMatch(/Mkan's chat line, not a person/);
+    expect(botText("en", "Osman")).toMatch(/Osman from Mkan meets you at the viewing/);
     expect(personText("en", "Osman")).toMatch(/I handle all of it here/);
     expect(personText("ar", "عثمان")).toContain("أتولى كل شيء هنا");
     expect(personText("fr", "Osman")).not.toMatch(/assistant/i);

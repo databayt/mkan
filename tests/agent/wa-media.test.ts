@@ -54,7 +54,7 @@ describe("pickHomeMedia", () => {
     const [m, ...rest] = pickHomeMedia(homes, "2 bedroom in Remera");
     expect(rest).toHaveLength(0);
     expect(m!.url).toBe(homes[0]!.url);
-    expect(m!.caption.split("\n")).toEqual(["*1-bedroom in Kabeza*", "RWF 150,000/month · Kabeza · K6603", "Within your budget"]);
+    expect(m!.caption.split("\n")).toEqual(["*1-bedroom in Kabeza*", "RWF 150,000/month · Kabeza", "Within your budget"]);
   });
   it("is two homes at most, and only when the tenant asked to see them", () => {
     expect(pickHomeMedia(homes, "Could you send photos?")).toHaveLength(2);
@@ -72,7 +72,7 @@ describe("the reply, then the photo", () => {
     expect(sendText).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(sendMedia).toHaveBeenCalledTimes(1));
     expect(sendMedia.mock.calls[0]![1]).toMatchObject({ url: homes[0]!.url });
-    expect(sendMedia.mock.calls[0]![1].caption).toContain("K6603");
+    expect(sendMedia.mock.calls[0]![1].caption).not.toContain("K6603"); // the code is an id, not a caption
     expect(sendText.mock.invocationCallOrder[0]!).toBeLessThan(sendMedia.mock.invocationCallOrder[0]!);
   });
 
@@ -80,7 +80,7 @@ describe("the reply, then the photo", () => {
     sendMedia.mockRejectedValue(new Error("bridge 404"));
     expect(await answerTenant(msg("250720000032", "Could you send photos"))).toBe("sent");
     expect(sendText).toHaveBeenCalledTimes(1);
-    expect(sendText.mock.calls[0]![1]).toBe("Here are homes");
+    expect(sendText.mock.calls[0]![1]).toMatch(/^Here are homes/);
     expect(sendMedia).toHaveBeenCalled();
   }, 15_000);
 

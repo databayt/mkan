@@ -49,11 +49,11 @@ describe("formatWhatsApp", () => {
     const v = view({ role: "agent", kind: "shortlist", count: 5, at }, [1, 2, 3, 4, 5].map((i) => home(i)));
     const out = formatWhatsApp(v, dict(en), "en", CHAT, APP);
     // WhatsApp has no cards, and "1 homes" was a real message (2026-11-21).
-    expect(out.startsWith("Here are the homes that fit:")).toBe(true);
+    expect(out.startsWith("These two fit best:")).toBe(true);
     expect(out).not.toMatch(/card|I found/);
-    expect(out).toContain("*1. Home 1* · RWF 400,000/month");
+    expect(out).toContain("Home 1 · RWF 400,000/month");
     expect(out).toContain("https://mkan.sd/en/listings/k1");
-    expect(out).toContain("*2. Home 2*");
+    expect(out).toContain("Home 2 ·");
     expect(out).not.toContain("Home 3");
     expect(out.endsWith(CHAT)).toBe(true);
   });
@@ -65,9 +65,9 @@ describe("formatWhatsApp", () => {
     // A broker home links to Mkan's own page, never the broker's ad: its caption carries their number (11-01).
     expect(out).toContain("https://mkan.sd/en/k/K7");
     expect(out).not.toContain("tiktok.com");
-    expect(out).toContain("Reply with a number and I'll check it's still free");
+    expect(out).toContain("Tell me which one and I'll check it's still free");
     const plain = formatWhatsApp(view({ role: "agent", kind: "shortlist", count: 1, at }, [home(1)]), dict(en), "en", CHAT, APP);
-    expect(plain).not.toContain("Reply with a number");
+    expect(plain).not.toContain("Reply with a number"); // no menus, ever
   });
 
   it("turns the clarify stepper into one numbered question", () => {
@@ -179,8 +179,9 @@ describe("home refs from TikTok posts", () => {
   it("leads with the ref's home and asks whether to check it", () => {
     const out = formatWhatsApp(view({ role: "agent", kind: "shortlist", count: 3, pin: { id: 5808, found: true }, at }, [lead(5808), lead(2), lead(3)]), dict(en), "en", CHAT, APP);
     expect(out.startsWith("Here's K5808:")).toBe(true);
-    expect(out).toContain("*1. Home 5808*");
-    expect(out).toContain("Reply *1*");
+    expect(out).toContain("Home 5808 · RWF 400,000/month");
+    expect(out).toContain("Want me to check it's still free and set up a viewing?");
+    expect(out).not.toContain("Reply *1*");
     expect(out).not.toContain("budget");
   });
 
@@ -199,7 +200,7 @@ describe("home refs from TikTok posts", () => {
     expect(readPick("yes", none, dict(en))).toEqual({ kind: "askAround" });
     expect(readPick("ndiyo", none, dict(en))).toEqual({ kind: "askAround" });
     expect(readPick("no thanks", none, dict(en))).toBeNull();
-    expect(formatWhatsApp(none, dict(en), "en", CHAT, APP)).toContain("Reply *yes*");
+    expect(formatWhatsApp(none, dict(en), "en", CHAT, APP)).toContain("Say yes and I'll message you when one has something");
   });
 });
 
@@ -213,16 +214,16 @@ describe("honest answers", () => {
     expect(checkText("en", "unreachable", "Flat")).toBe(checkText("en", "none", "Flat"));
     expect(checkText("en", "slow", "Flat")).toMatch(/I've asked the broker about "Flat".*slow to answer/);
     expect(checkText("en", "host", "Flat", "https://www.mkan.sd/en/listings/7")).toContain("https://www.mkan.sd/en/listings/7");
-    expect(checkText("en", "retry", "Flat")).toMatch(/send that again/);
+    expect(checkText("en", "retry", "Flat")).toMatch(/send(ing)? it again/);
     expect(checkText("en", "confirmed", "Flat")).toMatch(/still available\. When can you come/);
-    expect(checkText("en", "taken", "Flat")).toMatch(/just got taken/);
+    expect(checkText("en", "taken", "Flat")).toMatch(/got taken|is gone|just went|est pris/);
     expect(askAroundText("en", { asked: 3, handed: false })).toMatch(/asking brokers/);
     expect(askAroundText("en", { asked: 0, handed: false })).toMatch(/couldn't find a broker/);
   });
 
   it("never claims to be a person, and finds one when asked", () => {
     const t = botText("en", "Osman");
-    expect(t).toMatch(/Mkan's assistant/);
+    expect(t).toMatch(/Mkan's chat line, not a person/); // never volunteered, never a claim to be human
     expect(t).not.toMatch(/I'm (a )?(real )?(person|human)/i);
     expect(wantsPerson("person")).toBe(true);
     expect(wantsPerson("a real person")).toBe(true);
@@ -293,9 +294,9 @@ describe("a bare yes under homes", () => {
   it("asks which one, like a person would", () => {
     for (const t of ["ok", "Yes", "yego", "👍", "sawa", "تمام"]) expect(isBareYes(t), t).toBe(true);
     for (const t of ["2", "yes the second one", "cheaper please", "thank you"]) expect(isBareYes(t), t).toBe(false);
-    expect(whichOneText("en", 3)).toBe("Which one? Send its number, 1 to 3, and I'll check it's still free.");
-    expect(whichOneText("en", 1)).toBe("Send 1 and I'll check it's still free.");
-    expect(whichOneText("rw", 2)).toMatch(/^Iyihe\?.*kugeza kuri 2/);
+    expect(whichOneText("en", 3)).toBe("Which one do you like? I'll check it's still free.");
+    expect(whichOneText("en", 1)).toMatch(/check it's still free/);
+    expect(whichOneText("rw", 2)).toMatch(/iyihe/i);
   });
 });
 

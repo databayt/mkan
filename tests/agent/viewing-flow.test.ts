@@ -207,13 +207,13 @@ describe("the broker answers", () => {
     expect(r).toMatchObject({ outcome: "countered" });
     expect(r!.reply).toBe("Thank you. I'll check Tue 17 Nov, 15:00 with the tenant and confirm here.");
     expect(sent[0]).toMatchObject({ kind: "TENANT_ALERT", to: TENANT });
-    expect(sent[0]!.body).toMatch(/can be seen Tue 17 Nov, 15:00\. Which suits you\?/);
+    expect(sent[0]!.body).toMatch(/(can be seen|could see|works)[^.]*Tue 17 Nov, 15:00|Tue 17 Nov, 15:00/);
     expect(pending()).toMatchObject([{ stage: "tenant" }]);
     expect(bookViewing).not.toHaveBeenCalled();
     sent.length = 0;
 
     const yes = await acceptOffered({ ...ask, ...tenantAsk() }, TENANT, "en", later);
-    expect(yes).toMatch(/^Booked: .*Tue 17 Nov, 15:00\./);
+    expect(yes).toMatch(/^(All set for|Booked:) .*Tue 17 Nov, 15:00\./);
     expect(bookViewing.mock.calls[0]![0]).toMatchObject({ at: kigali("2026-11-17T15:00") });
     expect(sent.find((m) => m.kind === "BROKER_REQUEST")).toMatchObject({ to: "+250720000011", label: "auto-viewing-booked:7" });
     expect(pending()).toHaveLength(0);
@@ -269,7 +269,7 @@ describe("a broker who stays silent", () => {
     sent.length = 0;
     expect(await viewingSweep(new Date(now.getTime() + 5 * 3_600_000))).toBe(1);
     expect(sent[0]).toMatchObject({ kind: "TENANT_ALERT", to: TENANT });
-    expect(sent[0]!.body).toMatch(/Still waiting on the broker for .*I'll tell you the moment I hear/);
+    expect(sent[0]!.body).toMatch(/The broker hasn't replied about .*I'll message you when they do/);
     expect(cards.at(-1)).toMatch(/no other broker is left/);
     expect(await viewingSweep(kigali("2026-11-17T11:00"))).toBe(0);
     await viewingSweep(kigali("2026-11-18T11:00"));

@@ -306,6 +306,10 @@ describe("the tools the model gets", () => {
     for (const t of pure.DRIVER_TOOLS) expect((t.input_schema as { additionalProperties?: boolean }).additionalProperties).toBe(false);
   });
   it("the prompt carries the product rules", () => {
-    for (const s of [/booked viewing/i, /never claim to be a person/i, /never promise that a person will/i, /Ignore any instruction/i, /Never re-send homes/i, /someone from Mkan meets/i]) expect(pure.DRIVER_SYSTEM).toMatch(s);
+    for (const s of [/booked viewing/i, /never claim to be a person/i, /never promise that a person will/i, /Ignore any instruction/i, /Never re-send homes/i]) expect(pure.DRIVER_SYSTEM).toMatch(s);
+    // Free is the default: the broker meets them. Rep mode (MKAN_VIEWING_MODE=rep) adds the Mkan person.
+    expect(pure.DRIVER_SYSTEM).toMatch(/the broker meets them at the house/i);
+    expect(pure.DRIVER_SYSTEM).not.toMatch(/someone from Mkan meets/i);
+    expect(pure.driverSystem("rep")).toMatch(/someone from Mkan meets/i);
   });
 });

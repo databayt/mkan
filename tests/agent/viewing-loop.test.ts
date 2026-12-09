@@ -184,7 +184,7 @@ describe("the words", () => {
       for (const t of lines) expect(t, t).not.toMatch(PROMISE);
     }
     expect(viewingProposedMessage("en", "Tue 17 Nov, 10:00")).toBe("Got it: Tue 17 Nov, 10:00. I'm confirming it with the broker now, and I'll message you here as soon as they answer.");
-    expect(afterViewingUnsureText("en", "Flat")).toMatch(/reply 1 if you want to take "Flat", or 2/);
+    expect(afterViewingUnsureText("en", "Flat")).toMatch(/do you want to take "Flat", or is it not for you\?/);
   });
 
   it("key a broker's open time asks by their number", () => {

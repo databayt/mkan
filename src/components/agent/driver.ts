@@ -33,7 +33,7 @@ import { proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
 import { phrase } from "./phrasebook-pure";
 import { dealLang, moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
 import { converse, type LoopResult } from "./driver-loop";
-import { slotOnAgreement, brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, DRIVER_SYSTEM, driverEnabled, guardDriverText, guardNumbers, hasRealBrief, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
+import { slotOnAgreement, brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, driverEnabled, driverSystem, guardDriverText, guardNumbers, hasRealBrief, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { findChatMessages } from "@/lib/whatsapp/evolution";
 import { messageText } from "../../../scripts/wa/outbox-pure";
@@ -49,7 +49,9 @@ import { searchKigali, toShortlist } from "./search";
 import { loadTask } from "./task-view";
 import type { AgentMessage, DriverNote, EventKind, ShortlistItem, StepStatus } from "./types";
 import type { Viewer } from "./profile";
-import { checkText, homeLines, homeMedia, isLanguageNeutral, MAX_HOMES, panelLocale, readHomeRef, type CheckOutcome, type HomeMedia, type WaLang } from "./whatsapp-format";
+import { homeSentence, homesBatchSentence, FIRST_SHOW, LAST_MOVE_SHOW, showCap } from "./home-line-pure";
+import { homeVisuals } from "./home-visuals";
+import { checkText, isLanguageNeutral, MAX_HOMES, panelLocale, readHomeRef, type CheckOutcome, type HomeMedia, type WaLang } from "./whatsapp-format";
 import { offerSlots } from "./viewing-loop";
 import { noteRwSamples, writerFacts } from "./writer";
 import { noteFacts, priceNotesFor, priceToolResult, type PriceNote } from "./price-tool";
@@ -106,7 +108,7 @@ function chatLines(messages: AgentMessage[]): ChatLine[] {
     else if (m.kind === "answer" && m.text) say(m.text);
     else if (m.kind === "ask") say(`(asked for their ${m.field === "maxPrice" ? "budget" : m.field})`);
     else if (m.kind === "clarify") say("(asked what kind of home they want)");
-    else if (m.kind === "shortlist") say(m.same ? "(said these are the same homes as before)" : `(sent a list of ${Math.min(m.count, MAX_HOMES)} homes)`);
+    else if (m.kind === "shortlist") say(m.same ? "(said these are the same homes as before)" : `(sent ${Math.min(m.count, LAST_MOVE_SHOW) === 1 ? "one home, with its video or photos" : `${Math.min(m.count, LAST_MOVE_SHOW)} homes`})`);
     else if (m.kind === "none") say("(said nothing matched yet)");
     else if (m.kind === "followUp") say("(sent a short reply)");
   }
@@ -393,7 +395,10 @@ function homeByNumber(t: Turn, n: unknown): ShortlistItem | null {
 }
 
 async function showTool(t: Turn, input: Record<string, unknown>) {
-  const ids = (Array.isArray(input.ids) ? input.ids : []).filter((x): x is number => typeof x === "number").slice(0, MAX_HOMES);
+  // ONE home, like a broker (Track E): the best match first; a second only when they ask or say no; two or three only as
+  // the last move, when what they were shown has gone nowhere (home-line-pure.ts showCap).
+  const cap = showCap(t.shownIds.size, t.picked != null);
+  const ids = (Array.isArray(input.ids) ? input.ids : []).filter((x): x is number => typeof x === "number").slice(0, cap);
   const found = ids.map((id) => t.pool.get(id)).filter((s): s is ShortlistItem => !!s);
   if (!found.length) return { error: "none of those ids came from the last search_homes: search first and use its ids" };
   // A broker may have said "rented" since the search: a taken home is never shown.
@@ -407,13 +412,20 @@ async function showTool(t: Turn, input: Record<string, unknown>) {
   });
   // The homes checked behind the list stay on the shortlist after it, so a "taken" goes straight to them (broker.ts).
   const behind = [...t.verified.values()].map((v) => prior.get(v.item.id) ?? v.item).filter((s) => !list.some((x) => x.id === s.id) && s.availability !== "rented");
-  t.backups = list.length >= MAX_HOMES ? behind : [];
+  t.backups = list.length >= Math.min(cap, FIRST_SHOW) ? behind : [];
   await db.agentTask.update({ where: { id: t.taskId }, data: { shortlist: json([...list, ...t.backups]) } });
   t.shown = list;
   t.justShown = list;
+  const seenBefore = t.shownIds.size > 0;
   list.forEach((s) => t.shownIds.add(s.id));
   t.events.push(["shortlist_ready", "done", { tool: "show_homes", count: list.length, ids: list.map((s) => s.id) }]);
-  return { shown: list.map((s, i) => ({ number: i + 1, title: s.title, rent: `${short(s.cost.headline)} a month` })), attached: "the list and photos are attached to your message at [[homes]]" };
+  // The line is built in code (money is code): the model says it in the tenant's language and adds nothing numeric.
+  const line = list.length === 1 ? homeSentence(list[0]!, "en", t.phone, seenBefore ? "another" : "first") : homesBatchSentence(list, "en");
+  return {
+    shown: list.map((s, i) => ({ number: i + 1, title: s.title, rent: `${short(s.cost.headline)} a month` })),
+    line_to_say: line,
+    attached: "the home's video (or photos) goes out first, then your message. Your message IS this line: say it in the tenant's language with the same area, size and rent, in your own natural words; no list, no number, no title, no link",
+  };
 }
 
 function answerTool(t: Turn, input: Record<string, unknown>) {
@@ -687,6 +699,9 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     const before = all.slice(0, all.findLastIndex((m) => m.role === "user" && m.wa === message.wa));
     const onDisk = (task.shortlist as unknown as ShortlistItem[] | null) ?? [];
     const listed = before.some((m) => m.role === "agent" && m.kind === "shortlist" && !m.same);
+    // How many of the stored shortlist the tenant was shown: the last list's own count (one home now, up to three at the end).
+    const lastList = [...before].reverse().find((m) => m.role === "agent" && m.kind === "shortlist" && !m.same) as { count?: number } | undefined;
+    const shownN = Math.max(1, Math.min(LAST_MOVE_SHOW, lastList?.count ?? MAX_HOMES));
     const lastOffered = [...before].reverse().find((m): m is Extract<AgentMessage, { role: "agent" }> & DriverNote => m.role === "agent" && "offered" in m && !!m.offered);
     const t: Turn = {
       taskId,
@@ -700,10 +715,10 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       pick: null,
       refRent: input.refHome?.rent ?? null,
       verified: new Map(),
-      backups: listed ? onDisk.slice(MAX_HOMES).filter((s) => s.availability !== "rented") : [],
-      shown: listed ? onDisk.slice(0, MAX_HOMES) : [],
-      shownIds: new Set([...(listed ? onDisk.slice(0, MAX_HOMES).map((s) => s.id) : []), ...before.flatMap((m) => (m.role === "agent" && "shownIds" in m ? m.shownIds ?? [] : []))]),
-      pool: new Map(listed ? onDisk.slice(MAX_HOMES).filter((s) => s.availability !== "rented").map((s) => [s.id, s]) : []),
+      backups: listed ? onDisk.slice(shownN).filter((s) => s.availability !== "rented") : [],
+      shown: listed ? onDisk.slice(0, shownN) : [],
+      shownIds: new Set([...(listed ? onDisk.slice(0, shownN).map((s) => s.id) : []), ...before.flatMap((m) => (m.role === "agent" && "shownIds" in m ? m.shownIds ?? [] : []))]),
+      pool: new Map(listed ? onDisk.slice(shownN).filter((s) => s.availability !== "rented").map((s) => [s.id, s]) : []),
       justShown: null,
       checks: [],
       fresh: new Set(),
@@ -808,7 +823,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       {
         client,
         model: DRIVER_MODEL,
-        system: DRIVER_SYSTEM,
+        system: driverSystem(),
         exec: (name, args) => exec(t, name, args),
         guard,
         onUsage: (u) => void recordSpend("agent-drive", u, DRIVER_MODEL),
@@ -845,12 +860,12 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       const now = await db.agentTask.findUnique({ where: { id: taskId }, select: { shortlist: true } }).catch(() => null);
       const disk = (now?.shortlist as unknown as ShortlistItem[] | null) ?? [];
       const front = t.shown.length ? t.shown.map((s) => disk.find((x) => x.id === s.id) ?? s) : onDisk;
-      const behind = t.shown.length >= MAX_HOMES ? disk.filter((x) => t.verified.has(x.id) && !front.some((f) => f.id === x.id) && x.availability !== "rented") : [];
+      const behind = t.shown.length >= FIRST_SHOW ? disk.filter((x) => t.verified.has(x.id) && !front.some((f) => f.id === x.id) && x.availability !== "rented") : [];
       await db.agentTask.update({ where: { id: taskId }, data: { shortlist: json([...front, ...behind]) } }).catch(() => {});
     }
 
-    const block = t.justShown ? homeLines(t.justShown, lang, publicAppUrl()).join("\n\n") : null;
-    let reply = composeReply(text, block, raw);
+    // No list block any more: the home's video or photos go first and the model's own line follows (its facts from show_homes).
+    let reply = composeReply(text, null, raw);
     if (t.picked && !t.bookedText) {
       if (t.offered?.id === t.picked) await markPickAsk(t.phone, taskId, t.picked).catch(() => {});
       else if (!t.offered) {
@@ -869,10 +884,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     const fresh = await db.agentTask.findUnique({ where: { id: taskId }, select: { shortlist: true } });
     await db.$executeRaw`UPDATE "AgentTask" SET "messages" = "messages" || ${JSON.stringify([agentMessage])}::jsonb, "requirements" = ${JSON.stringify(t.requirements)}::jsonb, "status" = ${restingStatus(fresh?.shortlist)}::"AgentTaskStatus", "updatedAt" = now() WHERE "id" = ${taskId}`;
     let media: HomeMedia[] = [];
-    if (t.justShown) {
-      const view = await loadTask(input.viewer, taskId).catch(() => null);
-      media = view ? homeMedia(view, lang, publicAppUrl()) : [];
-    }
+    if (t.justShown) media = await homeVisuals(t.justShown, { photos: t.justShown.length === 1 ? 3 : 1 }).catch(() => []);
     return { kind: "reply", reply, taskId, media };
   } catch (err) {
     console.error(`[driver] ${taskId} threw: ${(err as Error).message}`);

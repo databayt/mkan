@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { afterHomesKind, chatText, isBareYes, sameHomesText, visitText } from "@/components/agent/whatsapp-format";
 import { EMPTY_REQUIREMENTS, parseAdjustments } from "@/components/agent/requirements";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 // What real tenants wrote under the homes (10-26..11-01). Every one of these got the same six homes
 // again; each now gets what it asked for.
 describe("afterHomesKind", () => {
@@ -46,10 +49,10 @@ describe("a bare yes under the homes", () => {
 
 describe("the lines", () => {
   it("name the range and never list homes", () => {
-    expect(sameHomesText("en", 3)).toContain("1 to 3");
-    expect(sameHomesText("ar", 3)).toContain("من 1 إلى 3");
-    expect(visitText("rw", 2)).toContain("kuva kuri 1 kugeza kuri 2");
-    expect(visitText("en", 1)).toContain(", 1:");
+    expect(sameHomesText("en", 3)).toMatch(/still the best fits/);
+    expect(sameHomesText("ar", 3)).toContain("الأنسب");
+    expect(visitText("rw", 2)).toContain("Ni iyihe nzu wifuza gusura?");
+    expect(visitText("en", 1)).toMatch(/Which one do you want to see\?/);
     expect(chatText("en")).toMatch(/Did any of those homes work for you\?/);
     expect(chatText("en")).not.toMatch(/assistant/);
   });

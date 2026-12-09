@@ -60,8 +60,8 @@ describe("WhatsApp renders today's homes", () => {
   it("numbered 1-2, how many more, and the /today link instead of the chat link", () => {
     const out = formatWhatsApp(view(5), dict(en), "en", "https://mkan.sd/en/find?c=t1", "https://mkan.sd");
     expect(out.startsWith("Posted today")).toBe(true);
-    expect(out).toContain("*1. Home 1*");
-    expect(out).toContain("*2. Home 2*");
+    expect(out).toContain("Home 1 ·");
+    expect(out).toContain("Home 2 ·");
     expect(out).not.toContain("Home 3");
     expect(out).toContain("3 more posted today");
     expect(out.endsWith("https://mkan.sd/en/today")).toBe(true);

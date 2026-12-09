@@ -59,7 +59,7 @@ describe("guard: the voice", () => {
 
 describe("system prompt", () => {
   it("carries the voice, the honesty rule and the media reading", () => {
-    for (const s of [/speak as the Mkan team/i, /Never volunteer that you are an assistant/i, /sincerely ask/i, /\[photo: screenshot of a TikTok ad/, /\[voice note, rw:/, /never say you cannot read voice notes/i, /at most 2 short paragraphs/i, /Never claim to be a person/i]) {
+    for (const s of [/you speak for Mkan \("we"\)/i, /Never volunteer that you are a bot, an AI or an assistant/i, /sincerely ask/i, /\[photo: screenshot of a TikTok ad/, /\[voice note, rw:/, /never say you cannot read voice notes/i, /one or two short lines/i, /Never claim to be a person/i, /no numbered or lettered menus/i, /Never a K-code in your words unless the tenant wrote it first/i]) {
       expect(pure.DRIVER_SYSTEM).toMatch(s);
     }
     expect(pure.DRIVER_SYSTEM).not.toMatch(/a bot\)/);
@@ -68,6 +68,6 @@ describe("system prompt", () => {
   it("lets numbers from a media reading through the guard", () => {
     // The caller passes the media text as part of the tenant's message: a K-code and a rent in it are the tenant's.
     const allowed = pure.guardNumbers("[photo: screenshot of a TikTok ad, K6823, 120k a month, Kicukiro]");
-    expect(pure.guardDriverText("K6823 at 120k, Kicukiro. Want to see it?", { ...ctx(), allowed }).ok).toBe(true);
+    expect(pure.guardDriverText("K6823 at 120k, Kicukiro. Want to see it?", { ...ctx(), allowed, tenantText: "[photo: screenshot of a TikTok ad, K6823, 120k a month, Kicukiro]" }).ok).toBe(true);
   });
 });

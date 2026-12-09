@@ -30,6 +30,9 @@ import {
   termsHandOffDue,
 } from "@/components/agent/intro-pure";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 const PHONE = /\+?250\s?7\d{2}\s?\d{3}\s?\d{3}|\+\d{9,}/;
 const HOUR = 3_600_000;
 

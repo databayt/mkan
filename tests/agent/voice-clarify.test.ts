@@ -105,8 +105,8 @@ describe("no filler, one or two lines, a greeting only first", () => {
     expect(greetsAfterFirstTurn("Muraho! Which area?", false, "120k kimironko")).toBe(true);
   });
   it("the driver prompt asks for guess + one question + options", () => {
-    expect(DRIVER_SYSTEM).toContain("short GUESS");
+    expect(DRIVER_SYSTEM).toMatch(/short guess/i);
     expect(DRIVER_SYSTEM).toContain("state.suggestedAsk");
-    expect(DRIVER_SYSTEM).toContain("about 220 characters");
+    expect(DRIVER_SYSTEM).toContain("about 150 characters");
   });
 });

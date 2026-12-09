@@ -9,6 +9,9 @@ import { asksToTalk, talkText } from "@/components/agent/whatsapp-format";
 import { pickSlots, repHours } from "@/components/agent/viewing-loop-pure";
 import { viewingLabel } from "@/components/agent/deal-pure";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 vi.mock("@/lib/db", () => ({ db: {} }));
 const { guardHomeAnswer, PERSON_PROMISE_RE, CANT_CONNECT_RE } = await import("@/components/agent/writer");
 

@@ -333,7 +333,7 @@ export function viewingBookedFreeBrokerMessage(v: { en: string; fr?: string; rw?
   const spot = v.spot ?? null;
   const en = `Booked, thank you: ${v.en}. The tenant: ${who}. They will come to the home${spot?.kind === "place" ? ` (${spot.text})` : spot?.kind === "pin" ? ` (${spot.text})` : spot?.kind === "area" ? ` (${spot.text})` : ""} and you meet them there. If the time doesn't work, reply with another time. Murakoze!`;
   if (isFrench(v.lang)) return `Réservé, merci : ${v.fr ?? v.en}. Le locataire : ${who}. Il viendra au logement${spot ? ` (${spot.text})` : ""} et vous le retrouvez sur place. Si l'heure ne convient pas, répondez avec un autre moment. Merci !`;
-  if ((v.lang ?? "").toUpperCase() === "RW") return `Byemejwe, murakoze: ${v.rw ?? v.en}. Umukiriya: ${who}. Azaza ku nzu${spot ? ` (${spot.text})` : ""} mukahurirayo. Niba igihe kitabaye cyiza, musubize n'ikindi gihe. Murakoze!\n\n${en}`;
+  if ((v.lang ?? "").toUpperCase() === "RW") return `Byemejwe, murakoze: ${v.rw ?? v.en}. Umukiriya: ${who}. Azaza ku nzu${spot ? ` (${spot.text})` : ""} mukahurirayo. Niba igihe kitabaye cyiza, musubize n'ikindi gihe. Murakoze!`;
   return en;
 }
 

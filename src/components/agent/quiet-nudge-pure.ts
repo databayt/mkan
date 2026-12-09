@@ -113,21 +113,21 @@ const HI: Record<ConfirmLang, string> = {
 export function followUpMessage(lang: ConfirmLang, plan: FollowUpPlan): string {
   const hi = HI[lang];
   if (plan.kind === "homes") {
-    const [a] = plan.homes;
-    const one = plan.homes.length === 1;
-    const list = plan.homes.map((h) => `• ${offerHomeLine(lang, h)}`).join("\n");
-    const code = `K${a!.id}`;
+    // ONE home, said the way a broker would (Track E): no list, no code. A second wording by the home's id.
+    const a = plan.homes[0]!;
+    const line = offerHomeLine(lang, a);
+    const v = a.id % 2;
     switch (lang) {
       case "ar":
-        return one ? `${hi} وصل للتو منزل جديد يناسب طلبك: ${offerHomeLine(lang, a!)}. أتأكد لك أنه متاح؟ أرسل ${code}.` : `${hi} وصل منزلان جديدان يناسبان طلبك:\n${list}\nأتأكد لك أن أحدهما متاح؟ أرسل رمزه، مثل ${code}.`;
+        return v ? `${hi} فيه شي جديد يناسبك: ${line}. أتأكد لك إنه متاح؟` : `${hi} وصل للتو منزل جديد يناسب طلبك: ${line}. أتأكد لك أنه متاح؟`;
       case "rw":
-        return one ? `${hi} Hamaze kuboneka inzu nshya ihuye n'ibyo wasabye: ${offerHomeLine(lang, a!)}. Ndebe ko iracyahari? Ohereza ${code}.` : `${hi} Hamaze kuboneka inzu ebyiri nshya zihuye n'ibyo wasabye:\n${list}\nNdebe ko imwe iracyahari? Ohereza kode yayo, nka ${code}.`;
+        return v ? `${hi} Hari nshya ikubereye: ${line}. Nkubarize niba iracyahari?` : `${hi} Hamaze kuboneka inzu nshya ihuye n'ibyo wasabye: ${line}. Ndebe ko iracyahari?`;
       case "fr":
-        return one ? `${hi} Un nouveau logement correspond à votre demande : ${offerHomeLine(lang, a!)}. Voulez-vous que je vérifie qu'il est toujours disponible ? Envoyez ${code}.` : `${hi} Deux nouveaux logements correspondent à votre demande :\n${list}\nVoulez-vous que je vérifie si l'un des deux est toujours disponible ? Envoyez son code, par exemple ${code}.`;
+        return v ? `${hi} Du nouveau pour vous : ${line}. Je vérifie s'il est toujours libre ?` : `${hi} Un nouveau logement correspond à votre demande : ${line}. Je vérifie qu'il est toujours disponible ?`;
       case "sw":
-        return one ? `${hi} Nyumba mpya imepatikana inayolingana na ulichoomba: ${offerHomeLine(lang, a!)}. Niangalie kama bado ipo? Tuma ${code}.` : `${hi} Nyumba mbili mpya zinalingana na ulichoomba:\n${list}\nNiangalie kama mojawapo bado ipo? Tuma kodi yake, kama ${code}.`;
+        return v ? `${hi} Kuna mpya kwa ajili yako: ${line}. Niangalie kama bado ipo?` : `${hi} Nyumba mpya imepatikana inayolingana na ulichoomba: ${line}. Niangalie kama bado ipo?`;
       default:
-        return one ? `${hi} A new one just came in that fits what you asked for: ${offerHomeLine(lang, a!)}. Want me to check it's free? Send ${code}.` : `${hi} Two new ones fit what you asked for:\n${list}\nWant me to check one is free? Send its code, like ${code}.`;
+        return v ? `${hi} Something new for you: ${line}. Shall I check it's still free?` : `${hi} A new one just came in that fits what you asked for: ${line}. Want me to check it's free?`;
     }
   }
   // No new home to show: the phrasebook's light question (first nudge) or its soft close (second) — the same lines

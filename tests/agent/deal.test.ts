@@ -13,6 +13,9 @@ import {
   kigaliDayWord,
 } from "@/components/agent/deal-pure";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 const cost: CostEstimate = {
   headline: 350_000,
   period: "month",
@@ -100,7 +103,7 @@ describe("the viewing messages", () => {
   it("confirm, remind and never leave out who comes from Mkan", () => {
     const label = "Mon 2 Nov, 10:00";
     expect(viewingConfirmedMessage("en", { title: "Flat", label, place: "Kibagabaga, near the market", rep: "Osman" })).toMatch(/Osman from Mkan will meet you there, with the broker/);
-    expect(viewingReminderMessage("en", { title: "Flat", label, rep: "Osman" }, "24h")).toMatch(/tomorrow/);
+    expect(viewingReminderMessage("en", { title: "Flat", label, rep: "Osman" }, "24h")).toMatch(/tomorrow.*Flat/);
     expect(viewingReminderMessage("rw", { title: "Flat", label, rep: "Osman" }, "2h")).toMatch(/mu masaha 2/);
     expect(viewingReminderMessage("fr", { title: "Flat", label, rep: "Osman" }, "24h")).toMatch(/demain/);
     expect(viewingReminderMessage("sw", { title: "Flat", label, rep: "Osman" }, "2h")).toMatch(/baada ya saa 2/);
@@ -115,10 +118,10 @@ describe("the viewing messages", () => {
     expect(kigaliDayWord(new Date("2026-11-08T22:30:00Z"), new Date("2026-11-08T21:30:00Z"))).toBe("tomorrow");
     expect(kigaliDayWord(new Date("2026-11-10T08:00:00Z"), morning)).toBeNull();
     const v = { title: "Flat", label, rep: "Osman" };
-    expect(viewingReminderMessage("en", v, "24h", "today")).toMatch(/today you're seeing Flat, Sun 8 Nov/);
+    expect(viewingReminderMessage("en", v, "24h", "today")).toMatch(/today.*Flat, Sun 8 Nov/);
     expect(viewingReminderMessage("ar", v, "24h", "today")).toMatch(/اليوم/);
     expect(viewingReminderMessage("ar", v, "24h", "today")).not.toMatch(/غدًا/);
-    expect(viewingReminderMessage("rw", v, "24h", "today")).toMatch(/uyu munsi/);
+    expect(viewingReminderMessage("rw", v, "24h", "today")).toMatch(/uyu munsi/i);
   });
 });
 

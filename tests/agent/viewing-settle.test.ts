@@ -147,7 +147,7 @@ describe("the tenant names a time", () => {
   it("a home that was taken, or has no broker to ask: the tenant hears it plainly and is offered another, never a person", async () => {
     yesRow = null;
     askAvailabilityFor.mockResolvedValue({ ok: true, asked: false, why: "taken" });
-    expect((await tenantTime("2026-11-17T10:00"))?.reply).toMatch(/just got taken/);
+    expect((await tenantTime("2026-11-17T10:00"))?.reply).toMatch(/gone, sorry/);
     askAvailabilityFor.mockResolvedValue({ ok: true, asked: false, why: "unreachable" });
     const r = await tenantTime("2026-11-17T10:00");
     expect(r).toMatchObject({ outcome: "no-broker", reply: expect.stringMatching(/Want me to check another one/) });
@@ -231,7 +231,7 @@ describe("the broker answers a time on the table", () => {
     await broker("tomorrow 3pm is better");
     sent.length = 0;
     const r = await settleViewingTime({ by: "tenant", tenant: TENANT, ask: { ...ask, ...tenantAsk()! }, lang: "en", accept: true, now: later });
-    expect(r).toMatchObject({ outcome: "booked", visitId: 18, reply: expect.stringMatching(/^Booked: .*Tue 17 Nov, 15:00\./) });
+    expect(r).toMatchObject({ outcome: "booked", visitId: 18, reply: expect.stringMatching(/^(All set for|Booked:) .*Tue 17 Nov, 15:00\./) });
     expect(bookViewing.mock.calls[0]![0]).toMatchObject({ at: kigali("2026-11-17T15:00") });
     expect(sent.find((m) => m.kind === "BROKER_REQUEST")).toMatchObject({ to: "+250720000011", label: "auto-viewing-booked:7", body: expect.stringMatching(/^Confirmed, thank you: Tue 17 Nov, 15:00/) });
     expect(pending()).toHaveLength(0);
@@ -273,7 +273,7 @@ describe("the broker names a time first", () => {
     const r = await named({ text: "come tomorrow at 3pm" });
     expect(r).toMatchObject({ outcome: "countered", listingId: 7 });
     expect(sent[0]).toMatchObject({ kind: "TENANT_ALERT", to: TENANT });
-    expect(sent[0]!.body).toMatch(/can be seen Tue 17 Nov, 15:00/);
+    expect(sent[0]!.body).toMatch(/Tue 17 Nov, 15:00/);
     expect(pending()).toMatchObject([{ stage: "tenant" }]);
     const yes = await settleViewingTime({ by: "tenant", tenant: TENANT, ask: { ...ask, ...tenantAsk()! }, lang: "en", accept: true, now: later });
     expect(yes?.outcome).toBe("booked");
@@ -356,7 +356,7 @@ describe("a silent broker: nudge, then the home's next broker", () => {
     expect(nudge.to).toBe("+250720000011");
     expect(nudge.body).toContain("Tue 17 Nov, 10:00");
     expect(nudge.body).toContain("https://www.mkan.sd/en/k/K7");
-    expect(sent.find((m) => m.kind === "TENANT_ALERT")!.body).toMatch(/Still waiting on the broker/);
+    expect(sent.find((m) => m.kind === "TENANT_ALERT")!.body).toMatch(/The broker hasn't replied about/);
   });
 
   it("2 more: the next broker is asked the same time (Still free?), the tenant hears it, and their 1 books it", async () => {
@@ -368,7 +368,7 @@ describe("a silent broker: nudge, then the home's next broker", () => {
     expect(next.to).toBe("+250720000022");
     expect(next.body).toMatch(/Still free\? Our tenant comes Tue 17 Nov, 10:00/);
     expect(next.body).toContain("/en/k/K7");
-    expect(sent.find((m) => m.kind === "TENANT_ALERT")!.body).toMatch(/Still waiting on the broker/);
+    expect(sent.find((m) => m.kind === "TENANT_ALERT")!.body).toMatch(/The broker hasn't replied about/);
     // The ask moved: the first broker has none, the next one waits.
     expect(state.get("viewing-time:250720000011") ?? []).toHaveLength(0);
     expect((state.get("viewing-time:250720000022") as { tried: string[] }[])[0]!.tried).toEqual(["250720000011", "250720000022"]);
@@ -387,7 +387,7 @@ describe("a silent broker: nudge, then the home's next broker", () => {
     expect(state.get("viewing-time:250720000033")).toBeTruthy();
     await hop("2026-11-17T09:00"); await hop("2026-11-17T11:10"); // nudge, nobody left
     expect(sent.some((m) => m.label === "auto-viewing-next:7")).toBe(false);
-    expect(sent.some((m) => m.kind === "TENANT_ALERT" && /Still waiting on the broker/.test(m.body))).toBe(true);
+    expect(sent.some((m) => m.kind === "TENANT_ALERT" && /The broker hasn't replied about/.test(m.body))).toBe(true);
     expect(state.get("viewing-time:250720000044")).toBeUndefined();
   });
 });

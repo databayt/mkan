@@ -68,7 +68,7 @@ describe("the day-7 ask", () => {
     expect(await tookItAsks(now)).toBe(1);
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ kind: "TENANT_ALERT", to: "+250720000019", label: tookItLabel(18) });
-    expect(sent[0]!.body).toContain("Did you take");
+    expect(sent[0]!.body).toMatch(/did you (end up )?tak(e|ing)/i);
     expect(visits[0]!.reminders).toContain("day7:queued");
     // The hourly pass again: the mark and the label both say it went.
     expect(await tookItAsks(now)).toBe(0);

@@ -23,6 +23,9 @@ import {
 } from "@/components/agent/quiet-nudge-pure";
 import type { AgentMessage } from "@/components/agent/types";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 const h = 3_600_000;
 const now = new Date("2026-11-16T12:00:00Z");
 const user = (text: string, at: Date): AgentMessage => ({ role: "user", text, at: at.toISOString() }) as AgentMessage;
@@ -117,16 +120,16 @@ describe("what a follow-up says", () => {
 
   it("names the homes and the code to send, short, in English", () => {
     const t = followUpMessage("en", { kind: "homes", homes: kabeza });
-    expect(t).toMatch(/^Hi, it's Mkan\. Two new ones fit what you asked for:/);
-    expect(t).toContain("• 2-bedroom in Kimironko, RWF 350,000 a month (K6711)");
-    expect(t).toContain("Send its code, like K6711");
-    expect(followUpMessage("en", { kind: "homes", homes: [kabeza[0]!] })).toMatch(/A new one just came in.*Send K6711\./);
+    // One home, in words, no code and no list (2026-12-09): "yes" is the pick.
+    expect(t).toMatch(/^Hi, it's Mkan\. Something new for you: 2-bedroom in Kimironko, RWF 350,000 a month\./);
+    expect(t).not.toMatch(/K6711|•|Send its code/);
+    expect(t).toMatch(/Shall I check it's still free\?$/);
   });
 
   it("asks one question, or closes softly — and never mentions a person", () => {
     // The phrasebook's light question and soft close (the same lines voice.ts rewrites for the chat).
     expect(followUpMessage("en", { kind: "ask", ask: "budget" })).toMatch(/Did any of those homes work for you\?/);
-    expect(followUpMessage("en", { kind: "close" })).toMatch(/I'll leave it here for now.*Write any time/);
+    expect(followUpMessage("en", { kind: "close" })).toMatch(/no pressure.*Message me whenever/);
   });
 
   it("speaks the tenant's language: Arabic, Kinyarwanda, French and Swahili", () => {
@@ -140,7 +143,7 @@ describe("what a follow-up says", () => {
       } else {
         expect(followUpMessage("rw", plan)).toMatch(/Mkan|wandike|Wandike|nzu/);
         expect(followUpMessage("fr", plan)).toMatch(/vous|Mkan/);
-        expect(followUpMessage("sw", plan)).toMatch(/Mkan|niandikie|Andika|nyumba/);
+        expect(followUpMessage("sw", plan)).toMatch(/Mkan|niandikie|Andika|nyumba|presha/);
       }
     }
   });
@@ -174,13 +177,13 @@ describe("after the viewing, the line goes on by itself", () => {
     expect(t).toBe('Great! I\'ve told the broker you want "2-bed in Remera". Rent is RWF 350,000 a month, and about RWF 1,050,000 is paid when you sign. Which day suits you to sign? Send a day and time and I\'ll fix it with the broker. Osman from Mkan will be there, as at the viewing.');
     expect(afterViewingLikedText("ar", { title: "x", rent: null, upfront: null, rep: "عثمان" })).toMatch(/[؀-ۿ]/);
     expect(afterViewingLikedText("en", { title: "x", rent: null, upfront: null, rep: "Osman" })).not.toMatch(/Rent is/);
-    expect(tenantWantsBrokerMessage({ title: "2-bed in Remera", ref: "K5811", rep: "Osman" })).toBe("Good news from Mkan: our tenant wants to take 2-bed in Remera (K5811). Osman from Mkan will arrange the signing with you. Murakoze!");
+    expect(tenantWantsBrokerMessage({ title: "2-bed in Remera", ref: "K5811", rep: "Osman" })).toBe("Good news from Mkan: our tenant wants to take 2-bed in Remera. Osman from Mkan will arrange the signing with you. Murakoze!");
   });
 
   it("not for me: the next best homes, or the question that unblocks the search", () => {
     const next: OfferHome[] = [{ id: 6711, bedrooms: 2, zone: "gasabo/kimironko", rent: 350_000 }];
-    expect(afterViewingNotHomesText("en", next)).toBe("Thanks for telling me. I found another one:\n• 2-bedroom in Kimironko, RWF 350,000 a month (K6711)\nSend the code, like K6711, and I'll check with its broker that it's free, or tell me what to change.");
+    expect(afterViewingNotHomesText("en", next)).toBe("Thanks for telling me. I found another one: 2-bedroom in Kimironko, RWF 350,000 a month. Want me to check with its broker that it's free?");
     expect(afterViewingNotHomesText("en", [])).toMatch(/What should change/);
-    expect(afterViewingNotHomesText("rw", next)).toContain("(K6711)");
+    expect(afterViewingNotHomesText("rw", next)).not.toContain("(K6711)");
   });
 });

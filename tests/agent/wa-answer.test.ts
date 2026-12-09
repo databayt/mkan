@@ -75,7 +75,7 @@ describe("a message another run holds, or whose turn is still writing (2026-11-0
 describe("a message the line reached late", () => {
   it("is answered with an apology first", async () => {
     expect(await answerTenant(msg("250720000019", "2 bedroom in Remera", { sentAt: new Date(Date.now() - 40 * 60_000) }))).toBe("sent");
-    expect(sendText.mock.calls[0]![1]).toBe("Sorry for the slow reply.\n\nHere are homes");
+    expect(sendText.mock.calls[0]![1]).toBe("Sorry, only seeing this now. Here are homes");
   });
   it("past 12 hours goes to a person, not the bot", async () => {
     expect(await answerTenant(msg("250720000010", "2 bedroom in Remera", { sentAt: new Date(Date.now() - 13 * 3_600_000) }))).toBe("skip-old");
@@ -179,7 +179,7 @@ describe("one reply per burst (2026-11-22)", () => {
   it("the slow-reply rule still applies to the oldest unanswered line", async () => {
     const out = await answerTenantBurst("250720000045", [line("f1", "Mwiriwe", 20 * 60), line("f2", "inzu remera", 5)]);
     expect(out).toBe("sent");
-    expect(sendText.mock.calls[0]![1]).toMatch(/^Mbabarira gutinda kugusubiza/);
+    expect(sendText.mock.calls[0]![1]).toMatch(/^Mbabarira, ndabibonye ubu/);
   });
 });
 

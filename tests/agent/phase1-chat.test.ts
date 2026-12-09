@@ -54,7 +54,7 @@ describe("the generic 'tell me the area, the size and your budget' never asks fo
   it("drops it once the tenant gave one, or was already asked", () => {
     for (const v of [view([said("120k"), said("Check K6823 for me"), other()], [], reqs(120_000)), view([said("hi"), { role: "agent", kind: "ask", field: "maxPrice", at }, said("Check K6823"), other()], [], reqs(null))]) {
       const out = formatWhatsApp(v, dict(en), "en", CHAT, APP);
-      expect(out).toBe("Happy to help. Tell me the area and the size, and I'll find homes.");
+      expect(out).toBe("Tell me the area and the size, and I'll look.");
       expect(out).not.toMatch(/budget/i);
     }
   });
@@ -65,15 +65,15 @@ describe("the list reads like WhatsApp (item 3)", () => {
 
   it("shows two homes, not three, and never talks about cards", () => {
     const out = formatWhatsApp(view([said("1 bedroom 150k"), list()], six), dict(en), "en", CHAT, APP);
-    expect(out).toContain("*2. Single room in Gikondo 2*");
+    expect(out).toContain("Single room in Gikondo 2 · RWF 130,000/month");
     expect(out).not.toContain("Gikondo 3");
     expect(out).not.toMatch(/card|each|I found|homes that match/i);
-    expect(out.startsWith("Here are the homes that fit:")).toBe(true);
+    expect(out.startsWith("These two fit best:")).toBe(true);
   });
 
   it('never says "1 homes": one home opens with its own line', () => {
     const out = formatWhatsApp(view([said("K6442"), list({ count: 1 })], [home(9)]), dict(en), "en", CHAT, APP);
-    expect(out).toMatch(/^Here's the home that fits:/);
+    expect(out).toMatch(/^This one fits best:/);
     expect(out).not.toMatch(/\b1 homes\b/);
   });
 
@@ -90,9 +90,9 @@ describe("the list reads like WhatsApp (item 3)", () => {
     const t2 = formatWhatsApp(second, dict(en), "en", CHAT, APP);
     expect(earlierList(first)).toBe(false);
     expect(earlierList(second)).toBe(true);
-    expect(t1).toContain("Reply with a number and I'll check it's still free, then set up a viewing");
+    expect(t1).toContain("Tell me which one and I'll check it's still free, then we can set up a viewing");
     expect(t2).not.toContain("set up a viewing");
-    expect(t2).toContain("Which one? Reply with its number.");
+    expect(t2).toContain("Which one do you like?");
   });
 
   it("is honest when nothing fit the budget: the closest, a little above it", () => {
@@ -126,7 +126,7 @@ describe("the list reads like WhatsApp (item 3)", () => {
 
   it("one language per message: a list in Kinyarwanda is all Kinyarwanda", () => {
     const out = formatWhatsApp(view([said("nkeneye inzu"), list()], six), dict(rw), "rw", "https://mkan.sd/rw/find?c=t", APP);
-    expect(out.startsWith("Dore amazu aguhuye:")).toBe(true);
+    expect(out.startsWith("Izi ebyiri ni zo zikubereye cyane:")).toBe(true);
     expect(out).toContain("/ukwezi");
     expect(out).not.toMatch(/Reply with|homes|month\b/);
   });
@@ -153,7 +153,7 @@ describe("native photos beside the list (item 3)", () => {
   it("one photo per listed home, captioned with rent, area and a reason", () => {
     const media = homeMedia(view([said("x"), list()], six), "en", APP);
     expect(media).toHaveLength(2);
-    expect(media[0]).toEqual({ id: 1, url: "https://cdn.mkan.sd/homes/1.jpg", caption: "*Single room in Gikondo 1*\nRWF 130,000/month · Gikondo\nWithin your budget" });
+    expect(media[0]).toEqual({ id: 1, url: "https://cdn.mkan.sd/homes/1.jpg", caption: "Single room in Gikondo 1\nRWF 130,000/month · Gikondo\nWithin your budget" });
   });
   it("prefers Claude's own line for the reason", () => {
     const media = homeMedia(view([said("x"), list()], [home(1, { why: "Ten minutes from your office" })]), "en", APP);
@@ -195,7 +195,7 @@ describe("no re-search on small talk (item 2)", () => {
   it("counts the homes a list carries, to answer it with the one-line 'same homes'", () => {
     expect(homesListed(listText)).toBe(2);
     expect(homesListed("Happy to help.")).toBe(0);
-    expect(sameHomesText("en", 2)).toMatch(/still the best homes/);
+    expect(sameHomesText("en", 2)).toMatch(/still the best fits/);
   });
   it("still holds the old three-minute guard", () => {
     expect(saidJustNow([sent("x", 1_000)], phone, "x", Date.now())).toBe(true);

@@ -7,6 +7,9 @@ import { describe, expect, it } from "vitest";
 import { offerHomeLine, signingNotedText, stripTimeAsk, viewingConfirmedMessage } from "@/components/agent/deal-pure";
 import { checkingHomeFirstMessage, homeGoneMessage, mapLink, meetingSpot, noBrokerMessage, realPin, viewingFallbackCard } from "@/components/agent/viewing-loop-pure";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 describe("realPin", () => {
   it("is real for a pin that is somewhere", () => expect(realPin(-1.935, 30.127)).toBe(true));
   it("is not for the centre of Kigali a lead is stored at, (0, 0), or nothing", () => {
@@ -75,9 +78,9 @@ describe("the rest", () => {
   });
 
   it("a home offered in a message: what it is, where, what it costs, its code", () => {
-    expect(offerHomeLine("en", { id: 6711, bedrooms: 2, zone: "gasabo/kimironko", rent: 350_000 })).toBe("2-bedroom in Kimironko, RWF 350,000 a month (K6711)");
-    expect(offerHomeLine("fr", { id: 6711, bedrooms: 1, zone: null, rent: null })).toBe("1 chambre (K6711)");
-    expect(offerHomeLine("en", { id: 1, bedrooms: null, zone: null, rent: null })).toBe("home (K1)");
+    expect(offerHomeLine("en", { id: 6711, bedrooms: 2, zone: "gasabo/kimironko", rent: 350_000 })).toBe("2-bedroom in Kimironko, RWF 350,000 a month");
+    expect(offerHomeLine("fr", { id: 6711, bedrooms: 1, zone: null, rent: null })).toBe("1 chambre");
+    expect(offerHomeLine("en", { id: 1, bedrooms: null, zone: null, rent: null })).toBe("home");
   });
 
   it("the one card left is an FYI that says why and what it is doing, never 'agree it by hand'", () => {

@@ -29,6 +29,9 @@ export type DealLang = "en" | "ar" | "rw";
  * The wording in this file is en / ar / rw. A French or Swahili chat reads English here for the lines not yet moved to
  * the phrasebook (the ones that are — viewing notices, reminders, follow-ups, the free-viewing line — speak all five).
  */
+/** Free mode (the default, MKAN_VIEWING_MODE): the broker meets the tenant alone, so no line promises a Mkan person. */
+const isFreeMode = (): boolean => process.env.MKAN_VIEWING_MODE?.trim().toLowerCase() !== "rep";
+
 export const dealLang = (l: string | null | undefined): DealLang => (l === "ar" || l === "rw" ? l : "en");
 
 export const rwf = (n: number) => `RWF ${Math.round(n).toLocaleString("en-US")}`;
@@ -104,9 +107,9 @@ export function dealSheetMessage(f: DealFacts, lang: Lang): string {
       rent != null ? `الإيجار: ${rwf(rent)} في الشهر.` : null,
       moveIn ? `للانتقال: نحو ${moveIn}${advance ? ` — ${months(advance.qty, lang)} مقدماً` : ""}${deposit && deposit.qty ? ` و${months(deposit.qty, lang)} تأميناً` : ""}${typical ? " (المعتاد في كيغالي، يُؤكَّد في المعاينة)" : ""}.` : null,
       pct ? `عمولة الوسيط: ${pct} من إيجار شهر${commission?.source === "typical" ? " (المعتاد، تُؤكَّد في المعاينة)" : ""}.` : c ? `لا عمولة وسيط.` : null,
-      `المعاينة: مجانية لك، تدفعها مكان.`,
+      isFreeMode() ? `المعاينة: مجانية لك.` : `المعاينة: مجانية لك، تدفعها مكان.`,
       `الماء: ${util(water)}. الكهرباء: ${util(power)}.`,
-      `الخطوة التالية: نلتقي في المنزل، أنت والوسيط و${f.rep} من مكان. إن أعجبك نكتب العقد ونوقّعه في اليوم نفسه. أحضر هويتك.`,
+      isFreeMode() ? `الخطوة التالية: تلتقي الوسيط في المنزل. إن أعجبك توقّعان العقد في اليوم نفسه. أحضر هويتك.` : `الخطوة التالية: نلتقي في المنزل، أنت والوسيط و${f.rep} من مكان. إن أعجبك نكتب العقد ونوقّعه في اليوم نفسه. أحضر هويتك.`,
       `${f.askedOn ? "إن كنت ما زلت تبحث: " : ""}متى يناسبك أن تراه؟ أرسل اليوم والوقت، مثل «غداً 10 صباحاً».`,
     ]
       .filter(Boolean)
@@ -121,9 +124,9 @@ export function dealSheetMessage(f: DealFacts, lang: Lang): string {
       rent != null ? `Ubukode: ${rwf(rent)} ku kwezi.` : null,
       moveIn ? `Kwimukira: hafi ${moveIn}${advance ? ` — ${months(advance.qty, lang)} mbere` : ""}${deposit && deposit.qty ? ` n'ingwate y'${months(deposit.qty, lang)}` : ""}${typical ? " (nk'uko bisanzwe i Kigali, bizemezwa mu gusura)" : ""}.` : null,
       pct ? `Komisiyo ya komisiyoneri: ${pct} y'ubukode bw'ukwezi kumwe${commission?.source === "typical" ? " (bisanzwe, bizemezwa mu gusura)" : ""}.` : c ? `Nta komisiyo ya komisiyoneri.` : null,
-      `Gusura: ni ubuntu kuri wowe, Mkan irabyishyura.`,
+      isFreeMode() ? `Gusura: ni ubuntu kuri wowe.` : `Gusura: ni ubuntu kuri wowe, Mkan irabyishyura.`,
       `Amazi: ${util(water)}. Amashanyarazi: ${util(power)}.`,
-      `Ibikurikira: duhurira ku nzu, wowe, komisiyoneri na ${f.rep} wo muri Mkan. Niba uyikunze, twandika amasezerano tukayasinya uwo munsi. Uzane indangamuntu.`,
+      isFreeMode() ? `Ibikurikira: muhurira n'umukomisiyoneri ku nzu. Niba uyikunze, musinya amasezerano uwo munsi. Uzane indangamuntu.` : `Ibikurikira: duhurira ku nzu, wowe, komisiyoneri na ${f.rep} wo muri Mkan. Niba uyikunze, twandika amasezerano tukayasinya uwo munsi. Uzane indangamuntu.`,
       `${f.askedOn ? "Niba ugishaka inzu: ni" : "Ni"} ryari wayisura? Ohereza umunsi n'isaha, nka "ejo saa yine".`,
     ]
       .filter(Boolean)
@@ -136,9 +139,9 @@ export function dealSheetMessage(f: DealFacts, lang: Lang): string {
       rent != null ? `Loyer : ${rwf(rent)} par mois.` : null,
       moveIn ? `Pour emménager : environ ${moveIn}${advance ? ` — ${months(advance.qty, lang)} d'avance` : ""}${deposit && deposit.qty ? ` + ${months(deposit.qty, lang)} de caution` : ""}${typical ? " (l'usage à Kigali, confirmé à la visite)" : ""}.` : null,
       pct ? `Commission de l'agent : ${pct} d'un mois de loyer${commission?.source === "typical" ? " (usuelle, confirmée à la visite)" : ""}.` : c ? `Pas de commission d'agent.` : null,
-      `Visite : gratuite pour vous, Mkan la prend en charge.`,
+      isFreeMode() ? `Visite : gratuite pour vous.` : `Visite : gratuite pour vous, Mkan la prend en charge.`,
       `Eau : ${util(water)}. Électricité : ${util(power)}.`,
-      `Ensuite : on se retrouve sur place, vous, l'agent et ${f.rep} de Mkan. Si le logement vous plaît, on rédige et signe le bail le jour même. Apportez votre pièce d'identité.`,
+      isFreeMode() ? `Ensuite : vous retrouvez le courtier sur place. Si le logement vous plaît, vous signez le bail avec lui le jour même. Apportez votre pièce d'identité.` : `Ensuite : on se retrouve sur place, vous, l'agent et ${f.rep} de Mkan. Si le logement vous plaît, on rédige et signe le bail le jour même. Apportez votre pièce d'identité.`,
       `${f.askedOn ? "Si vous cherchez encore : quand" : "Quand"} pouvez-vous venir le voir ? Répondez avec un jour et une heure, par exemple « demain 10 h ».`,
     ]
       .filter(Boolean)
@@ -151,9 +154,9 @@ export function dealSheetMessage(f: DealFacts, lang: Lang): string {
       rent != null ? `Kodi: ${rwf(rent)} kwa mwezi.` : null,
       moveIn ? `Kuhamia: takriban ${moveIn}${advance ? ` — ${months(advance.qty, lang)} mbele` : ""}${deposit && deposit.qty ? ` + amana ya ${months(deposit.qty, lang)}` : ""}${typical ? " (kawaida Kigali, inathibitishwa wakati wa kuiona)" : ""}.` : null,
       pct ? `Kamisheni ya dalali: ${pct} ya kodi ya mwezi mmoja${commission?.source === "typical" ? " (ya kawaida, inathibitishwa wakati wa kuiona)" : ""}.` : c ? `Hakuna kamisheni ya dalali.` : null,
-      `Kuiona: ni bure kwako, Mkan inalipia.`,
+      isFreeMode() ? `Kuiona: ni bure kwako.` : `Kuiona: ni bure kwako, Mkan inalipia.`,
       `Maji: ${util(water)}. Umeme: ${util(power)}.`,
-      `Kinachofuata: tunakutana kwenye nyumba, wewe, dalali na ${f.rep} wa Mkan. Ukiipenda, tunaandika na kusaini mkataba siku hiyo hiyo. Leta kitambulisho chako.`,
+      isFreeMode() ? `Kinachofuata: unakutana na dalali kwenye nyumba. Ukiipenda, mnasaini mkataba siku hiyo hiyo. Leta kitambulisho chako.` : `Kinachofuata: tunakutana kwenye nyumba, wewe, dalali na ${f.rep} wa Mkan. Ukiipenda, tunaandika na kusaini mkataba siku hiyo hiyo. Leta kitambulisho chako.`,
       `${f.askedOn ? "Ukiwa bado unatafuta: lini" : "Lini"} unaweza kuja kuiona? Jibu kwa siku na saa, kama "kesho saa nne".`,
     ]
       .filter(Boolean)
@@ -169,9 +172,9 @@ export function dealSheetMessage(f: DealFacts, lang: Lang): string {
       ? `To move in: about ${moveIn}${advance ? ` — ${months(advance.qty, lang)} up front` : ""}${deposit && deposit.qty ? ` + ${months(deposit.qty, lang)} deposit` : ""}${typical ? " (what's usual in Kigali, confirmed at the viewing)" : ""}.`
       : null,
     pct ? `Broker's commission: ${pct} of a month's rent${commission?.source === "typical" ? " (usual, confirmed at the viewing)" : ""}.` : c ? `No broker's commission.` : null,
-    `Viewing: free for you. Mkan covers it.`,
+    isFreeMode() ? `Viewing: free for you.` : `Viewing: free for you. Mkan covers it.`,
     `Water: ${util(water)}. Electricity: ${util(power)}.`,
-    `Next: we meet at the house, you, the broker and ${f.rep} from Mkan. If you like it, we write and sign the lease the same day. Bring your ID.`,
+    isFreeMode() ? `Next: you meet the broker at the house. If you like it, you sign the lease with them the same day. Bring your ID.` : `Next: we meet at the house, you, the broker and ${f.rep} from Mkan. If you like it, we write and sign the lease the same day. Bring your ID.`,
     `${f.askedOn ? "If you're still looking: when" : "When"} can you come to see it? Reply with a day and time, like "tomorrow 10am".`,
   ]
     .filter(Boolean)
@@ -186,11 +189,12 @@ export function dealSheetMessage(f: DealFacts, lang: Lang): string {
 export function dealSlotsAskLine(lang: Lang, labels: readonly string[], rep: string): string {
   const [a, b] = labels;
   if (!a) return "";
-  if (lang === "fr") return b ? `${a} ou ${b}, lequel vous convient ? Répondez oui pour le premier, ou écrivez l'heure que vous préférez. ${rep}, de Mkan, vient avec vous.` : `${a}, ça vous convient ? Répondez oui, ou écrivez l'heure que vous préférez. ${rep}, de Mkan, vient avec vous.`;
-  if (lang === "sw") return b ? `Ipi inakufaa: ${a} au ${b}? Jibu ndiyo kwa ya kwanza, au andika wakati unaopendelea. ${rep} wa Mkan anakuja nawe.` : `${a} inakufaa? Jibu ndiyo, au andika wakati unaopendelea. ${rep} wa Mkan anakuja nawe.`;
-  if (lang === "ar") return b ? `أي موعد يناسبك: ${a} أم ${b}؟ أرسل «نعم» للأول، أو اكتب الوقت الذي تفضله. يأتي معك ${rep} من مكان.` : `هل يناسبك ${a}؟ أرسل «نعم»، أو اكتب الوقت الذي تفضله. يأتي معك ${rep} من مكان.`;
-  if (lang === "rw") return b ? `Ni uwuhe ukubereye: ${a} cyangwa ${b}? Subiza yego niba ari icya mbere, cyangwa wandike igihe ushaka. ${rep} wo muri Mkan azazana nawe.` : `${a} byakubera byiza? Subiza yego, cyangwa wandike igihe ushaka. ${rep} wo muri Mkan azazana nawe.`;
-  return b ? `Which suits you: ${a} or ${b}? Reply yes for the first, or type the time you prefer. ${rep} from Mkan comes with you.` : `Does ${a} suit you? Reply yes, or type the time you prefer. ${rep} from Mkan comes with you.`;
+  const free = isFreeMode();
+  if (lang === "fr") return (b ? `${a} ou ${b}, lequel vous convient ? Répondez oui pour le premier, ou écrivez l'heure que vous préférez.` : `${a}, ça vous convient ? Répondez oui, ou écrivez l'heure que vous préférez.`) + (free ? "" : ` ${rep}, de Mkan, vient avec vous.`);
+  if (lang === "sw") return (b ? `Ipi inakufaa: ${a} au ${b}? Jibu ndiyo kwa ya kwanza, au andika wakati unaopendelea.` : `${a} inakufaa? Jibu ndiyo, au andika wakati unaopendelea.`) + (free ? "" : ` ${rep} wa Mkan anakuja nawe.`);
+  if (lang === "ar") return (b ? `أي موعد يناسبك: ${a} أم ${b}؟ أرسل «نعم» للأول، أو اكتب الوقت الذي تفضله.` : `هل يناسبك ${a}؟ أرسل «نعم»، أو اكتب الوقت الذي تفضله.`) + (free ? "" : ` يأتي معك ${rep} من مكان.`);
+  if (lang === "rw") return (b ? `Ni uwuhe ukubereye: ${a} cyangwa ${b}? Subiza yego niba ari icya mbere, cyangwa wandike igihe ushaka.` : `${a} byakubera byiza? Subiza yego, cyangwa wandike igihe ushaka.`) + (free ? "" : ` ${rep} wo muri Mkan azazana nawe.`);
+  return (b ? `Which suits you: ${a} or ${b}? Say yes for the first, or tell me the time you prefer.` : `Does ${a} suit you? Say yes, or tell me the time you prefer.`) + (free ? "" : ` ${rep} from Mkan comes with you.`);
 }
 
 /**
@@ -707,9 +711,10 @@ export const viewingReminderMessage = (lang: Lang, v: { title: string; label: st
 /** The 48-hour rule's one nudge, a day after the broker said yes and the tenant has not named a time. */
 export function dealNudgeMessage(lang: DealLang, title: string, rep: string): string {
   // The line confirms the time with the broker itself now (viewing-loop.ts); the person from Mkan comes to the viewing.
-  if (lang === "ar") return `ما زال «${title}» متاحاً. أخبرني باليوم والساعة المناسبين لك وأؤكد المعاينة مع الوسيط. يحضر ${rep} من مكان معك.`;
-  if (lang === "rw") return `"${title}" iracyahari. Mbwira umunsi n'isaha bikubereye, mbyemeze na komisiyoneri. ${rep} wo muri Mkan azazana nawe.`;
-  return `"${title}" is still available. Tell me a day and time that suits you and I'll confirm the viewing with the broker. ${rep} from Mkan comes with you.`;
+  const free = isFreeMode();
+  if (lang === "ar") return `«${title}» ما زال متاحاً. أخبرني باليوم والساعة المناسبين لك وأؤكد المعاينة مع الوسيط.${free ? "" : ` يحضر ${rep} من مكان معك.`}`;
+  if (lang === "rw") return `"${title}" iracyahari. Mbwira umunsi n'isaha bikubereye, mbyemeze na komisiyoneri.${free ? "" : ` ${rep} wo muri Mkan azazana nawe.`}`;
+  return `"${title}" is still free. Tell me a day and time that suits you and I'll fix the viewing with the broker.${free ? "" : ` ${rep} from Mkan comes with you.`}`;
 }
 
 /**
@@ -718,15 +723,15 @@ export function dealNudgeMessage(lang: DealLang, title: string, rep: string): st
  * plainly; the person who was at the viewing reads what they wrote in #mkan.
  */
 export function afterViewingUnsureText(lang: DealLang, title: string): string {
-  if (lang === "ar") return `شكراً لإخبارك. لأتأكد أنني فهمت: أرسل 1 إن أردت أخذ «${title}»، أو 2 إن لم يناسبك.`;
-  if (lang === "rw") return `Murakoze kumbwira. Kugira ngo mbyumve neza: ohereza 1 niba ushaka gufata "${title}", cyangwa 2 niba itakunogeye.`;
-  return `Thanks for telling me. To be sure I understood: reply 1 if you want to take "${title}", or 2 if it's not for you.`;
+  if (lang === "ar") return `شكراً لإخبارك. لأتأكد: هل تريد أخذ «${title}» أم لا يناسبك؟`;
+  if (lang === "rw") return `Murakoze kumbwira. Kugira ngo mbyumve neza: urashaka gufata "${title}", cyangwa ntiyagukunze?`;
+  return `Thanks for telling me. Just to be sure: do you want to take "${title}", or is it not for you?`;
 }
 
 export function afterViewingMessage(lang: DealLang, title: string): string {
-  if (lang === "ar") return `كيف كانت معاينة «${title}»؟ أرسل 1 إن أردت أخذه، أو 2 إن لم يناسبك، أو أخبرنا برأيك.`;
-  if (lang === "rw") return `Gusura "${title}" byagenze bite? Ohereza 1 niba uyishaka, 2 niba itakunogeye, cyangwa utubwire uko wabibonye.`;
-  return `How did the viewing of "${title}" go? Reply 1 if you want to take it, 2 if not, or tell us what you thought.`;
+  if (lang === "ar") return `كيف كانت معاينة «${title}»؟ هل تريد أخذه أم لا يناسبك؟`;
+  if (lang === "rw") return `Gusura "${title}" byagenze bite? Urashaka kuyifata, cyangwa ntiyagukunze?`;
+  return `How did the viewing of "${title}" go? Do you want to take it, or is it not for you?`;
 }
 
 // ── after the viewing ───────────────────────────────────────────────────
@@ -734,8 +739,8 @@ export function afterViewingMessage(lang: DealLang, title: string): string {
 // reader: a "1" picked home #1 of the chat and could ask a broker about another home (2026-11-06).
 // Word ends are a lookahead, not \b: \b is ASCII-only even under /u, so it never matches after نعم.
 
-const WANT_IT = /^\s*(?:1|yes|yeah|yep|sure|i\s+(?:want|will\s+take|'?ll\s+take|like)\s+it|i\s+take\s+it|take\s+it|we(?:'?ll|\s+will)\s+take\s+it|we\s+want\s+it|yego|ndayishaka|ndayifata|oui|je\s+la\s+prends|نعم|أريده|اريده|أبغاه|ابغاه|تمام)(?=$|[\s.,!?؟،])/iu;
-const NOT_IT = /^\s*(?:2|no|nope|not\s+for\s+me|i\s+don'?t\s+(?:want|like)\s+it|(?:i\s+)?did(?:n'?t|\s+not)\s+like(?:\s+it)?|oya|ntabwo|ntayo|non|لا|ما\s+عجبني|ما\s+يناسبني)(?=$|[\s.,!?؟،])/iu;
+const WANT_IT = /^\s*(?:1|yes|yeah|yep|sure|i\s+(?:want|will\s+take|'?ll\s+take|like)\s+it|i\s+take\s+it|take\s+it|we(?:'?ll|\s+will)\s+take\s+it|we\s+want\s+it|yego|ndayishaka|ndayifata|oui|je\s+la\s+prends|ndiyo|nimeipenda|nimeichukua|ninaitaka|i\s+(?:did|took\s+it|got\s+it)|yes\s+i\s+did|nayifashe|nayifatiye|j['’]ai\s+pris|je\s+l['’]ai\s+prise?|نعم|أريده|اريده|أبغاه|ابغاه|تمام|أخذته|اخذته)(?=$|[\s.,!?؟،])/iu;
+const NOT_IT = /^\s*(?:2|no|nope|not\s+for\s+me|i\s+don'?t\s+(?:want|like)\s+it|(?:i\s+)?did(?:n'?t|\s+not)\s+like(?:\s+it)?|oya|ntabwo|ntayo|non|hapana|sikuipenda|sikuichukua|sitaki|i\s+(?:did\s*n['’]?t|did\s+not|haven['’]?t|have\s+not)(?:\s+take\s+it)?|not\s+yet|je\s+ne\s+l['’]ai\s+pas\s+prise?|pas\s+(?:du\s+tout|encore)|ntabwo\s+nayifashe|لا|ما\s+عجبني|ما\s+يناسبني|ما\s+أخذته|ما\s+اخذته)(?=$|[\s.,!?؟،])/iu;
 
 /** The tenant's answer to "how did the viewing go?": want / not / anything else (a person reads it). */
 export function readAfterViewing(text: string): "want" | "not" | null {
@@ -751,6 +756,11 @@ export function readAfterViewing(text: string): "want" | "not" | null {
  * the lease and what to pay", which nothing in the line did.
  */
 export function afterViewingWantText(lang: DealLang, title: string, rep = "Mkan"): string {
+  if (isFreeMode()) {
+    if (lang === "ar") return `رائع! أخبرت الوسيط أنك تريد «${title}». هو من يرتب معك التوقيع وما تدفعه.`;
+    if (lang === "rw") return `Ni byiza! Nabwiye komisiyoneri ko ushaka "${title}". Ni we muzumvikana gusinya n'ibyo uzishyura.`;
+    return `Great! I've told the broker you want "${title}". They'll sort out the signing and what to pay with you.`;
+  }
   if (lang === "ar") return `رائع! أخبرت الوسيط أنك تريد «${title}». ${rep} من مكان، الذي حضر المعاينة معك، يرتب معكما توقيع العقد وما تدفعه.`;
   if (lang === "rw") return `Ni byiza! Nabwiye komisiyoneri ko ushaka "${title}". ${rep} wo muri Mkan, wari kumwe nawe mu gusura, ni we utegura gusinya amasezerano n'ibyo uzishyura.`;
   return `Great! I've told the broker you want "${title}". ${rep} from Mkan, who came to the viewing with you, arranges the signing and what to pay with you both.`;
@@ -758,7 +768,9 @@ export function afterViewingWantText(lang: DealLang, title: string, rep = "Mkan"
 
 /** To the broker, the moment the tenant says they want the home. */
 export function tenantWantsBrokerMessage(v: { title: string; ref: string; rep: string }): string {
-  return `Good news from Mkan: our tenant wants to take ${v.title} (${v.ref}). ${v.rep} from Mkan will arrange the signing with you. Murakoze!`;
+  return isFreeMode()
+    ? `Good news: the client who saw ${v.title} wants to take it. They'll be in touch to sort out the signing with you. Thank you!`
+    : `Good news from Mkan: our tenant wants to take ${v.title}. ${v.rep} from Mkan will arrange the signing with you. Murakoze!`;
 }
 
 export function afterViewingNotText(lang: DealLang): string {
@@ -772,11 +784,10 @@ export type OfferHome = { id: number; bedrooms: number | null; zone: string | nu
 
 /** "2-bedroom in Kabeza, RWF 350,000 a month (K6711)" — in the tenant's language; fr and sw are machine-written. */
 export function offerHomeLine(lang: ConfirmLang, h: OfferHome): string {
-  const code = `K${h.id}`;
   const rent = h.rent != null ? rwf(h.rent) : null;
   const place = (l: "en" | "ar" | "rw") => zoneLabel(h.zone, l);
   // "2-bedroom in Kimironko, RWF 350,000 a month (K6711)": what it is, where, what it costs.
-  const line = (what: string, where: string | null, price: string | null) => `${what}${where ? ` ${where}` : ""}${price ? `, ${price}` : ""} (${code})`;
+  const line = (what: string, where: string | null, price: string | null) => `${what}${where ? ` ${where}` : ""}${price ? `, ${price}` : ""}`;
   switch (lang) {
     case "ar":
       return line(h.bedrooms ? `${h.bedrooms} غرف نوم` : "منزل", place("ar") ? `في ${place("ar")}` : null, rent ? `${rent} في الشهر` : null);
@@ -797,19 +808,19 @@ export function offerHomeLine(lang: ConfirmLang, h: OfferHome): string {
  */
 export function afterViewingNotHomesText(lang: ConfirmLang, homes: readonly OfferHome[]): string {
   if (homes.length === 0) return afterViewingNotText(lang === "ar" || lang === "rw" ? lang : "en");
-  const list = homes.map((h) => `• ${offerHomeLine(lang, h)}`).join("\n");
-  const first = homes[0]!;
+  // One home, plain words (Track E): no list, no code. The next best one; a second only if they ask.
+  const line = offerHomeLine(lang, homes[0]!);
   switch (lang) {
     case "ar":
-      return `شكراً لإخبارك. وجدت لك ${homes.length > 1 ? "منزلين آخرين" : "منزلاً آخر"}:\n${list}\nأرسل رمز المنزل، مثل K${first.id}، وأتأكد من وسيطه أنه متاح، أو أخبرني بما تريد تغييره.`;
+      return `شكراً لإخبارك. وجدت لك واحداً آخر: ${line}. أتأكد من وسيطه أنه متاح؟`;
     case "rw":
-      return `Murakoze kumbwira. Nabonye ${homes.length > 1 ? "izindi nzu ebyiri" : "indi nzu"}:\n${list}\nOhereza kode, nka K${first.id}, mbaze komisiyoneri wayo niba iracyahari, cyangwa umbwire icyo wahindura.`;
+      return `Murakoze kumbwira. Nabonye indi: ${line}. Mbaze komisiyoneri wayo niba iracyahari?`;
     case "fr":
-      return `Merci de me l'avoir dit. J'ai trouvé ${homes.length > 1 ? "deux autres logements" : "un autre logement"} :\n${list}\nEnvoyez le code, par exemple K${first.id}, et je vérifie ${homes.length > 1 ? "la disponibilité auprès des courtiers" : "auprès du courtier qu'il est toujours disponible"}, ou dites-moi ce qu'il faut changer.`;
+      return `Merci de me l'avoir dit. J'en ai trouvé un autre : ${line}. Je vérifie auprès du courtier qu'il est libre ?`;
     case "sw":
-      return `Asante kwa kuniambia. Nimepata ${homes.length > 1 ? "nyumba nyingine mbili" : "nyumba nyingine"}:\n${list}\nTuma kodi, kama K${first.id}, nami nitamuuliza dalali kama bado ipo, au niambie cha kubadilisha.`;
+      return `Asante kwa kuniambia. Nimepata nyingine: ${line}. Nimuulize dalali kama bado ipo?`;
     default:
-      return `Thanks for telling me. I found ${homes.length > 1 ? "two others" : "another one"}:\n${list}\nSend the code, like K${first.id}, and I'll check with its broker that it's free, or tell me what to change.`;
+      return `Thanks for telling me. I found another one: ${line}. Want me to check with its broker that it's free?`;
   }
 }
 
@@ -821,22 +832,24 @@ export function afterViewingNotHomesText(lang: ConfirmLang, homes: readonly Offe
 export function afterViewingLikedText(lang: DealLang, v: { title: string; rent: number | null; upfront: number | null; rep: string }): string {
   const money = v.rent != null ? { rent: rwf(v.rent), up: v.upfront != null ? rwf(v.upfront) : null } : null;
   if (lang === "ar")
-    return [`رائع! أخبرت الوسيط أنك تريد «${v.title}».`, money ? `الإيجار ${money.rent} في الشهر${money.up ? `، وما يُدفع عند التوقيع نحو ${money.up}` : ""}.` : null, `أي يوم يناسبك للتوقيع؟ أرسل اليوم والوقت، وأتفق عليه مع الوسيط. ${v.rep} من مكان يحضر معك.`].filter(Boolean).join(" ");
+    return [`رائع! أخبرت الوسيط أنك تريد «${v.title}».`, money ? `الإيجار ${money.rent} في الشهر${money.up ? `، وما يُدفع عند التوقيع نحو ${money.up}` : ""}.` : null, `أي يوم يناسبك للتوقيع؟ أرسل اليوم والوقت، وأتفق عليه مع الوسيط.${isFreeMode() ? "" : ` ${v.rep} من مكان يحضر معك.`}`].filter(Boolean).join(" ");
   if (lang === "rw")
-    return [`Ni byiza! Nabwiye komisiyoneri ko ushaka "${v.title}".`, money ? `Ubukode ni ${money.rent} ku kwezi${money.up ? `, kandi mu gusinya wishyura hafi ${money.up}` : ""}.` : null, `Ni uwuhe munsi wasinyaho? Ohereza umunsi n'isaha, ndabyumvikanaho na komisiyoneri. ${v.rep} wo muri Mkan azaba ahari.`].filter(Boolean).join(" ");
-  return [`Great! I've told the broker you want "${v.title}".`, money ? `Rent is ${money.rent} a month${money.up ? `, and about ${money.up} is paid when you sign` : ""}.` : null, `Which day suits you to sign? Send a day and time and I'll fix it with the broker. ${v.rep} from Mkan will be there, as at the viewing.`].filter(Boolean).join(" ");
+    return [`Ni byiza! Nabwiye komisiyoneri ko ushaka "${v.title}".`, money ? `Ubukode ni ${money.rent} ku kwezi${money.up ? `, kandi mu gusinya wishyura hafi ${money.up}` : ""}.` : null, `Ni uwuhe munsi wasinyaho? Ohereza umunsi n'isaha, ndabyumvikanaho na komisiyoneri.${isFreeMode() ? "" : ` ${v.rep} wo muri Mkan azaba ahari.`}`].filter(Boolean).join(" ");
+  return [`Great! I've told the broker you want "${v.title}".`, money ? `Rent is ${money.rent} a month${money.up ? `, and about ${money.up} is paid when you sign` : ""}.` : null, `Which day suits you to sign? Send a day and time and I'll fix it with the broker.${isFreeMode() ? "" : ` ${v.rep} from Mkan will be there, as at the viewing.`}`].filter(Boolean).join(" ");
 }
 
 /** The tenant named a day to sign: noted, and asked of the broker. */
 export function signingNotedText(lang: DealLang, v: { title: string; label: string; rep: string }): string {
-  if (lang === "ar") return `تمام: التوقيع على «${v.title}» ${v.label}. أطلب من الوسيط تأكيده الآن، وسأراسلك هنا فور رده. ${v.rep} من مكان سيحضر.`;
-  if (lang === "rw") return `Yego: gusinya "${v.title}" ${v.label}. Ndimo kubisaba komisiyoneri, nzakwandikira hano akimara gusubiza. ${v.rep} wo muri Mkan azaba ahari.`;
-  return `Got it: signing for "${v.title}" on ${v.label}. I'm asking the broker to confirm it now and I'll message you here as soon as they answer. ${v.rep} from Mkan will be there.`;
+  if (lang === "ar") return `تمام: التوقيع على «${v.title}» ${v.label}. أطلب من الوسيط تأكيده الآن، وسأراسلك هنا فور رده.${isFreeMode() ? "" : ` ${v.rep} من مكان سيحضر.`}`;
+  if (lang === "rw") return `Yego: gusinya "${v.title}" ${v.label}. Ndimo kubisaba komisiyoneri, nzakwandikira hano akimara gusubiza.${isFreeMode() ? "" : ` ${v.rep} wo muri Mkan azaba ahari.`}`;
+  return `Got it: signing for "${v.title}" on ${v.label}. I'm asking the broker to confirm it now and I'll message you here as soon as they answer.${isFreeMode() ? "" : ` ${v.rep} from Mkan will be there.`}`;
 }
 
 /** To the broker: the tenant named a day to sign. */
 export function signingBrokerMessage(v: { title: string; ref: string; label: string; rep: string }): string {
-  return `Mkan here. Our tenant would like to sign for ${v.title} (${v.ref}) on ${v.label}. Does that work? Reply 1 = yes, or send another day and time. ${v.rep} from Mkan will be there.`;
+  return isFreeMode()
+    ? `Hi, our client would like to sign for ${v.title} on ${v.label}. Does that work for you? If not, send another day and time.`
+    : `Mkan here. Our tenant would like to sign for ${v.title} (${v.ref}) on ${v.label}. Does that work? Reply 1 = yes, or send another day and time. ${v.rep} from Mkan will be there.`;
 }
 
 /** After the rep or the lease already closed the deal: the tenant's late "1 / 2" changes nothing. */

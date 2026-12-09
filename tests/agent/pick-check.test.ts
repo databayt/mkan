@@ -7,6 +7,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
+process.env.MKAN_VIEWING_MODE = "rep";
+
 const post = vi.fn<(text: string) => Promise<void>>(async () => {});
 vi.mock("@/components/agent/whatsapp", () => ({ postSlackCard: (t: string) => post(t) }));
 type Opts = { tenantPick?: boolean; overrides?: Set<number> };
@@ -121,8 +124,8 @@ describe("checkText", () => {
         expect(t).not.toMatch(/person from Mkan|a person will|someone from Mkan|Umuntu wo muri Mkan|أحد من فريق/i);
       }
     }
-    expect(checkText("en", "taken", "X")).toMatch(/just got taken/);
-    expect(checkText("fr", "taken", "X")).toMatch(/plus disponible/);
+    expect(checkText("en", "taken", "X")).toMatch(/got taken/);
+    expect(checkText("fr", "taken", "X")).toMatch(/est pris/);
     expect(checkText("rw", "retry", "X")).toMatch(/Mbabarira/);
     expect(checkText("en", "unreachable", "X")).toMatch(/couldn't reach the broker/);
   });
