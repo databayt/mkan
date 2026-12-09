@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template, NOT loaded. Missed normal-phone calls to the Mkan line -> one WhatsApp message (docs/calls.md, issue #129).
+  Install:  cp scripts/calls/com.databayt.mkan-missed-calls.plist ~/Library/LaunchAgents/ && launchctl load ~/Library/LaunchAgents/com.databayt.mkan-missed-calls.plist
+  The terminal/launchd needs Full Disk Access to read ~/Library/Application Support/CallHistoryDB.
+-->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.databayt.mkan-missed-calls</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/bash</string>
+		<string>/Users/abdout/.claude/bin/job-run.sh</string>
+		<string>mkan-missed-calls</string>
+		<string>--</string>
+		<string>/bin/zsh</string>
+		<string>-lc</string>
+		<string>cd /Users/abdout/mkan &amp;&amp; pnpm -s calls:missed</string>
+	</array>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>StandardErrorPath</key>
+	<string>/Users/abdout/Library/Logs/mkan-missed-calls.log</string>
+	<key>StandardOutPath</key>
+	<string>/Users/abdout/Library/Logs/mkan-missed-calls.log</string>
+	<key>StartInterval</key>
+	<integer>300</integer>
+</dict>
+</plist>

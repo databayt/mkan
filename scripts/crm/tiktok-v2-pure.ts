@@ -14,7 +14,7 @@
  */
 import { companyLine } from '../../src/lib/company';
 import type { PostRow } from './tiktok-post-pure';
-import { formatRwf, kindEn, refOf } from './tiktok-post-pure';
+import { formatRwf, kindEn, refOf, waChatLink } from './tiktok-post-pure';
 
 /** The 9:16 frame every v2 video is rendered at. */
 export const FRAME = { w: 1080, h: 1920 } as const;
@@ -68,7 +68,7 @@ export interface CardLines {
   price: string;
   /** "2-bedroom apartment · Nyamirambo" */
   home: string;
-  /** "WhatsApp +250 780 984 777 · send" — the code follows in its own capsule */
+  /** "Chat only · wa.me/250780984777 · send" — the code follows in its own capsule */
   contact: string;
   /** "K6527" */
   code: string;
@@ -94,7 +94,7 @@ export function cardLines(r: PostRow, whatsapp: string, code?: string): CardLine
   return {
     price: `${formatRwf(r.priceMonth ?? 0)} / month`,
     home: `${beds}${kind} · ${placeName(where)}`,
-    contact: `WhatsApp ${whatsapp} · send`,
+    contact: `Chat only · ${waChatLink(whatsapp)} · send`,
     code: code ?? refOf(r),
     company: companyCardLine(),
   };
@@ -119,7 +119,7 @@ export interface CardLinesV3 {
   details: string;
   /** "300K / mo" (the franc sign is drawn beside it) */
   price: string;
-  /** "WhatsApp +250 780 984 777", or null: it is drawn only if it fits the price row beside the code */
+  /** "Chat only · wa.me/250780984777", or null: it is drawn only if it fits the price row beside the code */
   contact: string | null;
   /** "No. 72" or "K6527", in the accent pill */
   code: string;
@@ -143,7 +143,7 @@ export function cardLinesV3(r: PostRow, whatsapp: string, code?: string): CardLi
     r.kitchen ? '1 kitchen' : '',
     r.bathrooms ? plural(r.bathrooms, 'bathroom') : '',
   ].filter(Boolean);
-  return { title, details: facts.join(' · '), price: `${formatRwfShort(r.priceMonth ?? 0)} / mo`, contact: whatsapp ? `WhatsApp ${whatsapp}` : null, code: code ?? refOf(r), company: companyCardLine() };
+  return { title, details: facts.join(' · '), price: `${formatRwfShort(r.priceMonth ?? 0)} / mo`, contact: whatsapp ? `Chat only · ${waChatLink(whatsapp)}` : null, code: code ?? refOf(r), company: companyCardLine() };
 }
 
 /** sRGB 0–255 → relative luminance 0–1 (WCAG). */

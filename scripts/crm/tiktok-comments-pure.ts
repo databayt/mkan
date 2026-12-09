@@ -11,8 +11,8 @@
 export const COMMENTS_PER_DAY = 20;
 export const COMMENT_POSTS = 10;
 const KEEP_DAYS = 30;
-/** The number a viewer is sent to, as the line says it (the same number as the caption's +250 780 984 777). */
-export const COMMENT_WHATSAPP = '0780 984 777';
+/** Where a viewer is sent: the chat link, never the bare number (it invited phone calls; issue #129). The same line as the caption's. */
+export const COMMENT_WHATSAPP = 'wa.me/250780984777';
 export const COMMENTS_KEY = 'tt-comments';
 
 export const commentsOn = (env: Record<string, string | undefined> = process.env): boolean => env.TIKTOK_COMMENTS === '1';
@@ -52,9 +52,10 @@ export function classifyComment(text: string | null | undefined): { kind: Commen
 
 /** The one reply: the code, then WhatsApp and the number, in the asker's language. */
 export function commentReply(code: string, lang: CommentLang = 'en'): string {
-  if (lang === 'rw') return `Ohereza ${code} kuri WhatsApp ${COMMENT_WHATSAPP}`;
-  if (lang === 'fr') return `Envoyez ${code} sur WhatsApp ${COMMENT_WHATSAPP}`;
-  return `Send ${code} on WhatsApp ${COMMENT_WHATSAPP}`;
+  const link = `${COMMENT_WHATSAPP}?text=${encodeURIComponent(`send ${code} s:tiktok`)}`;
+  if (lang === 'rw') return `Ohereza ${code} kuri WhatsApp (ntitwakira): ${link}`;
+  if (lang === 'fr') return `Envoyez ${code} sur WhatsApp (pas d'appels): ${link}`;
+  return `Send ${code} on WhatsApp chat (no calls): ${link}`;
 }
 
 export interface SeenComment {

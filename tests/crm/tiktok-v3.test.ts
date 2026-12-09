@@ -50,7 +50,7 @@ describe('cardLinesV3 — the listing page title block, nothing invented', () =>
     expect(l.title).toBe('2-bedroom villa in Kimihurura');
     expect(l.details).toBe('2 bedrooms · 1 kitchen · 1 bathroom');
     expect(l.price).toBe('300K / mo');
-    expect(l.contact).toBe('WhatsApp +250 780 984 777');
+    expect(l.contact).toBe('Chat only · wa.me/250780984777');
     expect(l.code).toBe('K6972');
   });
   it('a kitchen only when the listing has the Kitchen amenity; a bathroom only when it has a count', () => {
@@ -131,9 +131,9 @@ describe('flags are off unless set, and read each time', () => {
     expect(tagsV3On({ TIKTOK_TAGS_V3: '1' })).toBe(true);
   });
   it('with no flag the v2 card lines (plus the company line) and caption are what they were', () => {
-    expect(cardLines(row(), '+250 780 984 777')).toEqual({ price: 'RWF 300,000 / month', home: '2-bedroom villa · Kimihurura', contact: 'WhatsApp +250 780 984 777 · send', code: 'K6972', company: 'Mkan is a product of Databayt Ltd · TIN 157332933' });
+    expect(cardLines(row(), '+250 780 984 777')).toEqual({ price: 'RWF 300,000 / month', home: '2-bedroom villa · Kimihurura', contact: 'Chat only · wa.me/250780984777 · send', code: 'K6972', company: 'Mkan is a product of Databayt Ltd · TIN 157332933' });
     expect(captionV2(row(), '+250 780 984 777', { tags: false })).toBe(
-      ['2-bedroom villa, KIMIHURURA, RWF 300,000 a month', 'WhatsApp +250 780 984 777 and send K6972', 'Video: @somebroker', '#kigali #houseforrent'].join('\n'),
+      ['2-bedroom villa, KIMIHURURA, RWF 300,000 a month', 'WhatsApp chat only (no calls): wa.me/250780984777?text=send%20K6972%20s%3Atiktok', 'Video: @somebroker', '#kigali #houseforrent'].join('\n'),
     );
     expect(captionV2(row(), '+250 780 984 777')).toBe(captionV2(row(), '+250 780 984 777', { tags: false }));
   });
@@ -146,7 +146,7 @@ describe('captionV2 follow ask — lever 4', () => {
   });
   it('adds one line under the WhatsApp line, which stays second, and is read back from the live caption', () => {
     const c = captionV2(row(), '+250 780 984 777', { short: 72, tags: false, follow: true });
-    expect(c.split('\n')[1]).toBe('WhatsApp +250 780 984 777 and send 72');
+    expect(c.split('\n')[1]).toBe('WhatsApp chat only (no calls): wa.me/250780984777?text=send%2072%20s%3Atiktok');
     expect(c.split('\n')[2]).toBe(FOLLOW_ASK_V2);
     expect(captionMarks(c)).toEqual({ askFollow: true, waLine: 2 });
     // TikTok returns the description on one line: the code still reads.
@@ -178,7 +178,7 @@ describe('tagsV3 — lever 13', () => {
 describe('lever 14 in the caption and its readers', () => {
   it('a short code replaces the K code in the caption line only', () => {
     const c = captionV2(row(), '+250 780 984 777', { short: 72, tags: false });
-    expect(c).toContain('WhatsApp +250 780 984 777 and send 72');
+    expect(c).toContain('wa.me/250780984777?text=send%2072%20s%3Atiktok');
     expect(c).not.toContain('K6972');
   });
   it('refInText still reads K codes, and reads "send 72" through the pool', () => {
@@ -188,7 +188,7 @@ describe('lever 14 in the caption and its readers', () => {
     expect(refInText(cap)).toBeNull(); // no pool: a bare number is not a ref
     expect(refInText(cap, { pool, at: Date.parse('2026-12-01T12:00:00Z') })).toBe('K6972');
     expect(refInText(cap, { pool, at: Date.parse('2026-11-01T12:00:00Z') })).toBeNull(); // a post from before the reservation
-    expect(refInText('WhatsApp +250 780 984 777 and send No. 10', { pool, at: Date.parse('2026-12-01T12:00:00Z') })).toBe('K6972');
+    expect(refInText('WhatsApp chat only: wa.me/250780984777 and send No. 10', { pool, at: Date.parse('2026-12-01T12:00:00Z') })).toBe('K6972');
   });
 });
 
@@ -232,5 +232,17 @@ describe('cardStale', () => {
     expect(cardStale({ card: {} }, {})).toBe(false);
     expect(cardStale({ card: null }, { TIKTOK_CARD: 'v3' })).toBe(false);
     expect(cardStale({}, { TIKTOK_CARD: 'v3' })).toBe(false);
+  });
+});
+
+describe('the chat link replaces the bare number (issue #129)', () => {
+  it('no caption or card text carries the number a viewer could dial', () => {
+    for (const t of [captionV2(row(), '+250 780 984 777'), captionV2(row(), '+250 780 984 777', { short: 72 }), cardLines(row(), '+250 780 984 777').contact, cardLinesV3(row(), '+250 780 984 777').contact ?? '']) {
+      expect(t).not.toMatch(/780[ -]984[ -]777/);
+      expect(t).toContain('wa.me/250780984777');
+    }
+  });
+  it('the link carries the source marker the chat reads', () => {
+    expect(captionV2(row(), '+250 780 984 777')).toContain('s%3Atiktok');
   });
 });

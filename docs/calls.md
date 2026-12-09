@@ -34,6 +34,30 @@ Nothing was changed on the instance by this work.
 
 ## The normal phone call (GSM) side
 
+**Stop inviting calls.** TikTok captions, the end card and comment replies no longer print the bare number: they say
+"WhatsApp chat only" with `wa.me/250780984777?text=send <code> s:tiktok` (the ` s:<marker>` tail is how the chat reads
+where a person came from, `src/lib/analytics/source.ts`). Only the wa.me link goes out in public text.
+
+**Missed GSM calls → one WhatsApp message** (`pnpm calls:missed`, issue #129). The iPhone mirrors its call list to this
+Mac when *Calls on Other Devices* is on; the job reads `~/Library/Application Support/CallHistoryDB/CallHistory.storedata`
+read-only (copied to a temp dir first) and, for each missed incoming normal call (`ZORIGINATED=0 AND ZANSWERED=0`,
+`ZSERVICE_PROVIDER=com.apple.Telephony`) of the last 2 h, queues the same localized message as the WhatsApp call-nudge
+(`OutboundMessage` TENANT_ALERT, label `call-gsm:<phone>:<day>`, sent by the outbox in its 08:00-20:00 Kigali window).
+Same rules as the nudge: skips the line, test phones, STOP-ers, brokers, the personal list, anyone messaged in the last
+hour, and shares the 24 h claim `call-nudge:<phone>`. Each send writes a `call-log:gsm:<phone>:<at>` row and an
+`AgentEvent` kind `call_nudge` with payload `{source:"gsm"}` when the caller has a chat. `--dry-run` prints and writes
+nothing. If no call row is newer than 3 days it prints "Call history isn't syncing to this Mac…" and exits 0.
+Run it every 5 minutes with `scripts/calls/com.databayt.mkan-missed-calls.plist` (template, not loaded; copy to
+`~/Library/LaunchAgents/` and `launchctl load` it; the shell needs Full Disk Access).
+
+**iPhone steps (the owner, on the phone that holds the SIM):**
+1. Settings → Phone → **Calls on Other Devices** → On, and allow this Mac. (Needs the same Apple ID on both, and the Mac
+   signed in to FaceTime.) Without it the Mac sees no GSM calls; the last row on this Mac is 2026-07-02.
+2. Phone → Voicemail → Greeting → Custom: *"This is Mkan. We don't take calls — message us on WhatsApp on this number."*
+   (carrier voicemail must be active).
+3. Optional: Settings → Phone → **Silence Unknown Callers** — unknown numbers go to voicemail without ringing; they still
+   show in the call list, so the nudge still reaches them.
+
 WhatsApp calls are covered above. A plain mobile call to the same SIM is not seen by Evolution. Text to use everywhere:
 
 > Mkan here — chat with us on WhatsApp: wa.me/250780984777
