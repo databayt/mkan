@@ -68,7 +68,7 @@ export interface CardLines {
   price: string;
   /** "2-bedroom apartment · Nyamirambo" */
   home: string;
-  /** "Chat only · wa.me/250780984777 · send" — the code follows in its own capsule */
+  /** "Chat only · +250 780 984 777 · send" — the code follows in its own capsule */
   contact: string;
   /** "K6527" */
   code: string;
@@ -119,7 +119,7 @@ export interface CardLinesV3 {
   details: string;
   /** "300K / mo" (the franc sign is drawn beside it) */
   price: string;
-  /** "Chat only · wa.me/250780984777", or null: it is drawn only if it fits the price row beside the code */
+  /** "Chat only · +250 780 984 777", or null: it is drawn only if it fits the price row beside the code */
   contact: string | null;
   /** "No. 72" or "K6527", in the accent pill */
   code: string;

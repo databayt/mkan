@@ -28,7 +28,7 @@ const row = (over: Partial<PostRow> = {}): PostRow =>
 describe('the glass card', () => {
   it('says price, home and area, then WhatsApp and the code — no emoji', () => {
     const l = cardLines(row(), '+250 788 000 000');
-    expect(l).toEqual({ price: 'RWF 700,000 / month', home: '2-bedroom apartment · Nyamirambo', contact: 'Chat only · wa.me/250788000000 · send', code: 'K6527', company: 'Mkan is a product of Databayt Ltd · TIN 157332933' });
+    expect(l).toEqual({ price: 'RWF 700,000 / month', home: '2-bedroom apartment · Nyamirambo', contact: 'Chat only · +250 788 000 000 · send', code: 'K6527', company: 'Mkan is a product of Databayt Ltd · TIN 157332933' });
     expect(Object.values(l).join(' ')).not.toMatch(/\p{Extended_Pictographic}/u);
   });
 

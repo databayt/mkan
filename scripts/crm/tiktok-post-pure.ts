@@ -567,9 +567,11 @@ const tag = (s: string): string => `#${s.toLowerCase().replace(/[^a-z0-9]/g, '')
  * (src/lib/analytics/source.ts withSourceMarker, whatsapp-format refSourceOf).
  */
 export function waChatLink(whatsapp: string, code?: string | null): string {
-  const digits = whatsapp.replace(/\D/g, '');
-  const text = code ? `?text=${encodeURIComponent(`send ${code} s:tiktok`)}` : '';
-  return `wa.me/${digits}${text}`;
+  // TikTok never makes a caption, card or comment link tappable: a wa.me URL there reads as noise and people
+  // still copy the digits. So the line shows the number as people say it, and the words say chat, not call.
+  const d = whatsapp.replace(/\D/g, '');
+  const pretty = d.length === 12 && d.startsWith('250') ? `+250 ${d.slice(3, 6)} ${d.slice(6, 9)} ${d.slice(9)}` : `+${d}`;
+  return code ? `${pretty} — send ${code}` : pretty;
 }
 
 /**
@@ -664,7 +666,7 @@ export function captionFor(
   const tagList = searchFirst ? [...new Set(['inzuikodeshwa', 'houseforrent', 'kigali', r.area ?? r.district ?? '', 'rwanda'].filter(Boolean).map(tag))].slice(0, 5) : [...new Set(tags)];
   // The WhatsApp line second, where TikTok still shows it before "more" (lever 8, 2026-11-08): as the
   // third line it sat under the fold, and in 17 posts and 2,248 views not one viewer sent a code.
-  const wa = `💬 WhatsApp chat only: ${waChatLink(whatsapp, ref)} — send "${ref}"`;
+  const wa = `💬 WhatsApp chat only (no calls): ${waChatLink(whatsapp)} — send "${ref}"`;
   return [
     ...(searchFirst ? [searchFirstLine(r), wa, `🏠 ${headline(r)} — ${place}`] : [`🏠 ${headline(r)} — ${place}`, wa]),
     `💰 ${price} / month`,
@@ -1449,7 +1451,7 @@ export function pageStatsLine(page: string, vids: PageVideo[], homes: { matched:
 /** Which experiment marks a LIVE caption carries: the follow ask (lever 4) and the line the WhatsApp number is on (lever 8). */
 export function captionMarks(text: string | null | undefined): { askFollow: boolean; waLine: number | null } {
   const lines = (text ?? '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  const i = lines.findIndex((l) => /whatsapp\s*\+?\d|wa\.me\/\d/i.test(l));
+  const i = lines.findIndex((l) => /whatsapp\b[^\n]*\d{3}|wa\.me\/\d/i.test(l));
   return { askFollow: lines.some((l) => l.includes('Follow for new Kigali homes')), waLine: i < 0 ? null : i + 1 };
 }
 

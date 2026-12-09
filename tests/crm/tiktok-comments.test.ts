@@ -43,9 +43,9 @@ describe('classifyComment', () => {
 
 describe('commentReply — the code and the WhatsApp number', () => {
   it('says the same two things in each language', () => {
-    expect(commentReply('72')).toBe('Send 72 on WhatsApp chat (no calls): wa.me/250780984777?text=send%2072%20s%3Atiktok');
-    expect(commentReply('K6972', 'rw')).toBe('Ohereza K6972 kuri WhatsApp (ntitwakira): wa.me/250780984777?text=send%20K6972%20s%3Atiktok');
-    expect(commentReply('72', 'fr')).toBe('Envoyez 72 sur WhatsApp (pas d\'appels): wa.me/250780984777?text=send%2072%20s%3Atiktok');
+    expect(commentReply('72')).toBe('Send 72 on WhatsApp chat (no calls): +250 780 984 777');
+    expect(commentReply('K6972', 'rw')).toBe('Ohereza K6972 kuri WhatsApp (ntitwakira): +250 780 984 777');
+    expect(commentReply('72', 'fr')).toBe('Envoyez 72 sur WhatsApp, chat seulement (pas d\'appels): +250 780 984 777');
   });
 });
 
@@ -54,11 +54,11 @@ describe('planReplies', () => {
   it('answers a new question once, with that video’s code', () => {
     const p = planReplies([c('how much?'), c('how much?'), c('nice')], emptyCommentState(), { own, codeOf, now: T });
     expect(p).toHaveLength(1);
-    expect(p[0]!.text).toBe('Send 72 on WhatsApp chat (no calls): wa.me/250780984777?text=send%2072%20s%3Atiktok');
+    expect(p[0]!.text).toBe('Send 72 on WhatsApp chat (no calls): +250 780 984 777');
   });
   it('uses the K code for a video that has no short one, and skips a video it has no code for', () => {
     const p = planReplies([c('price?', { videoId: '7700000000000000002' }), c('price?', { videoId: '7700000000000000009' })], emptyCommentState(), { own, codeOf, now: T });
-    expect(p.map((x) => x.text)).toEqual(['Send K6972 on WhatsApp chat (no calls): wa.me/250780984777?text=send%20K6972%20s%3Atiktok']);
+    expect(p.map((x) => x.text)).toEqual(['Send K6972 on WhatsApp chat (no calls): +250 780 984 777']);
   });
   it('leaves our own comments, replies under comments, and answered comments alone', () => {
     const answered = c('how much?', { author: 'old' });

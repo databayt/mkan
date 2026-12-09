@@ -162,7 +162,7 @@ describe('caption v2 (format v2, 2026-11-09)', () => {
   it('is the shortest English caption: search line, WhatsApp second, credit, two tags', () => {
     expect(c.split('\n')).toEqual([
       '2-bedroom apartment, Nyamirambo, RWF 700,000 a month',
-      'WhatsApp chat only (no calls): wa.me/250788000000?text=send%20K6527%20s%3Atiktok',
+      'WhatsApp chat only (no calls): +250 788 000 000 — send K6527',
       'Video: @ibrahouserent',
       '#kigali #houseforrent',
     ]);
@@ -176,7 +176,7 @@ describe('caption v2 (format v2, 2026-11-09)', () => {
   });
   it('leaves out the credit for a home with no broker, and falls back to the district', () => {
     const own = captionV2(row({ id: 9, bedrooms: null, propertyType: 'House', area: null, district: 'Gasabo' }), '+250 788 000 000');
-    expect(own.split('\n')).toEqual(['house, Gasabo, RWF 450,000 a month', 'WhatsApp chat only (no calls): wa.me/250788000000?text=send%20K9%20s%3Atiktok', '#kigali #houseforrent']);
+    expect(own.split('\n')).toEqual(['house, Gasabo, RWF 450,000 a month', 'WhatsApp chat only (no calls): +250 788 000 000 — send K9', '#kigali #houseforrent']);
   });
   it('is off unless TIKTOK_FORMAT=v2', () => {
     expect(formatV2On({})).toBe(false);
@@ -191,7 +191,7 @@ describe('caption', () => {
     expect(c).toContain('RWF 450,000 / month');
     expect(c).toContain('Kimironko, Gasabo');
     expect(c).toContain('"K77"');
-    expect(c).toContain('wa.me/250788000000');
+    expect(c).toContain('WhatsApp chat only (no calls): +250 788 000 000');
     expect(c).toContain('#gasabo');
     expect(refInText(c)).toBe('K77');
   });
@@ -199,11 +199,11 @@ describe('caption', () => {
     for (const askFollow of [false, true]) {
       const lines = captionFor(row({ id: 77 }), '+250 788 000 000', askFollow, false).split('\n');
       expect(lines[0]).toMatch(/^🏠 /);
-      expect(lines[1]).toBe('💬 WhatsApp chat only: wa.me/250788000000?text=send%20K77%20s%3Atiktok — send "K77"');
+      expect(lines[1]).toBe('💬 WhatsApp chat only (no calls): +250 788 000 000 — send "K77"');
     }
     const search = captionFor(row({ id: 77, area: 'Kimihurura', district: 'Gasabo' }), '+250 788 000 000', false, true).split('\n');
     expect(search[0]).toMatch(/for rent in/);
-    expect(search[1]).toBe('💬 WhatsApp chat only: wa.me/250788000000?text=send%20K77%20s%3Atiktok — send "K77"');
+    expect(search[1]).toBe('💬 WhatsApp chat only (no calls): +250 788 000 000 — send "K77"');
   });
   it('carries no music line: the broker\'s own sound goes out, nothing generated', () => {
     expect(captionFor(row({ hostSourceId: 'tiktok:kigalihomes' }), '+250 788 000 000')).not.toMatch(/music|AI-generated/i);
@@ -244,7 +244,7 @@ describe('search-first caption (lever 3, off by default)', () => {
     const c = captionFor(row({ id: 77, bedrooms: 2, area: 'Kimihurura', district: 'Gasabo', priceMonth: 400000, askFollow: true }), wa, undefined, true);
     const lines = c.split('\n');
     expect(lines[0]).toBe('Apartment for rent in Kimihurura, Gasabo, Kigali: 2 bedrooms, 400,000 RWF a month'.replace('Apartment', lines[0].split(' ')[0]));
-    expect(c).toContain('WhatsApp chat only: wa.me/250788000000?text=send%20K77%20s%3Atiktok — send "K77"');
+    expect(c).toContain('WhatsApp chat only (no calls): +250 788 000 000 — send "K77"');
     expect(c).toContain(FOLLOW_ASK);
   });
   it('RW line and 3-5 hashtags incl. #inzuikodeshwa and the area', () => {
