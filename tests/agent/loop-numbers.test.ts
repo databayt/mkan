@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import type { ChannelInbound, InboundOverview, InboundUpstream } from "@/lib/monetize/inbound-pure";
 import type { ChatFacts, ChatStage } from "@/lib/monetize/chat-funnel-pure";
+import { buildLadder } from "@/lib/monetize/ladder-pure";
 import { inboundBlock, inboundMoved, numbersLines, numbersMessage, numbersShort, type NumbersInput } from "@/components/agent/loop-numbers-pure";
 
 const now = new Date("2026-11-22T12:00:00Z");
@@ -21,38 +22,49 @@ function chat(id: string, to: ChatStage, stepHours = 1, startedDaysAgo = 2, chan
 const input = (chats: ChatFacts[], over: Partial<NumbersInput> = {}): NumbersInput => ({ now, chats, paidDeals: [], quoting: 0, ...over });
 const line = (lines: ReturnType<typeof numbersLines>, key: string) => lines.find((l) => l.key === key)!;
 
+const ago = (days: number, hours = 0) => new Date(now.getTime() - days * 86_400_000 - hours * 3_600_000);
+/** The prod week of 2026-12-09: 41 people, 28 picked, 16 free, 9 named a time, none booked. */
+function prodLadder() {
+  const tasks = Array.from({ length: 41 }, (_, i) => ({ taskId: `t${i}`, personKey: `t${i}`, firstAt: ago(2), lastAt: ago(1) }));
+  const requests = Array.from({ length: 28 }, (_, i) => ({ taskId: `t${i}`, listingId: 100 + i, consentAt: ago(1, 20), status: i < 16 ? "AVAILABLE" : "PENDING", respondedAt: i < 16 ? ago(1, 17) : null }));
+  const slots = Array.from({ length: 9 }, (_, i) => ({ taskId: `t${i}`, payload: { tool: "book_viewing", at: "x", listingId: 100 + i }, createdAt: ago(1) }));
+  return buildLadder({ now: now.getTime(), tasks, calls: [], requests, slots, visits: [], deals: [], typicalRentRwf: 600_000, commissionPct: [0.25, 0.3], sharePct: 0.1 });
+}
+
 describe("the numbers", () => {
-  it("counts real WhatsApp tenants of the week and each step's rate", () => {
-    const chats = [chat("a", "chat"), chat("b", "homes"), chat("c", "pick"), chat("d", "booked"), chat("w", "paid", 1, 2, "web"), chat("old", "paid", 1, 20)];
-    const lines = numbersLines(input(chats));
-    expect(line(lines, "tenants").text).toBe("Real WhatsApp tenants: 4");
-    // 3 reached the homes (b, c, d); 2 of them picked (c, d).
-    expect(line(lines, "picked").text).toBe("Shown → picked: 2 of 3 (67%)");
-    expect(line(lines, "picked").action).toBeNull();
+  it("opens with the ladder: people, picked, broker free, time named, booked", () => {
+    const lines = numbersLines(input([], { ladder: prodLadder() }));
+    expect(line(lines, "tenants").text).toBe("Real people this week: 41");
+    expect(line(lines, "ladder-picked").text).toMatch(/^Picked a home: 28 of 41 people \(68%\)/);
+    expect(line(lines, "ladder-free").text).toMatch(/^Broker said free: 16 of 28 \(57%\)/);
+    expect(line(lines, "ladder-time").text).toMatch(/^Time named: 9 of 16 \(56%\)/);
+    expect(line(lines, "ladder-booked").text).toMatch(/^Viewing booked: 0 of 9 \(0%\)/);
   });
 
-  it("says what to do when a number crosses its threshold", () => {
-    const chats = [
-      ...Array.from({ length: 10 }, (_, i) => chat(`h${i}`, "homes")),
-      chat("p", "pick"),
-      // a broker slower than a day, and a tenant who got a yes but no viewing
-      chat("slow", "yes", 30),
-    ];
-    const lines = numbersLines(input(chats));
-    expect(line(lines, "picked").action).toMatch(/Stock or price mismatch/);
-    expect(line(lines, "yes").text).toMatch(/median 30 h/);
-    expect(line(lines, "yes").action).toMatch(/next broker/);
-    expect(line(lines, "booked").text).toBe("Yes → viewing booked: 0 of 1 (0%)");
-    expect(line(lines, "booked").action).toMatch(/Call the tenant/);
+  it("derives the act from the worst stage, not from a fixed sentence", () => {
+    const lines = numbersLines(input([], { ladder: prodLadder() }));
+    expect(line(lines, "ladder-booked").action).toBe("Brokers said yes but nothing booked - booking rule.");
+    expect(line(lines, "ladder-free").action).toBeNull();
+    const short = numbersShort(lines);
+    expect(short).toContain("act: Brokers said yes but nothing booked - booking rule.");
+    expect(short).not.toContain("Call the tenant");
   });
 
-  it("flags a no-show rate and a slow payer", () => {
-        const noShow = numbersLines(input([chat("b1", "booked"), chat("b2", "booked"), chat("b3", "viewed")]));
-    expect(line(noShow, "viewed").text).toBe("Booked → viewed: 1 of 3 (33%)");
-    expect(line(noShow, "viewed").action).toMatch(/day before/);
-    // 200 h from signed to paid is over a week.
-    const slow = numbersLines(input([chat("s", "paid", 200)]));
-    expect(line(slow, "paid").action).toMatch(/Chase the share/);
+  it("says brokers are silent when the broker-free stage is the worst", () => {
+    const tasks = Array.from({ length: 6 }, (_, i) => ({ taskId: `t${i}`, personKey: `t${i}`, firstAt: ago(2), lastAt: ago(1) }));
+    const requests = Array.from({ length: 6 }, (_, i) => ({ taskId: `t${i}`, listingId: i + 1, consentAt: ago(1, 20), status: i < 1 ? "AVAILABLE" : "PENDING", respondedAt: i < 1 ? ago(1, 17) : null }));
+    const l = buildLadder({ now: now.getTime(), tasks, calls: [], requests, slots: [], visits: [], deals: [], typicalRentRwf: null, commissionPct: [0.25, 0.3], sharePct: 0.1 });
+    expect(line(numbersLines(input([], { ladder: l })), "ladder-free").action).toBe("Brokers silent - the line asks the next broker.");
+  });
+
+  it("replaces 'Paid deals 0/10' with viewings booked, moved in and the free threshold", () => {
+    const lines = numbersLines(input([], { ladder: prodLadder() }));
+    expect(line(lines, "free-goal").text).toBe("Viewings booked 0 · moved in 0 · free until 20 (0/20)");
+    expect(lines.find((l) => l.key === "paid-goal")).toBeUndefined();
+  });
+
+  it("says the ladder is not ready rather than printing zeros that look real", () => {
+    expect(numbersLines(input([], { ladder: null }))[0]!.text).toBe("The ladder is not ready");
   });
 
   it("nets the share against the trip and leans to bigger homes when it is negative", () => {
@@ -64,7 +76,6 @@ describe("the numbers", () => {
     const loss = numbersLines(input([], { paidDeals: [{ mkanShare: 9_000, tripCost: 12_000, paidAt: day(1) }] }));
     expect(line(loss, "net").text).toContain("-3,000");
     expect(line(loss, "net").action).toMatch(/700,000/);
-    expect(line(loss, "paid-goal").text).toBe("Paid deals: 1/10");
   });
 
   it("tracks the pivot gate: 20 real tenants and a viewing by 29 Nov", () => {
@@ -85,15 +96,15 @@ describe("the numbers", () => {
 
 describe("the words", () => {
   it("prints each line with its meaning and action", () => {
-    const lines = numbersLines(input([...Array.from({ length: 6 }, (_, i) => chat(`h${i}`, "homes")), chat("p", "pick")]));
+    const lines = numbersLines(input([], { ladder: prodLadder() }));
     const text = numbersMessage(lines);
-    expect(text.startsWith("Numbers — the last 7 days\n• Real WhatsApp tenants: 7")).toBe(true);
-    expect(text).toContain("  → Stock or price mismatch");
+    expect(text.startsWith("Numbers — the last 7 days\n• Real people this week: 41")).toBe(true);
+    expect(text).toContain("  → Brokers said yes but nothing booked - booking rule.");
   });
   it("sums up in one line for an empty day", () => {
-    const short = numbersShort(numbersLines(input([chat("a", "chat")])));
-    expect(short).toContain("Real WhatsApp tenants: 1");
-    expect(short).toContain("Paid deals: 0/10");
+    const short = numbersShort(numbersLines(input([], { ladder: prodLadder() })));
+    expect(short).toContain("Real people this week: 41");
+    expect(short).toContain("Viewings booked 0 · moved in 0 · free until 20 (0/20)");
   });
 });
 
@@ -118,7 +129,7 @@ describe("the inbound block", () => {
     expect(text).toContain("Sources this week:\n• Web: fb-mkan1 2, organic 1\n• WhatsApp: tiktok 2");
     // the existing lines stay, after it
     expect(text.indexOf("Numbers — the last 7 days")).toBeGreaterThan(text.indexOf("Bottleneck"));
-    expect(text).toContain("Real WhatsApp tenants: 0");
+    expect(text).toContain("The ladder is not ready");
   });
   it("says so when the numbers are not ready, and leaves the old message alone when asked for none", () => {
     expect(numbersMessage([], undefined, null)).toContain("inbound numbers not ready");

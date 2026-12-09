@@ -1,5 +1,6 @@
 import type { Locale } from "@/components/internationalization/config";
 import { formatNumber, formatPercentage } from "@/lib/i18n/formatters";
+import { ROAD, stat, waitText, type ActKey, type Ladder, type Stage, type WindowLadder } from "@/lib/monetize/ladder-pure";
 import type { RoadToDeal, StepKey, WindowStats } from "@/lib/monetize/road-to-deal-pure";
 import { cn } from "@/lib/utils";
 
@@ -57,6 +58,109 @@ function Step({ k, l, w7, w30, weak, fix, openDeals, locale, L }: { k: StepKey; 
           </p>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * The one-unit ladder (ladder-pure.ts): a tenant x a home, counted once per stage, 7 and 30 days side by side,
+ * the worst stage with its one action, the math line, the biggest +10 points lever and the free-viewings bar.
+ * One column at 390px: every stage is a row, the two windows are two number columns.
+ */
+function FunnelCard({ funnel, L, locale }: { funnel: Ladder; L: L; locale: Locale }) {
+  const F = L.funnel;
+  const n = (v: number) => formatNumber(v, locale);
+  const one = (v: number) => formatNumber(v, locale, { maximumFractionDigits: 1 });
+  const pct = (v: number | null) => (v == null ? "—" : formatPercentage(v, locale));
+  const stages = F.stages as Record<Stage, string>;
+  const acts = F.act as Record<ActKey, string>;
+  const { math } = funnel;
+  const top = Math.max(1, ...ROAD.map((s) => stat(funnel.w30, s).n));
+  const cell = (w: WindowLadder, s: (typeof ROAD)[number]) => {
+    const x = stat(w, s);
+    const wait = waitText(x.medianWaitMs);
+    return (
+      <div className="min-w-[5.5rem] text-end tabular-nums">
+        <p className={cn("text-xl font-semibold leading-none", INK)}>{n(x.n)}</p>
+        {x.conv != null && <p className={cn("mt-1 text-xs", MUTED)}>{pct(x.conv)}</p>}
+        {wait && <p className={cn("text-xs", MUTED)}>{fill(F.wait, { wait })}</p>}
+      </div>
+    );
+  };
+  const calls30 = funnel.w30.calls;
+  const rent = math.revenue.typicalRentRwf;
+  return (
+    <div className="mt-4 rounded-xl border p-4">
+      <h3 className={cn("text-base font-semibold", INK)}>{F.title}</h3>
+      <p className={cn("mt-1 text-xs", MUTED)}>{F.note}</p>
+      <div className={cn("mt-3 flex justify-end gap-3 text-xs font-semibold", MUTED)}>
+        <span className="min-w-[5.5rem] text-end">{L.d7}</span>
+        <span className="min-w-[5.5rem] text-end">{L.d30}</span>
+      </div>
+      <ol className="m-0 flex list-none flex-col [&>li]:mt-0">
+        {ROAD.map((s) => {
+          const weak = funnel.worst?.stage === s;
+          const x30 = stat(funnel.w30, s);
+          return (
+            <li key={s} className={cn("flex flex-col gap-1 border-t py-3", LINE, weak && "border-s-2 border-s-[#C13515] ps-3")}>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className={cn("text-sm font-semibold", weak ? RED : INK)}>{stages[s]}</p>
+                  {s === "picked" && x30.persons != null && (
+                    <p className={cn("text-xs tabular-nums", MUTED)}>{fill(F.pickedLine, { persons: n(stat(funnel.w7, "picked").persons ?? 0), homes: n(stat(funnel.w7, "picked").n) })}</p>
+                  )}
+                  <div className="mt-2 h-1.5 w-full max-w-[16rem] rounded-full bg-muted" aria-hidden>
+                    <div className="h-full rounded-full bg-[#222222] dark:bg-foreground" style={{ width: `${Math.max(2, Math.round((x30.n / top) * 100))}%` }} />
+                  </div>
+                </div>
+                {cell(funnel.w7, s)}
+                {cell(funnel.w30, s)}
+              </div>
+              {weak && funnel.worst && (
+                <div className="rounded-lg border-s-2 border-[#C13515] bg-[#FFF8F6] px-3 py-2 text-xs dark:bg-muted">
+                  <p className={cn("font-semibold", RED)}>{F.weakTag}</p>
+                  <p className={cn("mt-0.5", INK)}>{acts[funnel.worst.stage]}</p>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {calls30.gsm + calls30.whatsapp > 0 && (
+        <p className={cn("border-t pt-3 text-xs tabular-nums", LINE, MUTED)}>
+          <span className={cn("font-semibold", INK)}>{stages.calls}: </span>
+          {fill(F.callsLine, { gsm: n(funnel.w7.calls.gsm), whatsapp: n(funnel.w7.calls.whatsapp) })} · {L.d7}
+        </p>
+      )}
+      <div className={cn("mt-3 border-t pt-3 text-xs leading-5", LINE)}>
+        <p className={cn("tabular-nums", INK)}>
+          {fill(F.math, {
+            people: n(math.peoplePerWeek),
+            picked: pct(math.convs.picked),
+            homes: one(math.homesPerPicker),
+            free: pct(math.convs.free),
+            time: pct(math.convs.time),
+            booked: pct(math.convs.booked),
+            expected: one(math.expectedBookedPerWeek),
+          })}
+        </p>
+        <p className={cn("mt-1 tabular-nums", MUTED)}>{math.bestLever ? fill(F.lever, { stage: stages[math.bestLever.stage], gain: one(math.bestLever.gainPerWeek) }) : F.leverNone}</p>
+      </div>
+      <div className={cn("mt-3 border-t pt-3", LINE)}>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className={cn("text-sm font-semibold", INK)}>{fill(F.free.title, { n: n(math.free.threshold) })}</p>
+          <p className={cn("text-xs tabular-nums", MUTED)}>{fill(F.free.line, { booked: n(math.free.booked30), n: n(math.free.threshold) })}</p>
+        </div>
+        <div className="mt-2 h-2 w-full rounded-full bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={math.free.threshold} aria-valuenow={Math.min(math.free.booked30, math.free.threshold)}>
+          <div className={cn("h-full rounded-full", math.free.reached ? "bg-[#008A05]" : "bg-[#222222] dark:bg-foreground")} style={{ width: `${Math.round(math.free.progress * 100)}%` }} />
+        </div>
+        <p className={cn("mt-2 text-xs tabular-nums", MUTED)}>
+          {math.free.reached ? `${F.free.reached} ` : ""}
+          {math.revenue.monthlyRwf != null && math.revenue.viewedToMoved != null && math.revenue.sharePerDealRwf != null && rent != null
+            ? fill(F.revenue, { booked: one(math.revenue.bookedPerWeek), rate: pct(math.revenue.viewedToMoved), share: rwf(math.revenue.sharePerDealRwf, locale), rent: rwf(rent, locale), monthly: rwf(math.revenue.monthlyRwf, locale) })
+            : F.revenueNone}
+        </p>
+      </div>
     </div>
   );
 }
@@ -128,6 +232,7 @@ export function RoadToDealSection({ road, labels, locale }: { road: RoadToDeal; 
           <Step key={k} k={k} l={steps[k]} w7={road.w7} w30={road.w30} weak={road.weakest.step === k && road.weakest.fix !== "keepGoing"} fix={road.weakest.step === k ? (fixes[road.weakest.fix] ?? null) : null} openDeals={road.openDeals} locale={locale} L={L} />
         ))}
       </div>
+      {road.funnel && L.funnel && <FunnelCard funnel={road.funnel} L={L} locale={locale} />}
       <LadderCard road={road} L={L} locale={locale} />
       <div className={cn("mt-4 border-t pt-3 text-xs leading-5", LINE)}>
         <p className={cn("font-semibold", INK)}>{L.arrival.title}</p>

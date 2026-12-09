@@ -10,6 +10,7 @@ import { T } from "@/components/agent/loop-numbers-pure";
 
 import { fixedCostsRwf } from "./costs";
 import { REAL_PERSON } from "./team";
+import { loadLadder } from "./ladder";
 import { buildRoadToDeal, type ArrivalRow, type RoadToDeal } from "./road-to-deal-pure";
 
 const DAY = 86_400_000;
@@ -17,7 +18,7 @@ const DAY = 86_400_000;
 export async function loadRoadToDeal(now = Date.now()): Promise<RoadToDeal | null> {
   const since = new Date(now - 30 * DAY);
   try {
-    const [posts, asks, visits, deals, openDeals, paidTotal, arrivals, calls, rent] = await Promise.all([
+    const [posts, asks, visits, deals, openDeals, paidTotal, arrivals, calls, rent, funnel] = await Promise.all([
       db.tikTokPost.findMany({
         where: { OR: [{ postedAt: { gte: since } }, { status: "FAILED", updatedAt: { gte: since } }] },
         select: { status: true, reason: true, postedAt: true, updatedAt: true },
@@ -44,8 +45,10 @@ export async function loadRoadToDeal(now = Date.now()): Promise<RoadToDeal | nul
         FROM "Listing" l
         WHERE l."priceMonth" BETWEEN 60000 AND 15000000
           AND l."isPublished" = false AND l."lostAt" IS NULL AND l.source::text IN ('TIKTOK', 'WEB')`,
+      // The one-unit ladder; a failed read hides it, not the section.
+      loadLadder(db, new Date(now)).catch(() => null),
     ]);
-    return buildRoadToDeal({
+    const road = buildRoadToDeal({
       now,
       posts,
       asks,
@@ -62,6 +65,7 @@ export async function loadRoadToDeal(now = Date.now()): Promise<RoadToDeal | nul
       sharePct: MKAN_TERMS.pct,
       paidGoal: T.paidGoal,
     });
+    return { ...road, funnel };
   } catch {
     // A failed read hides the section, never the page (load.ts's rule).
     return null;

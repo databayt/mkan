@@ -7286,7 +7286,53 @@
         "none": "No chats in the last 30 days.",
         "calls": "Calls that became a chat: {n}",
         "callsSoon": "Calls that became a chat: not counted yet (starts when the call line ships)."
+      },
+      "funnel": {
+        "title": "The ladder: one tenant, one home",
+        "note": "Every home a tenant picks is counted once at each stage, so this page, the WhatsApp numbers and the weekly report say the same thing.",
+        "stages": {
+          "calls": "Calls that became a chat",
+          "people": "Real people",
+          "picked": "Picked a home",
+          "free": "Broker said free",
+          "time": "Time named",
+          "booked": "Viewing booked",
+          "viewed": "Viewed",
+          "moved": "Moved in"
+        },
+        "callsLine": "{gsm} phone · {whatsapp} WhatsApp",
+        "pickedLine": "{persons} people · {homes} homes",
+        "noData": "no data",
+        "wait": "median {wait}",
+        "weakTag": "Weakest stage",
+        "act": {
+          "picked": "People write but pick no home: stock or price mismatch, widen the stock.",
+          "free": "Brokers are silent: the line asks the next broker.",
+          "time": "Brokers say yes but no time is named: offer the times in the same message.",
+          "booked": "Brokers said yes but nothing is booked: the booking rule.",
+          "viewed": "Viewings are booked but not held: confirm with the tenant and the broker the day before.",
+          "moved": "Viewed but nobody moved in: ask the tenant what stopped them and chase the broker."
+        },
+        "math": "{people} people a week × {picked} pick × {homes} homes each × {free} free × {time} name a time × {booked} book = {expected} viewings booked a week",
+        "lever": "Biggest lever: +10 points on “{stage}” adds {gain} viewings a week.",
+        "leverNone": "No single +10 points moves it yet: a stage above is at zero.",
+        "free": {
+          "title": "Free until {n} viewings",
+          "line": "{booked} of {n} viewings booked in 30 days",
+          "reached": "Reached: Mkan's share applies from now."
+        },
+        "revenue": "After the free viewings: {booked} booked a week × {rate} moved in × {share} per deal (rent {rent}) ≈ {monthly} a month.",
+        "revenueNone": "After the free viewings: not enough data yet, no viewing has ended in a move-in."
       }
+    },
+    "deploy": {
+      "label": "Production",
+      "current": "up to date with main",
+      "behind": "{n} commits behind main",
+      "unknown": "main not checked",
+      "dirty": "built from a working tree",
+      "none": "build not stamped",
+      "builtOn": "built {date}"
     }
   },
   "tt": {

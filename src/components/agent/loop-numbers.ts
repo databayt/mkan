@@ -9,6 +9,7 @@ import { db } from "@/lib/db";
 import { isE2eFixture } from "@/lib/monetize/e2e-fixture";
 import { loadChatFacts } from "@/lib/monetize/chat-funnel";
 import { loadInbound } from "@/lib/monetize/inbound";
+import { loadLadder } from "@/lib/monetize/ladder";
 import { REAL_PERSON } from "@/lib/monetize/team";
 import { numbersLines, numbersMessage, type NumberLine } from "./loop-numbers-pure";
 
@@ -30,12 +31,14 @@ async function quotingCount(now: Date): Promise<number> {
 
 /** The lines, now. */
 export async function loadNumbers(now = new Date()): Promise<NumberLine[]> {
-  const [chats, paid, quoting] = await Promise.all([
+  const [chats, paid, quoting, ladder] = await Promise.all([
     loadChatFacts(db, 30, now),
     db.deal.findMany({ where: { status: "PAID" }, select: { mkanShare: true, tripCost: true, paidAt: true } }),
     quotingCount(now),
+    // null = "not ready" in the message, never a failed report.
+    loadLadder(db, now).catch(() => null),
   ]);
-  return numbersLines({ now, chats, paidDeals: paid, quoting });
+  return numbersLines({ now, chats, paidDeals: paid, quoting, ladder });
 }
 
 /** The report as a message. */

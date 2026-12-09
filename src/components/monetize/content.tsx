@@ -1,6 +1,7 @@
 import type { Locale } from "@/components/internationalization/config";
 import { formatDate } from "@/lib/i18n/formatters";
 import type { DealRow, FirstTen } from "@/lib/monetize/deal-pipeline";
+import type { DeployState } from "@/lib/monetize/deploy-pure";
 import type { LiveView } from "@/lib/monetize/live-shape";
 import type { MonetizeOverview } from "@/lib/monetize/load";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,26 @@ import { InboundCards } from "./inbound-cards";
 import { RoadToDealSection } from "./road-to-deal";
 import { PricingCard } from "./pricing-card";
 
+/** Admin only: "Production abc1234 · 3 commits behind main", beside the health badge. */
+function DeployRow({ deploy, labels, locale }: { deploy: DeployState; labels: MonetizeLabels; locale: Locale }) {
+  const D = labels.deploy;
+  const behind = deploy.behindBy;
+  const state = !deploy.sha ? D.none : behind == null ? D.unknown : behind === 0 ? D.current : fill(D.behind, { n: behind });
+  return (
+    <>
+      <span className={MUTED}>·</span>
+      <span className={cn(behind != null && behind > 0 ? "font-semibold text-[#C13515]" : MUTED)}>
+        {D.label}
+        {deploy.sha && <span className="tabular-nums"> {deploy.sha}</span>}
+        {" · "}
+        {state}
+        {deploy.dirty && ` · ${D.dirty}`}
+        {deploy.deployedAt && ` · ${fill(D.builtOn, { date: formatDate(new Date(deploy.deployedAt), locale, { year: undefined, month: "short", day: "numeric" }) })}`}
+      </span>
+    </>
+  );
+}
+
 /**
  * /monetize, short (Abdout, 2026-11-07: "simple and clean. And short"): the title row; the four
  * percentages that say how money is going (scorecard.tsx); the loop, live;
@@ -40,6 +61,7 @@ export function MonetizeContent({
   firstTen = null,
   payoutSet = false,
   momoMode = null,
+  deploy = null,
 }: {
   data: MonetizeOverview;
   live: LiveView;
@@ -57,6 +79,8 @@ export function MonetizeContent({
   firstTen?: FirstTen | null;
   payoutSet?: boolean;
   momoMode?: "sandbox" | "production" | null;
+  /** Admin only: the running build against main (deploy.ts). */
+  deploy?: DeployState | null;
 }) {
   const blocks = Object.fromEntries(data.blocks.map((b) => [b.key, labels.blocks[b.key].title]));
   return (
@@ -69,6 +93,7 @@ export function MonetizeContent({
           <span>{fill(labels.gates.brokerSends, { mode: (labels.gates as { modes?: Record<string, string> }).modes?.[data.gates.brokerSends] ?? data.gates.brokerSends })}</span>
           <span className={MUTED}>·</span>
           <span className={MUTED}>{fill(labels.lastUpdate, { date: formatDate(new Date(data.generatedAt), locale, { year: undefined, month: "short", day: "numeric" }) })}</span>
+          {deploy && labels.deploy && <DeployRow deploy={deploy} labels={labels} locale={locale} />}
         </div>
       </header>
 

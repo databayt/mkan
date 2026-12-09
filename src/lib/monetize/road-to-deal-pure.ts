@@ -9,6 +9,7 @@
  *
  * Pure: the queries are road-to-deal.ts. Everything here is counts and arithmetic, so it is tested.
  */
+import type { Ladder as TenantHomeLadder } from "./ladder-pure";
 import { pathToMoney } from "./path";
 import { TIKTOK_LINK_RE } from "@/components/agent/tiktok-link-pure";
 
@@ -259,6 +260,8 @@ export interface RoadToDeal {
   tiktokLoggedOut: boolean;
   ladder: Ladder;
   arrival: ArrivalMix;
+  /** The one-unit ladder (ladder-pure.ts: a tenant x a home, once per stage). Added by the loader; null when it could not be read. */
+  funnel?: TenantHomeLadder | null;
 }
 
 export function buildRoadToDeal(i: {

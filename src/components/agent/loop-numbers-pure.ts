@@ -1,15 +1,16 @@
 /**
  * The numbers with what each one means (2026-11-15). Abdout reads them on his phone — the word `numbers`,
  * and Sunday 20:00 with the schedule — so each line says three things: the number, what it means, and what
- * to do when it crosses its threshold. Real people only, the last 7 days. Counted by the funnel code that
- * /monetize and `pnpm agent:funnel` already use (chat-funnel-pure.ts funnelTable): this file only words it.
+ * to do when it crosses its threshold. Real people only, the last 7 days. The funnel lines are the ONE ladder
+ * (lib/monetize/ladder-pure.ts ladderLines: a tenant x a home, once per stage, the same function /monetize
+ * reads since 2026-12-09, #130); the worst stage names the action. This file words the rest and the inbound block.
  *
  * Pure: the reading is loop-numbers.ts.
  */
-import { funnelTable, median, type ChatFacts, type ChatStage } from "@/lib/monetize/chat-funnel-pure";
+import type { ChatFacts } from "@/lib/monetize/chat-funnel-pure";
+import { ladderLines, type Ladder } from "@/lib/monetize/ladder-pure";
 import { INBOUND_TARGET_PER_WEEK, type ChannelInbound, type InboundOverview } from "@/lib/monetize/inbound-pure";
 
-const HOUR = 3_600_000;
 const DAY = 86_400_000;
 
 /** The plan's thresholds. */
@@ -45,6 +46,8 @@ export interface NumbersInput {
   paidDeals: DealMoney[];
   /** Chats of the window whose tenant quoted a K-code. */
   quoting: number;
+  /** The one-unit ladder (loadLadder); null when it could not be read. */
+  ladder?: Ladder | null;
 }
 
 export interface NumberLine {
@@ -57,56 +60,18 @@ export interface NumberLine {
   action: string | null;
 }
 
-const pct = (k: number, n: number) => `${Math.round((k / n) * 100)}%`;
-const hoursText = (ms: number) => (ms < HOUR ? `${Math.max(1, Math.round(ms / 60_000))} min` : ms < 10 * HOUR ? `${Math.round(ms / HOUR * 10) / 10} h` : `${Math.round(ms / HOUR)} h`);
 const rwf = (n: number) => `RWF ${Math.round(n).toLocaleString("en-US")}`;
-
-/** The wait between two stamps, median over chats that have both. */
-function waitMs(chats: ChatFacts[], from: ChatStage, to: ChatStage): number | null {
-  return median(
-    chats.flatMap((c) => {
-      const a = c.at[from];
-      const b = c.at[to];
-      return a && b && b.getTime() >= a.getTime() ? [b.getTime() - a.getTime()] : [];
-    }),
-  );
-}
 
 export function numbersLines(input: NumbersInput): NumberLine[] {
   const { now } = input;
   const since = now.getTime() - 7 * DAY;
   const wa = input.chats.filter((c) => c.channel === "wa");
-  const week = wa.filter((c) => (c.at.chat?.getTime() ?? 0) >= since);
-  const rows = new Map(funnelTable(week).map((r) => [r.stage, r]));
-  const n = (s: ChatStage) => rows.get(s)?.n ?? 0;
   const lines: NumberLine[] = [];
-  const step = (key: string, label: string, k: number, of: number, meaning: string, bad: boolean, action: string, extra = ""): void => {
-    lines.push(
-      of === 0
-        ? { key, text: `${label}: no data yet`, meaning, action: null }
-        : { key, text: `${label}: ${k} of ${of} (${pct(k, of)})${extra}`, meaning, action: bad ? action : null },
-    );
-  };
 
-  lines.push({
-    key: "tenants",
-    text: `Real WhatsApp tenants: ${week.length}`,
-    meaning: "People who wrote to the line this week — not the team, not your contacts.",
-    action: null,
-  });
-  step("picked", "Shown → picked", n("pick"), n("homes"), "Of the tenants shown homes, how many chose one.", n("homes") > 0 && n("pick") / n("homes") < T.pickedMin, "Stock or price mismatch: look at what they asked for against the homes shown, and widen the stock.");
-
-  const yesWait = waitMs(week, "asked", "yes");
-  const slow = yesWait != null && yesWait > T.brokerHours * HOUR;
-  step("yes", "Picked → broker yes", n("yes"), n("pick"), "Brokers who said the home is free; the wait is the median answer time.", slow, `Brokers answer in over ${T.brokerHours} h: ask the next broker on the home sooner.`, yesWait != null ? ` · median ${hoursText(yesWait)}` : "");
-
-  step("booked", "Yes → viewing booked", n("booked"), n("yes"), "Tenants who got a viewing once the broker said yes.", n("yes") > 0 && n("booked") / n("yes") < T.yesToBookedMin, "Call the tenant: the line asks for a time and they go quiet.");
-  step("viewed", "Booked → viewed", n("viewed"), n("booked"), "Booked viewings that took place.", n("booked") > 0 && n("viewed") / n("booked") < T.bookedToViewedMin, "Confirm with the tenant and the broker the day before.");
-  step("signed", "Viewed → signed", n("signed"), n("viewed"), "Viewings that ended in a lease.", false, "");
-
-  const payWait = waitMs(week, "signed", "paid");
-  const payDays = payWait != null ? payWait / DAY : null;
-  step("paid", "Signed → paid", n("paid"), n("signed"), "Leases where the broker has paid Mkan's share; the wait is the median.", payDays != null && payDays > T.paidDays, `Chase the share: the broker has had over ${T.paidDays} days.`, payDays != null ? ` · median ${Math.round(payDays * 10) / 10} d` : "");
+  // The ladder (lib/monetize/ladder-pure.ts): people, picked, broker free, time named, booked, viewed, moved in,
+  // each one tenant x one home counted once; the worst stage carries the one action. The same function feeds
+  // /monetize, so the page and this message cannot disagree.
+  lines.push(...ladderLines(input.ladder ?? null));
 
   // Net per deal: the share minus what going cost (tripCost), over the deals paid this week, else all of them.
   const recent = input.paidDeals.filter((d) => d.paidAt && d.paidAt.getTime() >= since);
@@ -124,13 +89,6 @@ export function numbersLines(input: NumbersInput): NumberLine[] {
     });
   }
 
-  const paidTotal = input.paidDeals.length;
-  lines.push({
-    key: "paid-goal",
-    text: `Paid deals: ${paidTotal}/${T.paidGoal}`,
-    meaning: paidTotal < T.paidGoal ? "You stay in the loop on every deal until the 10th is paid; after that the feed is a digest." : "The 10 are paid: the feed is a digest now.",
-    action: null,
-  });
   lines.push({
     key: "quoting",
     text: `Chats quoting a K-code: ${input.quoting}`,
@@ -233,5 +191,5 @@ export function numbersMessage(lines: NumberLine[], title = "Numbers — the las
 export function numbersShort(lines: NumberLine[]): string {
   const get = (k: string) => lines.find((l) => l.key === k)?.text;
   const act = lines.find((l) => l.action);
-  return [get("tenants"), get("paid-goal")].filter(Boolean).join(" · ") + (act ? ` · act: ${act.action}` : "");
+  return [get("tenants"), get("free-goal")].filter(Boolean).join(" · ") + (act ? ` · act: ${act.action}` : "");
 }

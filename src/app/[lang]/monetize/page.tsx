@@ -47,6 +47,7 @@ export default async function MonetizePage({
   const heldIntros = canEdit ? await loadHeldIntros().catch(() => []) : [];
   const asks = canEdit ? await loadViewingAsks().catch(() => null) : null;
   const firstTen = canEdit ? await loadFirstTen().catch(() => null) : null;
+  const deploy = canEdit ? await (await import("@/lib/monetize/deploy")).loadDeployState().catch(() => null) : null;
   const momoMode = canEdit ? await (await import("@/lib/momo/share")).momoMode() : null;
   return (
     <MonetizeContent
@@ -61,6 +62,7 @@ export default async function MonetizePage({
       heldIntros={heldIntros}
       firstTen={firstTen}
       momoMode={momoMode}
+      deploy={deploy}
       payoutSet={!!process.env.MKAN_PAYOUT_MOMO?.trim()}
     />
   );
