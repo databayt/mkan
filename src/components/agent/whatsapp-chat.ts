@@ -29,7 +29,7 @@ import type { AgentMessage, AgentTaskView } from "./types";
 import { busyText, checkText, formatWhatsApp, homeMedia, isFresh, panelLocale, readPick, readRef, retryPlan, takenIn, wantsViewing, type CheckOutcome, type HomeMedia, type WaDict, type WaLang } from "./whatsapp-format";
 import { asksIfBot } from "./honesty-pure";
 import { askAroundText, botText, firstMessageKind, isBareYes, isThanks, lastAgent, MAX_HOMES, personAfterHello, asksForHome, readHomeRef, refSourceOf, shownHomes, thanksText, asksToTalk, talkText, whichOneText, withoutShareMarker, type RefSource } from "./whatsapp-format";
-import { afterHomesKind, chatText, helloText, unsureText, visitText } from "./whatsapp-format";
+import { afterHomesKind, chatText, helloText, notATenant, notTenantText, smallTalkText, unsureText, visitText } from "./whatsapp-format";
 import { hintsFromWords, resolveTikTokAd } from "./ad-match";
 import { notWithUsText } from "./ad-match-pure";
 import { acceptOffered, offerSlots } from "./viewing-loop";
@@ -350,6 +350,19 @@ export async function handleTenantWhatsApp(input: {
   if (hasLink) text = withoutTikTokLink(text) || (linkedHome ? `K${linkedHome}` : notOursArea ? `homes in ${notOursArea}` : text);
   // The conversational driver (driver.ts, MKAN_DRIVER=on): one Claude turn holds the chat. A web hand-off, a first
   // message that is not about a home and a driver that cannot run fall through to the Phase 1 path below, unchanged.
+  // Not a tenant (selling, offering services, a landlord with a home to rent out): one polite line, no budget question, no search.
+  // Not when homes were already shown to them: that is a tenant's chat.
+  const notTenant = !ref && !refHome && !(current && shownHomes(current.messages as unknown as AgentMessage[])) ? notATenant(text) : null;
+  if (notTenant) {
+    const line = notTenantText(lang, notTenant);
+    const lastSaid = current ? ([...(current.messages as unknown as AgentMessage[])].reverse().find((m) => m.role === "agent") ?? null) : null;
+    await noteHandoff(input.msgId, "not-a-tenant");
+    if (current) await stampSeen(current.id, input.msgId, 0);
+    // One polite line, once: a second message from the same seller is not answered again this week.
+    if ((lastSaid && (lastSaid as { text?: string }).text === line) || (!tiktok && (await saidHelloLately(digits)))) return { reply: null, why: "empty" };
+    await noteHello(digits);
+    return { reply: line, taskId: current?.id ?? null };
+  }
   const strangerLike = !current && !ref && !refHome && firstMessageKind(text) === "other";
   const offTopicLike = !!current && !ref && !refHome && personAfterHello(text, current.messages as unknown as AgentMessage[]);
   if (driverOn && !ref && (talkOn || meetsOn || (!strangerLike && !offTopicLike))) {
@@ -459,8 +472,10 @@ export async function handleTenantWhatsApp(input: {
       if (current) await stampSeen(current.id, input.msgId, 0);
       return { reply: helloText(lang), taskId: current?.id ?? null };
     }
-    await postSlackCard(`💬 ${who} wrote again, not about a home — the agent stayed quiet (it said who Mkan is this week); answer it yourself if it is for you:\n> ${text.slice(0, 300)}${known}`).catch(() => {});
-    return { reply: null, why: "empty" };
+    // Said who Mkan is this week: small talk still gets a short human line that steers to a home, never silence.
+    await postSlackCard(`💬 ${who} wrote again, not about a home — the agent answered with a short line; take over if it is for you:\n> ${text.slice(0, 300)}${known}`).catch(() => {});
+    if (current) await stampSeen(current.id, input.msgId, 0);
+    return { reply: smallTalkText(lang, text), taskId: current?.id ?? null };
   }
   // A thank-you after the homes went out gets a line back, not the same homes again (11-01: "Thank you" got six).
   if (current && !ref && !refHome && isThanks(text) && shownHomes(current.messages as unknown as AgentMessage[])) {

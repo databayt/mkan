@@ -33,7 +33,7 @@ import { proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
 import { phrase } from "./phrasebook-pure";
 import { dealLang, moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
 import { converse, type LoopResult } from "./driver-loop";
-import { slotOnAgreement, brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, driverEnabled, driverSystem, guardDriverText, guardNumbers, hasRealBrief, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
+import { slotOnAgreement, brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, driverEnabled, driverSystem, guardDriverText, guardNumbers, hasRealBrief, hasStatedNeed, matchFirst, budgetAsksIn, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { findChatMessages } from "@/lib/whatsapp/evolution";
 import { messageText } from "../../../scripts/wa/outbox-pure";
@@ -113,6 +113,22 @@ function chatLines(messages: AgentMessage[]): ChatLine[] {
     else if (m.kind === "followUp") say("(sent a short reply)");
   }
   return out;
+}
+
+/**
+ * The same person's earlier tasks (a chat that went quiet starts a new task): what Mkan said and what they wrote in the last
+ * three days, so "the budget is asked once" and "never the same question twice" hold across them, not per task.
+ */
+async function earlierChat(profileId: string, taskId: string): Promise<{ said: string[]; wrote: string[] }> {
+  const rows = await db.agentTask
+    .findMany({ where: { profileId, id: { not: taskId }, updatedAt: { gte: new Date(Date.now() - 3 * 86_400_000) } }, orderBy: { updatedAt: "desc" }, take: 5, select: { messages: true } })
+    .catch(() => []);
+  const said: string[] = [];
+  const wrote: string[] = [];
+  for (const r of rows) {
+    for (const l of chatLines((r.messages as unknown as AgentMessage[] | null) ?? [])) (l.who === "mkan" ? said : wrote).push(l.text);
+  }
+  return { said, wrote };
 }
 
 /** A budget stated in a message: a real monthly figure, never a phone number or a year. */
@@ -330,7 +346,10 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
   // No budget given and a code's home in play: similar means near ITS rent, never the tenant's budget.
   const near = !limit && t.refRent ? within.filter((s) => s.cost.period !== "month" || s.cost.headline <= t.refRent! * 1.25) : within;
   const pinned = t.pin ? near.find((s) => s.id === t.pin) : undefined;
-  const rest = confirmedFirst(near.filter((s) => s.id !== t.pin));
+  // What they asked for first (rooms, furnished, area), best-ranked and confirmed-free first within that.
+  const need = { bedrooms: t.requirements.bedrooms, furnished: t.requirements.furnished, district: t.requirements.district, neighbourhood: t.requirements.neighbourhood };
+  const fit = matchFirst(near.filter((s) => s.id !== t.pin), need);
+  const rest = fit.ordered;
   const ordered = pinned ? [pinned, ...rest] : rest;
   // Nothing at the price: the closest one or two above it, and how far above (lowBudgetPlan). Offered only from the
   // second "nothing at your price" on — the first is one honest line and one question (2026-11-29: …342 got seven).
@@ -377,6 +396,11 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
     ...(changed.length ? { brief_updated: changed } : {}),
     ...(unplaced ? { places_not_recognised: unplaced } : {}),
     candidates: candidateFacts([...t.pool.values()], t),
+    ...(hasStatedNeed(need) && t.pool.size
+      ? fit.exact
+        ? { matches_request: fit.matching.filter((s) => t.pool.has(s.id)).map((s) => s.id), note_match: "the candidates are best first: show the first of matches_request" }
+        : { no_exact_match: true, note_match: "nothing matches what they asked (rooms, furnished or area): offer the closest and say so plainly before anything else; never present it as what they asked for" }
+      : {}),
     ...(t.verified.size ? { brokers_asked_now: t.verified.size, say_briefly: "the candidates marked asking_now are being checked with their brokers: say so in one short line; the answer reaches the tenant here" } : {}),
     ...(relaxedKeys.length ? { widened: relaxedKeys, note: "These fit only after widening those details: say so plainly." } : {}),
     ...(nothing
@@ -765,7 +789,8 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       district: read.district,
     });
     const tenantMessages = [...before.filter((m) => m.role === "user").map((m) => (m as { text: string }).text), message.text];
-    const budgetKnown = !!t.requirements.maxPrice || tenantMessages.some((x) => statedBudget(x) != null);
+    const earlier = await earlierChat(t.profileId, taskId);
+    const budgetKnown = !!t.requirements.maxPrice || [...tenantMessages, ...earlier.wrote].some((x) => statedBudget(x) != null);
     // A message with no language in it ("1", "ok", a code) keeps the language of the last one that had some.
     const basisText = !isLanguageNeutral(message.text) ? message.text : [...tenantMessages].reverse().find((x) => !isLanguageNeutral(x)) ?? message.text;
     const viewingAsk = await readViewingAsk(phone).catch(() => null);
@@ -774,7 +799,8 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     const chat = mergeHumanLines(chatLines(before), humans);
     const lastBot = [...before].reverse().find((m) => m.role === "agent");
     const humanInChat = humans.length > 0 && humans[humans.length - 1]!.at > (lastBot ? Date.parse(lastBot.at) || 0 : 0);
-    const said = chat.filter((l) => l.who === "mkan" && !l.text.startsWith("(")).map((l) => l.text);
+    const said = [...earlier.said.filter((x) => !x.startsWith("(")), ...chat.filter((l) => l.who === "mkan" && !l.text.startsWith("(")).map((l) => l.text)];
+    const budgetAsked = budgetAsksIn([...earlier.said, ...chat.filter((l) => l.who === "mkan").map((l) => l.text)]);
     const state: DriverState = {
       now: new Date(Date.now() + 2 * 3_600_000).toISOString().replace("T", " ").slice(0, 16) + " (Kigali)",
       brief: briefView(t.requirements),
@@ -785,7 +811,12 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       replyLanguage: replyLanguageOf(basisText, lang),
       firstTurn: !before.some((m) => m.role === "user"),
       ...(assumed ? { assumed: { ...assumed } } : {}),
-      suggestedAsk: t.pick || t.shown.length ? null : clarifyTurn(t.requirements, assumed, lang),
+      budgetAsked,
+      suggestedAsk: t.pick || t.shown.length ? null : (() => {
+        const ask = clarifyTurn(t.requirements, assumed, lang);
+        // The budget is asked once: after that nothing suggests asking it, and the model shows a home instead.
+        return ask && ask.field === "budget" && budgetAsked >= 1 ? null : ask;
+      })(),
       pick: t.pick ? { number: t.pick.number, id: t.pick.id, title: t.pick.title, how: t.pick.how, sure: t.pick.sure } : null,
       ...(humanInChat ? { humanInChat } : {}),
       refHome: input.refHome ? { code: `K${input.refHome.id}`, found: true, ...(input.refHome.taken ? { taken: true } : {}) } : readHomeRef(message.text) ? { code: `K${readHomeRef(message.text)}`, found: false } : null,
@@ -797,6 +828,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
         tenantText: message.text,
         anyConfirmed: t.shown.some((s) => s.availability === "confirmed") || t.checks.some((c) => c.outcome === "confirmed"),
         budgetKnown: budgetKnown || !!t.requirements.maxPrice,
+        budgetAsked,
         replyLanguage: state.replyLanguage,
         firstTurn: state.firstTurn,
         said,

@@ -45,10 +45,9 @@ describe("one guess and ONE question", () => {
     const { requirements, assumed } = carryOverBrief(req(), { district: "KICUKIRO", bedrooms: 2, rent: 300_000 });
     const t = clarifyTurn(requirements, assumed, "en")!;
     expect(t.field).toBe("budget");
-    expect(t.text).toBe("Sounds like a 2-bed in Kicukiro — 260K, 310K or 350K a month?");
+    expect(t.text).toBe("Sounds like a 2-bed in Kicukiro. What's your budget roughly each month?");
     expect(questionCount(t.text)).toBe(1);
-    expect(t.options.length).toBeGreaterThanOrEqual(2);
-    expect(t.options.length).toBeLessThanOrEqual(3);
+    expect(t.options).toEqual([]); // the budget is never a menu of figures
   });
   it("leads the area options with the pinned district, and guesses the rent when asking about something else", () => {
     expect(askOptions("area", req(), { from: "pinned-home", district: "KICUKIRO" }, "en")[0]).toBe("Kicukiro");
@@ -59,7 +58,7 @@ describe("one guess and ONE question", () => {
     expect(t.text.endsWith("Gasabo, Kicukiro or Nyarugenge?")).toBe(true);
   });
   it("asks plainly when nothing is known, in the person's language", () => {
-    expect(clarifyTurn(req(), null, "en")!.text).toBe("150K, 330K or 500K a month?");
+    expect(clarifyTurn(req(), null, "en")!.text).toBe("What's your budget roughly each month?");
     const ar = clarifyTurn(req({ maxPrice: 300_000 }), null, "ar")!;
     expect(ar.text).toMatch(/[؀-ۿ]/);
     expect(ar.text.endsWith("؟")).toBe(true);

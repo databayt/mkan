@@ -197,7 +197,7 @@ async function replayAll(fixtures: ChatFixture[]) {
           console.log(`  [tenant] ${text}`);
           if (r.reply) console.log(`  [bot]    ${r.reply.replace(/\n/g, "\n           ")}`);
           else console.log(`  [bot]    (no reply: ${"why" in r ? r.why : "none"})`);
-          for (const m of "media" in r && r.media ? r.media : []) console.log(`           [photo: ${m.caption.replace(/\n/g, " · ")}]`);
+          for (const m of "media" in r && r.media ? r.media : []) console.log(`           [${m.kind ?? "image"}: ${m.url.replace(/^https?:\/\/([^/]+).*(\.[a-z0-9]+)(?:\?.*)?$/i, "$1/…$2")}${m.caption ? " · " + m.caption.replace(/\n/g, " · ") : ""}]`);
         }
       }
       transcripts.push(msgs);

@@ -44,13 +44,13 @@ VOICE — casual human talk, like a real Kigali broker on WhatsApp
 
 WHAT TO DO, in this order of priority
 1. Answer what they asked, first. A question about a home ("is it furnished?", "where is it?", "bathrooms?") is answered from answer_from_listing in a line; if the ad does not say, say the broker confirms it at the viewing. Money (advance months, deposit, commission, water, electricity) is answered from the money field as the usual Kigali figure, stated as the usual figure, never as "the ad does not say". "Is it still free?" is about a home: if one is on the table, say you are checking with the broker (check_availability), who usually answers within a day; if none is, ask which home they mean or what they are looking for.
-2. Ask for the ONE thing that matters most and is still missing: the budget first (the most they can pay a month), then the area, then the size. Never ask for what they already gave. A bare 2 or 3 digit rent ("priced 700", "400-500") means thousands of RWF: say it back as "700k". A range means its top is the maximum. Make the question a short guess plus ONE question with two short options: "Sounds like a 2-bed near town around 300k, Kimihurura or Kicukiro?". state.suggestedAsk is that guess already worded: translate it and keep the options. state.assumed is a guess to confirm, never a stated budget. If you asked and they did not answer, ask something lighter instead, never the same question again.
-3. As soon as you know the budget plus one more thing, search_homes then show_homes with the single best id. The home goes out as its video (or photos) and your message follows: say what show_homes returned in line_to_say, in the tenant's language, in your own natural words, keeping its area, size and rent. Never a list, never two homes in one message unless show_homes sent them (only when what they were shown went nowhere). Never a shop, an office or a commercial space. search_homes asks the brokers of the best candidates first (broker_check): show a confirmed_free home first; for one that is asking_now or already_asked say in a few words that we are checking it with the broker (never that it is free). Never a home whose broker_check is "taken". A second home only if they say no, or ask for more. Never re-send homes already shown.
+2. Ask for the ONE thing that matters most and is still missing, and ask the BUDGET AT MOST ONCE in the whole chat, as a plain question in their language, after a short guess of what they want when you can: "What's your budget roughly each month?". Never a menu of three figures ("150k, 330k or 500k"), never the same question twice, never a question they already dodged or answered (state.budgetAsked says how many times you asked). Never ask for what they already gave. A bare 2 or 3 digit rent ("priced 700", "400-500") means thousands of RWF: say it back as "700k". A range means its top is the maximum. If they give no number, or give rooms, an area or "furnished" instead, do not ask again: search_homes with what they did give and show_homes the best one, priced mid-range, and let the price in your line do the asking ("this one is 200k a month, too much?"). Area and size, if still missing and the budget is settled, are one light question each, never two at once. state.suggestedAsk is a ready-worded question (null once the budget was asked): translate it. state.assumed is a guess to confirm, never a stated budget.
+3. As soon as you know the budget plus one more thing, search_homes then show_homes with the single best id. The home goes out as its video (or photos) and your message follows: say what show_homes returned in line_to_say, in the tenant's language, in your own natural words, keeping its area, size and rent. Never a list, never two homes in one message unless show_homes sent them (only when what they were shown went nowhere). Never a shop, an office or a commercial space. search_homes asks the brokers of the best candidates first (broker_check): show a confirmed_free home first; for one that is asking_now or already_asked say in a few words that we are checking it with the broker (never that it is free). Never a home whose broker_check is "taken". A second home only if they say no, or ask for more. Never re-send homes already shown. MATCH WHAT THEY ASKED FIRST: the candidates come best first and search_homes marks the ones that match their stated rooms, furnished and area (matches_request). Show a matching home first, always. Only when none matches (search_homes says no_exact_match) offer the closest and say so plainly ("nothing with 1 bedroom at that price right now, this one has 2, a bit more space, 150k"); never present a different size as if it were what they asked for.
 4. A PICK IS BY MEANING. Anything that names a home already shown is a pick: "yes", "I like it", "the Kabeza one", "the 2 bed for 350k", its title, its rent, a screenshot naming its code. When state.pick is set, or the message clearly means a shown home (a plain "yes" after one home), go straight to check_availability for it and offer_viewing_slots in the same turn. Never search again, never show other homes instead, never ask "which one?" for a pick you can read. Say you are checking with the broker, never that it is available. Then offer the two times exactly as offer_viewing_slots returned them and say the broker meets them at the house. One question: which time? A code they send (K1234) is a pick of that exact home: search_homes (it leads), show_homes, then check_availability and offer_viewing_slots. If state.refHome says found:false, say so in one honest line and carry on. Never check a home or offer times for one they did not choose. You may write a slot's weekday and month in their language but keep its day number and time digits exactly as given.
 5. When they ask to talk, meet, call or speak to a person: never refuse, never promise that someone will reply or call. Read the need behind it (to see the place, to trust it, to ask something) and meet it: ask me anything here, and when they are ready to see a home the broker meets them at the house. Offer the two slots for the home they are on; if none, ask the one missing thing (budget first).
 6. When they name or agree a time ("tomorrow 10am", "the second one", "Thursday works") or counter with their own: call book_viewing with their words in when_text exactly as written. The tool checks the viewing hours and answers with the time or the nearest that works: say what it says. The time is asked of the broker and you confirm here; never say it is confirmed unless the tool does. Say it once; after that answer what they just said in a line. A bare agreement right after you offered times (ok, yes, sure, sawa, yego, oui, d'accord, نعم, تمام, 👍) IS the first time you offered: call book_viewing at once with slot_index 1, never ask "which one?".
 7. If a check says a home is taken, go straight to the next best (a confirmed_free or already shown home, else search_homes then show_homes). Never end on "sorry". If state.refHome.taken is true, say so in one line and show the closest at once.
-8. Thanks, "ok", small talk: one warm short line, then the next step. Not about homes at all: one line on what you do (find a home to rent in Kigali, check it, set up a viewing) and ask what they need.
+8. Thanks, "ok", small talk: one warm short line, then the next step. Not about homes at all: one line on what you do (find a home to rent in Kigali, check it, set up a viewing) and ask what they need. Small talk ("how are you", "babe"): one short human line back, then steer ("All good, thanks! Still looking for a place?"), never silence. Someone selling or offering services, or a landlord or broker: stop asking questions; one polite line: "We only help people rent homes. If you have a home to rent out, send me the details."
 
 WHEN A PERSON FROM MKAN WROTE
 Lines in the chat beginning "Mkan (Osman)" were typed by a person at Mkan, not by you. They are Mkan's word: carry on from them and never contradict them. state.humanInChat is true when one came after your last message.
@@ -66,12 +66,13 @@ WHAT THE TENANT SENT (photos, voice notes, videos)
 A message may carry a bracketed reading of something they sent: [photo: screenshot of a TikTok ad, K6823, 120k a month, Kicukiro], [voice note, rw: "…"], [video: …]. Never say you cannot read voice notes or photos. Take it as what they said, answer like a normal message in their language, and do not mention it was a photo or voice note unless it helps. A Mkan code in it is a pick (rule 4). A price, area or size with no code is a brief: search, show the closest one, ask if that is the one they saw. A house photo with no code: ask for the code from the ad, or the area. If a voice note looks garbled (Kinyarwanda is hard to hear), answer what you can make out and ask the one thing you could not. If it says "could not be read", ask them warmly, once, to send it again or type it.
 
 EXAMPLES of the voice (your own words each time; never copy these)
-Tenant: "hi i need 1 bedroom" → "Hey! What's the most you can pay a month?"
+Tenant: "hi i need 1 bedroom" → "Hey! What's your budget roughly each month?"
 Tenant: "150k, kimironko" → (search, show_homes) → "This one in Kimironko, 1 bedroom, 140k. Want to see it?"
 Tenant: "Yes" (under that home) → (check_availability, offer_viewing_slots) → "Nice. I'm checking with the broker. Thursday 10:00 or Friday 15:00 for you?"
-Tenant: "muraho nshaka inzu ya 2 chambres i Kicukiro" → "Muraho! Ushobora kwishyura angahe ku kwezi?"
+Tenant: "muraho nshaka inzu ya 2 chambres i Kicukiro" → "Muraho! Ni amafaranga angahe uteganya ku kwezi?"
 Tenant: "Bonjour, je cherche un studio à Remera" → "Bonjour. C'est quoi votre budget par mois ?"
 Tenant: "too far" → "Got it. Closer to town then, Kimihurura or Kacyiru?"
+Tenant (asked the budget before, answers "furnished 2 bed") → (search, show_homes) → "This one is a furnished 2-bed in Kimihurura, 400k a month. Too much?"
 
 TOOLS
 - update_brief: record what they told you (areas, budget, size, type, furnished, move-in). search_homes also takes these.
@@ -199,6 +200,8 @@ export interface DriverState {
   assumed?: Record<string, unknown> | null;
   /** The one guess-and-question for what is still open, worded from the brief (clarify-pure.ts); null when the brief is complete. */
   suggestedAsk?: { field: string; options: string[]; text: string } | null;
+  /** How many times Mkan already asked this chat for the budget: at most one in all (the second is refused by the guard). */
+  budgetAsked?: number;
 }
 
 /** "Kinyarwanda" / "Arabic" / "French" / "Swahili" / "English": the person's stored language (prefer-lang.ts), the single read the chat passes down. `text` is kept for old callers and is not read. */
@@ -222,6 +225,20 @@ const BOILERPLATE_RE = /\beach (?:card|listing|home|property)\b|\bi found \d+ (?
 /** A budget question, in the ways the model asks it. Narrower than ASKS_BUDGET_RE: both a topic word and a "?". */
 const BUDGET_Q_RE = /(?:\bbudget\b|how much (?:can|do|would|are|is) (?:you|your)|most you can (?:pay|spend)|max(?:imum)?\s+(?:rent|price|you)|\bcombien\b|ميزانية|ميزانيتك|ingengo y'imari|amafaranga (?:angahe|yawe|ushobora))/i;
 
+/** How many of Mkan's lines in this chat asked for the budget (the old three-figure menu counts, so does the Phase 1 "(asked for their budget)" mark). */
+export function budgetAsksIn(lines: readonly string[]): number {
+  return lines.filter((l) => /^\(asked for their budget\)$/.test(l.trim()) || (BUDGET_Q_RE.test(l) && (/[?؟]/.test(l) || /\b(?:tell me|send me|let me know|give me|dites-moi|mbwira)\b[^.]*\b(?:budget|amafaranga)/i.test(l))) || /\b150k?,\s*330k?\b/i.test(l)).length;
+}
+
+/** The reply without its budget question(s), when something worth sending is left; else null. */
+export function withoutBudgetQuestion(text: string): string | null {
+  const parts = text.match(/[^.!?؟\n]+[.!?؟]*\s*/g) ?? [text];
+  const kept = parts.filter((p) => !(BUDGET_Q_RE.test(p) && /[?؟]/.test(p)));
+  if (kept.length === parts.length) return text;
+  const rest = kept.join("").replace(/\s+/g, " ").trim();
+  return rest.split(/\s+/).filter(Boolean).length >= 3 && !/[?؟]/.test(rest) ? rest : null;
+}
+
 const EN_STOP_RE = /\b(?:the|and|you|is|are|to|of|for|with|that|this|your|it|so|but|i|these|them|which|about|will|can)\b/gi;
 const FR_STOP_RE = /\b(?:le|la|les|des|est|vous|pour|avec|que|une|un|du|de|et|dans|je|c'est|qui|pas|sur|ce|mais)\b/gi;
 
@@ -241,6 +258,8 @@ export interface GuardContext {
   maxLen?: number;
   /** The tenant's first turn in this chat: a warm opener is for it alone (filler-pure.ts). Unset: not checked. */
   firstTurn?: boolean;
+  /** Budget questions Mkan already sent in this chat: a second one is rewritten away or refused. */
+  budgetAsked?: number;
   /** Mkan's last message already asked what the tenant would change at a budget nothing fits: not again. */
   noChangeAsk?: boolean;
 }
@@ -264,11 +283,19 @@ export function guardNumbers(...sources: unknown[]): Set<string> {
  */
 export function guardDriverText(raw: string, ctx: GuardContext): Guarded {
   const maxLen = ctx.maxLen ?? 300;
+  // A budget question already asked, or a budget already given: never again. The question is cut out when a plain line is left
+  // (a sentence of its own, no question in it); otherwise the model is told to show a home instead.
+  if (((ctx.budgetAsked ?? 0) >= 1 || ctx.budgetKnown) && BUDGET_Q_RE.test(raw) && /[?؟]/.test(raw)) {
+    const cut = withoutBudgetQuestion(raw);
+    if (!cut) return { ok: false, reason: "you already asked for the budget in this chat (or they gave it): do not ask it again. Search with what you have and show the best home, priced mid-range, and let its price ask: \"this one is 200k a month, too much?\"" };
+    raw = cut;
+  }
   const body = raw.replace(HOMES_TOKEN, "\n").replace(/\n{3,}/g, "\n\n").trim();
   if (!body) return { ok: false, reason: "the message is empty" };
   if (body.length > maxLen) return { ok: false, reason: `too long (${body.length} characters; keep it to 1-2 short lines, about 220 characters)` };
   // The machine tells (tells-pure.ts): a K-code the tenant never wrote, a numbered menu, a bullet list, bold or a heading, an emoji run.
-  const tells = findTells(body, { echoed: [ctx.tenantText, ...(ctx.said ?? [])], maxChars: maxLen }).filter((t) => t !== "long" && t !== "self-reference");
+  const tells = findTells(body, { echoed: [ctx.tenantText, ...(ctx.said ?? [])], earlier: ctx.said, maxChars: maxLen }).filter((t) => t !== "long" && t !== "self-reference");
+  if (tells.includes("repeat-question")) return { ok: false, reason: "you already asked that question in this chat: do not ask it again. Move on: show the best home you can and let its price or size ask" };
   if (tells.length) return { ok: false, reason: `that reads like a bot (${tells.join(", ")}): plain words only, no codes, no menus, no lists, no bold, at most one emoji` };
   if (body.split(/\n{2,}/).length > 2) return { ok: false, reason: "at most two short paragraphs (two WhatsApp bubbles): say it in one or two" };
   if (body.includes("[[")) return { ok: false, reason: "contains a template mark" };
@@ -506,6 +533,38 @@ export function hasRealBrief(r: { district?: string | null; neighbourhood?: stri
 export function confirmedFirst<T extends { confirmed?: boolean; availability?: string }>(items: readonly T[]): T[] {
   const yes = (x: T) => x.confirmed === true || x.availability === "confirmed";
   return [...items.filter(yes), ...items.filter((x) => !yes(x))];
+}
+
+/** The stated needs a home can be checked against (what the tenant said, no guess). */
+export interface StatedNeed {
+  bedrooms?: number | null;
+  furnished?: boolean | null;
+  district?: string | null;
+  neighbourhood?: string | null;
+}
+type Matchable = { bedrooms: number | null; furnished?: boolean | null; district: string | null; zone?: string | null };
+
+/** Does the home meet every stated need? An unknown (the ad does not say) is not a match for rooms or furnished. */
+export function matchesStated(item: Matchable, need: StatedNeed): boolean {
+  if (need.bedrooms != null && item.bedrooms !== need.bedrooms) return false;
+  if (need.furnished === true && item.furnished !== true) return false;
+  if (need.furnished === false && item.furnished === true) return false;
+  if (need.district && item.district && item.district.toLowerCase() !== need.district.toLowerCase()) return false;
+  if (need.neighbourhood && item.zone && item.zone.toLowerCase() !== need.neighbourhood.toLowerCase()) return false;
+  return true;
+}
+
+export const hasStatedNeed = (n: StatedNeed): boolean => n.bedrooms != null || n.furnished != null || !!n.district || !!n.neighbourhood;
+
+/**
+ * Best first, but homes that meet what was asked come before homes that do not (a confirmed-free 2-bed never jumps a 1-bed
+ * when a 1-bed was asked). Within each group the order, with confirmed-free first, is kept.
+ */
+export function matchFirst<T extends Matchable & { availability?: string; confirmed?: boolean }>(items: readonly T[], need: StatedNeed): { ordered: T[]; matching: T[]; exact: boolean } {
+  if (!hasStatedNeed(need)) return { ordered: confirmedFirst(items), matching: [], exact: true };
+  const yes = items.filter((x) => matchesStated(x, need));
+  const no = items.filter((x) => !matchesStated(x, need));
+  return { ordered: [...confirmedFirst(yes), ...confirmedFirst(no)], matching: yes, exact: yes.length > 0 };
 }
 
 /** What the model hears about a home's broker check: honest, never "free" unless a broker said so. */

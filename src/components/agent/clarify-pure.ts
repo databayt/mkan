@@ -44,7 +44,14 @@ const SIZE = (n: number, lang: Lang): string => {
 const IN = (place: string, lang: Lang) => ({ en: `in ${place}`, rw: `i ${place}`, fr: `à ${place}`, sw: `${place}`, ar: `في ${place}` })[lang];
 const AROUND = (band: number, lang: Lang) => ({ en: `around ${k(band)}`, rw: `hafi ya ${k(band)}`, fr: `autour de ${k(band)}`, sw: `karibu ${k(band)}`, ar: `بحدود ${k(band)}` })[lang];
 const SOUNDS: Record<Lang, string> = { en: "Sounds like", rw: "Ndabona ushaka", fr: "On dirait", sw: "Inaonekana unataka", ar: "يبدو أنك تريد" };
-const PER_MONTH: Record<Lang, string> = { en: "a month", rw: "ku kwezi", fr: "par mois", sw: "kwa mwezi", ar: "في الشهر" };
+/** The budget question, plain (Track E fix round): never a three-figure menu. The price in the home's line does the rest. */
+export const BUDGET_PLAIN: Record<Lang, string> = {
+  en: "What's your budget roughly each month",
+  rw: "Ni amafaranga angahe uteganya ku kwezi, mu by'ukuri",
+  fr: "C'est quoi votre budget à peu près par mois",
+  sw: "Bajeti yako ni takriban kiasi gani kwa mwezi",
+  ar: "كم ميزانيتك تقريباً في الشهر",
+};
 const Q: Record<Exclude<AskField, "budget">, Record<Lang, string>> = {
   area: { en: "which area", rw: "ni muuhe karere", fr: "quel quartier", sw: "eneo gani", ar: "أي منطقة" },
   size: { en: "how many bedrooms", rw: "ibyumba bingahe", fr: "combien de chambres", sw: "vyumba vingapi", ar: "كم غرفة" },
@@ -103,13 +110,13 @@ export interface AskTurn {
 export function clarifyTurn(r: Requirements, assumed: Assumed | null, lang: Lang): AskTurn | null {
   const field = nextAskField(r);
   if (!field) return null;
-  const options = askOptions(field, r, assumed, lang);
+  const options = field === "budget" ? [] : askOptions(field, r, assumed, lang);
   const guess = guessBits(r, assumed, field, lang);
   const question =
     field === "budget"
-      ? `${list(options, lang)} ${PER_MONTH[lang]}`
+      ? BUDGET_PLAIN[lang]
       : `${Q[field][lang]}: ${list(options, lang)}`;
   const mark = lang === "ar" ? "؟" : "?";
-  const text = guess ? `${SOUNDS[lang]} ${guess} — ${question}${mark}` : `${question[0]!.toUpperCase()}${question.slice(1)}${mark}`;
+  const text = guess ? (field === "budget" ? `${SOUNDS[lang]} ${guess}. ${question}${mark}` : `${SOUNDS[lang]} ${guess} — ${question}${mark}`) : `${question[0]!.toUpperCase()}${question.slice(1)}${mark}`;
   return { field, options, guess, text };
 }

@@ -27,11 +27,31 @@ export function emojiCount(text: string): number {
 export interface TellsOpts {
   /** What the other side wrote: a K-code they used may be echoed back. */
   echoed?: readonly string[];
+  /** Everything this side already sent in the chat: a question asked again is a tell ("repeat-question"). */
+  earlier?: readonly string[];
   /** Override the length cap (a deal sheet, a first broker introduction). */
   maxChars?: number;
 }
 
 const kCodes = (text: string): string[] => [...text.matchAll(K_CODE)].map((m) => m[1]!);
+
+const questionsOf = (text: string): string[] =>
+  (text.replace(/https?:\/\/\S+/g, " ").match(/[^.!?؟\n]+[?؟]/g) ?? []).map((q) => q.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim()).filter((q) => q.split(" ").length >= 3);
+
+/** The same question again, word for word or nearly (80% of its words): asked twice in one chat. */
+export function repeatsQuestion(text: string, earlier: readonly string[]): boolean {
+  const mine = questionsOf(text);
+  if (!mine.length) return false;
+  const before = earlier.flatMap(questionsOf);
+  return mine.some((q) => {
+    const a = new Set(q.split(" "));
+    return before.some((b) => {
+      const c = new Set(b.split(" "));
+      const both = [...a].filter((w) => c.has(w)).length;
+      return both / Math.max(a.size, c.size) >= 0.8;
+    });
+  });
+}
 
 /** Every tell in `text`, by name; empty means it reads like a person. */
 export function findTells(text: string, opts: TellsOpts = {}): string[] {
@@ -45,6 +65,7 @@ export function findTells(text: string, opts: TellsOpts = {}): string[] {
   if (text.length > (opts.maxChars ?? MAX_CHARS)) tells.push("long");
   if (SELF.test(text)) tells.push("self-reference");
   if (FILLER_OPENERS.test(text)) tells.push("filler");
+  if (opts.earlier?.length && repeatsQuestion(text, opts.earlier)) tells.push("repeat-question");
   return tells;
 }
 

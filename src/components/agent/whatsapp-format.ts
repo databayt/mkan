@@ -926,14 +926,60 @@ export function videoNotFoundText(lang: WaLang): string {
 
 /**
  * A first message that is neither about a home nor a hello, from a number that is not on Abdout's own list:
- * one line saying who this is, once a week per number (whatsapp-chat.ts). It was silence and a #mkan card.
+ * one short line saying who this is and steering to a home (Track E fix round: it read like a form letter).
  */
 export function helloText(lang: WaLang): string {
-  if (lang === "fr") return "Bonjour, c'est Mkan. Nous aidons les gens à trouver un logement à louer à Kigali. Si vous en cherchez un, dites-moi le quartier, le nombre de chambres et votre budget.";
-  if (lang === "sw") return "Habari, ni Mkan. Tunawasaidia watu kupata nyumba ya kupanga Kigali. Ukiwa unatafuta, niambie eneo, idadi ya vyumba na bajeti yako.";
-  if (lang === "ar") return "مرحباً، معك مكان. نساعد الناس في إيجاد منزل للإيجار في كيغالي. إن كنت تبحث عن منزل، أخبرني بالمنطقة وعدد الغرف والميزانية.";
-  if (lang === "rw") return "Muraho, ni Mkan. Dufasha abantu kubona inzu yo gukodesha i Kigali. Niba ushaka inzu, mbwira agace, umubare w'ibyumba n'amafaranga ufite.";
-  return "Hi, this is Mkan. We help people find a home to rent in Kigali. If you're looking for one, tell me the area, the number of bedrooms and your budget.";
+  if (lang === "fr") return "Bonjour, c'est Mkan. On aide les gens à trouver un logement à louer à Kigali. Vous en cherchez un ?";
+  if (lang === "sw") return "Habari, ni Mkan. Tunasaidia watu kupata nyumba ya kupanga Kigali. Unatafuta nyumba?";
+  if (lang === "ar") return "مرحباً، معك مكان. نساعد الناس في إيجاد منزل للإيجار في كيغالي. هل تبحث عن منزل؟";
+  if (lang === "rw") return "Muraho, ni Mkan. Dufasha abantu kubona inzu yo gukodesha i Kigali. Waba ushaka inzu?";
+  return "Hi, it's Mkan. We help people rent a home in Kigali. Looking for a place?";
+}
+
+const SMALL_TALK: Record<WaLang, string[]> = {
+  en: ["All good, thanks! Still looking for a place?", "Doing well, thanks. Are you looking for a home in Kigali?", "Fine, thank you! Need a place to rent?"],
+  fr: ["Ça va bien, merci ! Vous cherchez toujours un logement ?", "Tout va bien, merci. Vous cherchez un logement à Kigali ?", "Très bien, merci ! Un logement à louer ?"],
+  rw: ["Ni byiza, murakoze! Ukiri gushaka inzu?", "Meze neza, murakoze. Ushaka inzu i Kigali?", "Ni byiza! Ukeneye inzu yo gukodesha?"],
+  sw: ["Salama, asante! Bado unatafuta nyumba?", "Niko vizuri, asante. Unatafuta nyumba Kigali?", "Nzuri! Unahitaji nyumba ya kupanga?"],
+  ar: ["بخير، شكراً! ما زلت تبحث عن منزل؟", "الحمد لله، شكراً. هل تبحث عن منزل في كيغالي؟", "بخير! هل تحتاج منزلاً للإيجار؟"],
+};
+
+/** A short human reply to small talk ("Babe", "How are you"), steering to a home. Never silence; varied by what they wrote. */
+export function smallTalkText(lang: WaLang, seed: string): string {
+  const list = SMALL_TALK[lang] ?? SMALL_TALK.en;
+  let h = 0;
+  for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return list[h % list.length]!;
+}
+
+/**
+ * Someone who is not a tenant: selling something, offering services or materials, or a landlord or broker with a home to
+ * rent out. Matched on the words; a tenant who names a home need is never caught (the tenant words win).
+ */
+const OFFERS_RE = /\b(?:we (?:sell|supply|provide|deliver)|i (?:sell|supply)|our (?:company|products?|services?|shop|store)|for sale|building materials?|house materials?|construction materials?|cement|roofing|paint(?:ing)? services?|sponsor|advert(?:ising)?|crypto|forex)\b/i;
+const HAS_HOME_RE = /\b(?:i (?:have|own)|we (?:have|own)|my|our)\b[^.?!]{0,40}\b(?:house|home|apartment|flat|room|studio)s?\b[^.?!]{0,40}\b(?:for rent|to rent|to let|rent out|for lease|available)\b|\bi(?:'m| am) (?:a |an )?(?:broker|landlord|agent|house owner|property (?:owner|manager))\b|\blist (?:my|a) (?:house|home|property)\b|\bmy (?:house|home|apartment) is (?:for rent|available)\b/i;
+const WANTS_HOME_RE = /\b(?:looking for|i need|i want|need a|want a|ndashaka|nshaka|cherche|je veux)\b/i;
+
+export function notATenant(text: string): "seller" | "landlord" | null {
+  if (HAS_HOME_RE.test(text)) return "landlord";
+  if (OFFERS_RE.test(text) && !WANTS_HOME_RE.test(text)) return "seller";
+  return null;
+}
+
+/** One polite line for a non-tenant: no budget question, no search. */
+export function notTenantText(lang: WaLang, kind: "seller" | "landlord"): string {
+  if (kind === "landlord") {
+    if (lang === "fr") return "Nous aidons seulement les gens à louer un logement. Si vous avez un logement à louer, envoyez-moi les détails.";
+    if (lang === "rw") return "Dufasha gusa abantu gukodesha inzu. Niba ufite inzu ikodeshwa, nyoherereza ibisobanuro.";
+    if (lang === "sw") return "Tunasaidia watu kupanga nyumba tu. Ukiwa na nyumba ya kupangisha, nitumie maelezo.";
+    if (lang === "ar") return "نحن نساعد الناس في استئجار المنازل فقط. إن كان لديك منزل للإيجار، أرسل لي التفاصيل.";
+    return "We only help people rent homes. If you have a home to rent out, send me the details.";
+  }
+  if (lang === "fr") return "Merci, mais nous aidons seulement les gens à louer un logement, donc je ne peux pas vous aider pour ça.";
+  if (lang === "rw") return "Murakoze, ariko dufasha gusa abantu gukodesha inzu, ntabwo nabafasha kuri ibyo.";
+  if (lang === "sw") return "Asante, lakini tunasaidia watu kupanga nyumba tu, kwa hilo siwezi kusaidia.";
+  if (lang === "ar") return "شكراً، لكننا نساعد الناس في استئجار المنازل فقط، لذا لا أستطيع المساعدة في ذلك.";
+  return "Thanks, but we only help people rent homes, so I can't help with that.";
 }
 
 /**
