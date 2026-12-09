@@ -123,16 +123,15 @@ describe("the ask: the tenant's need in the broker's language, budget only from 
     const fr = availabilityMessage(homes, "a", { introduce: false, lang: "FR", need: n, slots });
     const rw = availabilityMessage(homes, "a", { introduce: false, lang: "RW", need: n, slots });
     for (const t of [en, fr, rw]) {
-      expect(t).toContain(link);
+      expect(t).not.toContain(link); // one home is named in words; no link to tap (2026-12-09)
       expect(t).toMatch(/150k|150,000/);
-      expect(t.split(link)).toHaveLength(2);
       expect(t).not.toMatch(/tiktok/i);
     }
     expect(en).toMatch(/2-bedroom apartment in Remera, up to 150k/);
     expect(en).toMatch(/Mon 23 Nov, 09:00 or Tue 24 Nov, 09:00/);
     expect(fr).toMatch(/un appartement de 2 chambres à Remera, jusqu'à 150k/);
     expect(fr).toMatch(/[Ll]e Mon 23 Nov, 09:00 ou le Tue 24 Nov, 09:00/);
-    expect(rw).toMatch(/Ashaka: .*i Remera, kugeza RWF 150,000 ku kwezi/);
+    expect(rw).toMatch(/i Remera, kugeza RWF 150,000 ku kwezi/);
     expect(rw).toMatch(/Mbere 23 Nov, 09:00 cyangwa Kabiri 24 Nov, 09:00/);
     expect(fr).not.toMatch(/Hi |Muraho/);
     expect(rw).not.toMatch(/Hi |Bonjour/);

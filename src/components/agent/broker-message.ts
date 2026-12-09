@@ -189,39 +189,44 @@ export function needLines(r: Requirements): NeedLines {
 /** One opener per variant: the tag is what the ask must not repeat to the same broker, whole sentences included. */
 interface AskCtx {
   hi: string;
+  /** How the broker knows the home: "your 3-bed in Kagarama", or several. Plain words, no link. */
+  ref: string;
+  /** Only for several homes at once (a bare yes is ambiguous): the pages, one per line. */
   link: string;
   need: string;
   many: boolean;
   /** "Mon 23 Nov, 09:00 or Tue 24 Nov, 09:00" in this language's joiner; empty without a free time. */
   slots: string;
-  menu: string;
 }
 interface AskVariant {
   tag: string;
   text: (c: AskCtx) => string;
 }
-const nl = (s: string) => (s ? `\n${s}` : "");
+const nl = (s: string) => (s ? ` ${s}` : "");
+const linkTail = (c: AskCtx) => (c.many && c.link ? `\n${c.link}` : "");
 
-const EN_FREE = (c: AskCtx) => (c.many ? "Are any of them still free?" : "Is it still free?");
+// Broker to broker (Track E, 2026-12-09): a client of ours likes your home, is it free, when could they come, the viewing
+// is free for them. Plain text, no link for one home, no "reply 1 / 2" (the digits still read against asks already sent).
+const EN_FREE = (c: AskCtx) => (c.many ? "Are they still free?" : "Is it still free?");
 const EN_VARIANTS: AskVariant[] = [
-  { tag: "Mkan here", text: (c) => `${c.hi}, Mkan here. A tenant likes ${c.many ? "these" : "this one"}:\n${c.link}${nl(c.need)}\n${EN_FREE(c)} ${c.slots ? `Could we come ${c.slots}?` : "If yes, when could we come?"}${c.menu}` },
-  { tag: "it's Mkan", text: (c) => `${c.hi}, it's Mkan. We have a tenant for ${c.many ? "these homes" : "this home"}:\n${c.link}${nl(c.need)}\n${EN_FREE(c)} ${c.slots ? `Would ${c.slots} work for a viewing?` : "What day suits you for a viewing?"}${c.menu}` },
-  { tag: "Mkan again", text: (c) => `${c.hi}, Mkan again. Our tenant would like to see ${c.many ? "these" : "this one"}:\n${c.link}${nl(c.need)}\nStill free? ${c.slots ? `We could come ${c.slots}.` : "Tell us a day that suits you."}${c.menu}` },
-  { tag: "quick one", text: (c) => `${c.hi}, quick one from Mkan. A tenant asked about ${c.many ? "these" : "this home"}:\n${c.link}${nl(c.need)}\n${EN_FREE(c)} ${c.slots ? `Can we visit ${c.slots}?` : "When can we visit?"}${c.menu}` },
+  { tag: "I have a client", text: (c) => `${c.hi}, I have a client for ${c.ref}.${nl(c.need)} ${EN_FREE(c)} ${c.slots ? `They could see ${c.many ? "them" : "it"} ${c.slots}.` : "What day could they come?"} The viewing is free for them.${linkTail(c)}` },
+  { tag: "client of ours likes", text: (c) => `${c.hi}! A client of ours likes ${c.ref}.${nl(c.need)} ${EN_FREE(c)} ${c.slots ? `Could they come ${c.slots}?` : "When could they come?"} The visit costs them nothing.${linkTail(c)}` },
+  { tag: "any chance", text: (c) => `${c.hi}, any chance ${c.ref} ${c.many ? "are" : "is"} still free? I have a client.${nl(c.need)}${c.slots ? ` They could come ${c.slots}.` : " What day could they come?"} Viewing is free for them.${linkTail(c)}` },
+  { tag: "quick one", text: (c) => `${c.hi}, quick one: a client is asking about ${c.ref}.${nl(c.need)} ${EN_FREE(c)}${c.slots ? ` Could they visit ${c.slots}?` : " What day could they come?"} It's a free viewing for them.${linkTail(c)}` },
 ];
 
-const FR_FREE = (c: AskCtx) => (c.many ? "Sont-elles toujours disponibles ?" : "Est-elle toujours disponible ?");
+const FR_FREE = (c: AskCtx) => (c.many ? "Sont-elles toujours libres ?" : "Est-elle toujours libre ?");
 const FR_VARIANTS: AskVariant[] = [
-  { tag: "c'est Mkan", text: (c) => `${c.hi}, c'est Mkan. Un locataire est intéressé par ${c.many ? "celles-ci" : "celle-ci"} :\n${c.link}${nl(c.need)}\n${FR_FREE(c)} ${c.slots ? `Pourrait-on passer le ${c.slots} ?` : "Quel jour vous conviendrait pour une visite ?"}${c.menu}` },
-  { tag: "à nouveau", text: (c) => `${c.hi}, Mkan à nouveau. Nous avons un locataire pour ${c.many ? "ces maisons" : "cette maison"} :\n${c.link}${nl(c.need)}\n${FR_FREE(c)} ${c.slots ? `Le ${c.slots}, ça vous irait pour une visite ?` : `Quand pourrait-on ${c.many ? "les" : "la"} visiter ?`}${c.menu}` },
-  { tag: "voudrait", text: (c) => `${c.hi}, ici Mkan. Un de nos locataires voudrait ${c.many ? "les voir" : "la voir"} :\n${c.link}${nl(c.need)}\nToujours ${c.many ? "disponibles" : "disponible"} ? ${c.slots ? `On pourrait passer le ${c.slots}.` : "Dites-nous un jour qui vous arrange."}${c.menu}` },
+  { tag: "j'ai un client", text: (c) => `${c.hi}, j'ai un client pour ${c.ref}.${nl(c.need)} ${FR_FREE(c)} ${c.slots ? `Ils pourraient la voir le ${c.slots}.` : "Quel jour pourraient-ils venir ?"} La visite est gratuite pour eux.${linkTail(c)}` },
+  { tag: "un de nos clients", text: (c) => `${c.hi} ! Un de nos clients aime ${c.ref}.${nl(c.need)} ${FR_FREE(c)} ${c.slots ? `Pourrait-il venir le ${c.slots} ?` : "Quand pourrait-il venir ?"} Ça ne lui coûte rien.${linkTail(c)}` },
+  { tag: "petite question", text: (c) => `${c.hi}, petite question : ${c.ref} ${c.many ? "sont-elles" : "est-elle"} encore ${c.many ? "libres" : "libre"} ? J'ai un client.${nl(c.need)}${c.slots ? ` Il pourrait passer le ${c.slots}.` : " Quel jour pourrait-il venir ?"} Visite gratuite pour lui.${linkTail(c)}` },
 ];
 
 const RW_FREE = (c: AskCtx) => (c.many ? "Ziracyahari?" : "Iracyahari?");
 const RW_VARIANTS: AskVariant[] = [
-  { tag: "yashimye", text: (c) => `${c.hi}, ni Mkan. Umukiriya yashimye ${c.many ? "aya mazu" : "iyi nzu"}:\n${c.link}${nl(c.need)}\n${RW_FREE(c)} ${c.slots ? `Twayisura ${c.slots}?` : "Ni ryari twayisura?"}${c.menu}` },
-  { tag: "nanone", text: (c) => `${c.hi}, ni Mkan nanone. Dufite umukiriya ushaka ${c.many ? "aya mazu" : "iyi nzu"}:\n${c.link}${nl(c.need)}\n${RW_FREE(c)} ${c.slots ? `Twaza ${c.slots}?` : "Mwatubwira umunsi mwemera?"}${c.menu}` },
-  { tag: "kureba", text: (c) => `${c.hi}, ni Mkan. Umukiriya wacu ashaka kureba ${c.many ? "aya mazu" : "iyi nzu"}:\n${c.link}${nl(c.need)}\n${RW_FREE(c)} ${c.slots ? `Twayisura ${c.slots}?` : "Ni ryari twaza?"}${c.menu}` },
+  { tag: "mfite umukiriya", text: (c) => `${c.hi}, mfite umukiriya ushaka ${c.ref}.${nl(c.need)} ${RW_FREE(c)} ${c.slots ? `Yayireba ${c.slots}.` : "Ni ryari yaza?"} Gusura ni ubuntu kuri we.${linkTail(c)}` },
+  { tag: "umukiriya wacu", text: (c) => `${c.hi}! Umukiriya wacu yakunze ${c.ref}.${nl(c.need)} ${RW_FREE(c)} ${c.slots ? `Yaza ${c.slots}?` : "Yaza ryari?"} Nta cyo bimutwara.${linkTail(c)}` },
+  { tag: "ikibazo gito", text: (c) => `${c.hi}, ikibazo gito: ${c.ref} ${c.many ? "ziracyahari" : "iracyahari"}? Mfite umukiriya.${nl(c.need)}${c.slots ? ` Yaza ${c.slots}.` : " Yaza ryari?"} Gusura ni ubuntu.${linkTail(c)}` },
 ];
 
 const VARIANTS: Record<Lang, AskVariant[]> = { EN: EN_VARIANTS, FR: FR_VARIANTS, RW: RW_VARIANTS };
@@ -238,11 +243,11 @@ export function pickAsk(lang: Lang, seed: string, previous: readonly string[] = 
 }
 
 /**
- * "Is this home still available?" about the broker's own ads, from Mkan: one short message in ONE language (the
- * broker's: Broker.preferredLanguage, else the language of their ads). The first one says who we are and how to
- * stop; after that it is the tenant's need in a line, the home's Mkan page, and "Is it still free? Could we
- * come A or B?" — a yes and a time in one reply. The 1 / 2 answer stays as a soft hint for one home. Several
- * wordings per language, never the one the broker last got (`voice.previous`).
+ * "Is this home still available?" about the broker's own ads, from Mkan, one broker to another: a client of ours likes
+ * your home, is it free, when could they come, the viewing is free for them. ONE message in the broker's language
+ * (Broker.preferredLanguage, else their ads'). The first one says in a clause who we are and that "stop" stops us.
+ * Plain text: the home is named in words (a link only when several homes are asked at once and a bare "yes" would be
+ * ambiguous), no "reply 1 / 2". Several wordings per language, never the one the broker last got (`voice.previous`).
  */
 export function availabilityMessage(homes: BrokerHomeLine[], seed: string, voice: BrokerVoice = { introduce: true }): string {
   const lang = langOf(voice.lang);
@@ -254,16 +259,14 @@ export function availabilityMessage(homes: BrokerHomeLine[], seed: string, voice
   const list = (voice.slots ?? []).slice(0, 2);
   const join = lang === "FR" ? " ou le " : lang === "RW" ? " cyangwa " : " or ";
   const slots = list.map((x) => (lang === "RW" ? x.rw : lang === "FR" ? (x.fr ?? x.en) : x.en)).join(join);
-  const menu = many ? "" : ` ${REPLY_MENU[lang]}`;
-  const link = links.join("\n");
+  const titles = [...new Set(homes.filter((h, i) => homes.findIndex((o) => o.link === h.link) === i).map((h) => h.title.trim()).filter(Boolean))]; // one title per link, the first
+  const ref = titles.length === 0 ? (lang === "FR" ? "votre maison" : lang === "RW" ? "inzu yawe" : many ? "your homes" : "your home") : lang === "FR" ? (many ? `vos maisons (${titles.join(" / ")})` : `votre ${titles[0]}`) : lang === "RW" ? (many ? `amazu yawe (${titles.join(" / ")})` : titles[0]!) : many ? `your homes (${titles.join(" / ")})` : `your ${titles[0]}`;
   const hiWord = lang === "FR" ? "Bonjour" : lang === "RW" ? "Muraho" : "Hi";
-  const ctx: AskCtx = { hi: `${hiWord}${name ? ` ${name}` : lang === "EN" ? " there" : ""}`, link, need, many, slots, menu };
+  const ctx: AskCtx = { hi: `${hiWord}${name ? ` ${name}` : ""}`, ref, link: links.join("\n"), need, many, slots };
   if (voice.introduce) {
-    if (lang === "FR")
-      return `${ctx.hi}, ici Mkan. Nous aidons des gens à trouver un logement à Kigali et nous les amenons chez des courtiers comme vous.\nUn locataire que nous accompagnons est intéressé par ${many ? "vos maisons" : "votre maison"} :\n${link}${nl(need)}\n${FR_FREE(ctx)} ${slots ? `Pourrait-on passer le ${slots} ?` : "Quel jour vous conviendrait pour une visite ?"}${menu}\nSi vous ne souhaitez plus recevoir nos messages, répondez stop.`;
-    if (lang === "RW")
-      return `${ctx.hi}, ni Mkan. Dufasha abantu kubona inzu i Kigali tukabazana ku ba komisiyoneri nkawe.\nUmukiriya dufasha yashimye ${many ? "amazu yawe" : "inzu yawe"}:\n${link}${nl(need)}\n${RW_FREE(ctx)} ${slots ? `Twayisura ${slots}?` : "Ni ryari twayisura?"}${menu}\nNiba udashaka ko tukwandikira, subiza stop.`;
-    return `${ctx.hi}, this is Mkan. We help people find homes in Kigali and bring them to brokers like you.\nA tenant we're helping likes ${many ? "these homes of yours" : "your home"}:\n${link}${nl(need)}\n${EN_FREE(ctx)} ${slots ? `Could we come ${slots}?` : "If yes, when could we come?"}${menu}\nIf you'd rather we didn't message you, just reply stop.`;
+    if (lang === "FR") return `${ctx.hi}, je suis de Mkan : nous amenons des locataires aux courtiers de Kigali. J'ai un client pour ${ref}.${nl(need)} ${FR_FREE(ctx)} ${slots ? `Ils pourraient passer le ${slots}.` : "Quel jour pourraient-ils venir ?"} La visite est gratuite pour eux. Dites stop et je n'écris plus.${linkTail(ctx)}`;
+    if (lang === "RW") return `${ctx.hi}, ndi uwa Mkan: tuzanira abakiriya abakomisiyoneri i Kigali. Mfite umukiriya ushaka ${ref}.${nl(need)} ${RW_FREE(ctx)} ${slots ? `Yaza ${slots}.` : "Ni ryari yaza?"} Gusura ni ubuntu kuri we. Mwambwire stop ntimwongere kubandikira.${linkTail(ctx)}`;
+    return `${ctx.hi}, I'm from Mkan, we bring tenants to Kigali brokers. I have a client for ${ref}.${nl(need)} ${EN_FREE(ctx)} ${slots ? `They could come ${slots}.` : "What day could they come?"} The viewing is free for them. Say stop and I won't write again.${linkTail(ctx)}`;
   }
   return pickAsk(lang, seed, voice.previous ?? []).text(ctx);
 }
@@ -290,10 +293,11 @@ export function nudgeMessage(links: string[], lang?: string | null, name?: strin
   const list = uniq.join("\n");
   const who = greetName(name);
   const l = langOf(lang);
-  const menu = (m: string) => (many ? "" : `\n${m}`);
-  if (l === "FR") return `Bonjour${who ? ` ${who}` : ""}, petit rappel de Mkan : ${many ? "ces maisons sont-elles toujours disponibles" : "cette maison est-elle toujours disponible"} ?\n${list}${menu(REPLY_MENU.FR)}`;
-  if (l === "RW") return `Muraho${who ? ` ${who}` : ""}, ni Mkan nanone: ${many ? "ziracyahari" : "iracyahari"}?\n${list}${menu(REPLY_MENU.RW)}`;
-  return `Hi${who ? ` ${who}` : ""}, a quick reminder from Mkan: ${many ? "are these still free" : "is this still free"}?\n${list}${menu(REPLY_MENU.EN)}`;
+  // Like a person checking back, once ("any news on this one?"), not a reminder template; the page only so they know which.
+  const seed = list;
+  if (l === "FR") return `${pickPhrase(seed, [`Bonjour${who ? ` ${who}` : ""}, des nouvelles ${many ? "de ces maisons" : "de celle-ci"} ?`, `Bonjour${who ? ` ${who}` : ""}, ${many ? "celles-ci sont-elles" : "celle-ci est-elle"} toujours ${many ? "libres" : "libre"} ?`])}\n${list}`;
+  if (l === "RW") return `${pickPhrase(seed, [`Muraho${who ? ` ${who}` : ""}, hari amakuru kuri ${many ? "izi nzu" : "iyi nzu"}?`, `${who ? `${who}, ` : ""}${many ? "ziracyahari" : "iracyahari"}?`])}\n${list}`;
+  return `${pickPhrase(seed, [`Hi${who ? ` ${who}` : ""}, any news on ${many ? "these" : "this one"}?`, `Hey${who ? ` ${who}` : ""}, ${many ? "are these" : "is this one"} still free?`, `${who ? `${who}, ` : ""}just checking back on ${many ? "these" : "this one"}.`])}\n${list}`;
 }
 
 /** The tenant picked one of the times the broker offered on the form; the broker confirms there and then sees their contact. */
@@ -311,12 +315,12 @@ export function viewingChosenMessage(_title: string, slotLabel: string, link: st
  */
 export function demandMessage(need: { they: string }, seed: string, voice: Pick<BrokerVoice, "introduce" | "name"> = { introduce: true }): string {
   const name = greetName(voice.name);
-  const hi = `Hi${name ? ` ${name}` : " there"}`;
+  const hi = `Hi${name ? ` ${name}` : ""}`;
   if (voice.introduce)
-    return `${hi}, this is Mkan. We help people find homes in Kigali and bring them to brokers like you. A tenant we're helping is looking for a place. ${need.they} Do you have anything? Photos and the price would be great.\nIf you'd rather we didn't message you, just reply stop.`;
+    return `${hi}, I'm from Mkan, we bring tenants to Kigali brokers. I have a client looking for a place. ${need.they} Do you have anything like that? Photos and the price would be great. Say stop and I won't write again.`;
   return pickPhrase(seed, [
-    `${hi}, Mkan here. A tenant we're helping is looking for a place. ${need.they} Do you have anything? Photos and the price please.`,
-    `Hello${name ? ` ${name}` : ""}, it's Mkan. ${need.they} Anything that fits? Send photos and the price please.`,
+    `${hi}, I have a client looking for a place. ${need.they} Anything that fits? Photos and the price please.`,
+    `${hi}, a client of ours needs a home. ${need.they} Got something? Send photos and the price.`,
   ]);
 }
 
@@ -344,14 +348,14 @@ export function reAskMessage(text: string, seed: string, many = false): string {
  */
 export function resendMessage(link: string, seed: string, lang?: string | null): string {
   const l = langOf(lang);
-  const fr = `Désolé, le lien n'a pas fonctionné de notre côté. Voici la page de la maison :\n${link}\nEst-elle toujours disponible ? ${REPLY_MENU.FR}`;
-  if (l === "FR") return fr;
+  const fr = `Désolé, le lien n'a pas fonctionné de notre côté. Voici la page de la maison :\n${link}\nEst-elle toujours disponible ? `;
+  if (l === "FR") return fr.trim();
   const en = pickPhrase(seed, [
-    `Sorry, the link didn't work on our side. Here is the home's page:\n${link}\nIs it still available? ${REPLY_MENU.EN}`,
-    `Sorry about that, the video must have been removed. This is the page for the home:\n${link}\nIs it still available? ${REPLY_MENU.EN}`,
+    `Sorry, the link didn't work on our side. Here is the home's page:\n${link}\nIs it still available?`,
+    `Sorry about that, the video must have been removed. This is the page for the home:\n${link}\nIs it still available?`,
   ]);
   if (l !== "RW") return en;
-  return `Mutubabarire, link ntiyakoze. Dore urupapuro rw'inzu:\n${link}\nIracyahari? ${REPLY_MENU.RW}`;
+  return `Mutubabarire, link ntiyakoze. Dore urupapuro rw'inzu:\n${link}\nIracyahari?`;
 }
 
 type Words = Record<Lang, readonly string[]>;
@@ -478,6 +482,21 @@ export const viewingRep = (env: string | undefined = process.env.MKAN_VIEWING_RE
  * they asked and asks whether they're still looking (2026-11-08).
  */
 export function brokerAnswerMessage(lang: string, title: string, available: boolean, link: string, canPick = false, rep = viewingRep(), askedOn: string | null = null): string {
+  // Free mode (the default since 2026-12-09): plain words, the broker meets them at the house, no promise that a Mkan person writes.
+  if (process.env.MKAN_VIEWING_MODE?.trim().toLowerCase() !== "rep") {
+    const pick = canPick ? `\n${link}` : "";
+    if (lang === "ar")
+      return available
+        ? `${askedOn ? `سألت عن «${title}» يوم ${askedOn}. ` : ""}خبر جيد، الوسيط يقول إن «${title}» ما زال متاحاً.${askedOn ? " هل ما زلت تبحث؟" : ""} المعاينة مجانية والوسيط يقابلك في المنزل. أي موعد يناسبك؟${pick}`
+        : `«${title}» تأجّر للأسف.${askedOn ? ` (سألت عنه يوم ${askedOn}.)` : ""} هذه بقية المنازل لبحثك:\n${link}`;
+    if (lang === "rw")
+      return available
+        ? `${askedOn ? `Wabajije ibya "${title}" ku itariki ya ${askedOn}. ` : ""}Inkuru nziza, komisiyoneri avuga ko "${title}" iracyahari.${askedOn ? " Ukiracyashaka?" : ""} Gusura ni ubuntu kandi komisiyoneri muzahurira ku nzu. Ni ryari wabonera igihe?${pick}`
+        : `"${title}" yamaze gufatwa, mbabarira.${askedOn ? ` (Wabajije ku itariki ya ${askedOn}.)` : ""} Andi mazu ahuye n'ibyo ushaka ari hano:\n${link}`;
+    return available
+      ? `${askedOn ? `You asked about "${title}" on ${askedOn}. ` : ""}Good news, the broker says "${title}" is still free.${askedOn ? " Still looking?" : ""} The viewing is free for you and the broker meets you at the house. When suits you?${pick}`
+      : `"${title}" got taken, sorry.${askedOn ? ` (You asked about it on ${askedOn}.)` : ""} Other homes for you here:\n${link}`;
+  }
   if (lang === "ar")
     return available
       ? [
@@ -513,12 +532,12 @@ export function brokerAnswerMessage(lang: string, title: string, available: bool
  * number checks that home, because the chat's shortlist was reordered to match (broker.ts applyAnswer).
  */
 export function takenNextMessage(lang: string, title: string, homes: string, n: number, askedOn: string | null = null): string {
-  const reply = "1";
+  // Plain words, no "Mkan:" prefix and no "reply 1" menu: a number still picks a home (the shortlist was reordered to match), but nobody is told to type one.
   if (lang === "ar")
-    return `مكان: ${askedOn ? `سألت عن «${title}» يوم ${askedOn}، وهو` : `«${title}»`} مؤجَّر للأسف. هذا أقرب بديل لك:\n\n${homes}\n\nأرسل ${n > 1 ? "رقم أحدهما" : reply} وأتأكد أنه ما زال متاحاً وأرتب لك معاينة.`;
+    return `${askedOn ? `سألت عن «${title}» يوم ${askedOn}، وهو` : `«${title}»`} تأجّر للأسف. هذا الأقرب لك:\n\n${homes}\n\n${n > 1 ? "أيها أعجبك؟ أتأكد لك أنه متاح." : "أتأكد لك أنه متاح؟"}`;
   if (lang === "rw")
-    return `Mkan: ${askedOn ? `wabajije ibya "${title}" ku itariki ya ${askedOn}. Yamaze` : `"${title}" yamaze`} gufatwa. Dore izikurikiraho zikubereye:\n\n${homes}\n\nOhereza ${n > 1 ? "nimero y'imwe" : reply} ndebe niba iracyahari.`;
-  return `Mkan: ${askedOn ? `you asked about "${title}" on ${askedOn}. It's` : `"${title}" is`} taken, sorry. Next best for you:\n\n${homes}\n\nReply ${n > 1 ? "with a number" : reply} and I'll check it's still free and set up a viewing.`;
+    return `${askedOn ? `Wabajije ibya "${title}" ku itariki ya ${askedOn}. Yamaze` : `"${title}" yamaze`} gufatwa, mbabarira. Dore izikurikiraho zikubereye:\n\n${homes}\n\n${n > 1 ? "Ni iyihe wakunze? Ndebe niba iracyahari." : "Ndebe niba iracyahari?"}`;
+  return `${askedOn ? `You asked about "${title}" on ${askedOn}. It's` : `"${title}" is`} taken, sorry. This is the closest now:\n\n${homes}\n\n${n > 1 ? "Which one do you like? I'll check it's still free." : "Want me to check it's still free?"}`;
 }
 
 /**

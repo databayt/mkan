@@ -141,10 +141,10 @@ describe("demand messages", () => {
   const need = needSummary(want());
   it("asks a broker for a home as Mkan, in plain words, with no tenant details", () => {
     const first = demandMessage(need, "req:broker");
-    expect(first).toMatch(/^Hi there, this is Mkan\./);
+    expect(first).toMatch(/^Hi, I'm from Mkan, we bring tenants to Kigali brokers\./);
     expect(first).toContain(need.they);
     expect(first).toMatch(/photos/i);
-    expect(first).toMatch(/just reply stop\.$/);
+    expect(first).toMatch(/Say stop and I won't write again\.$/);
     const later = demandMessage(need, "req:broker", { introduce: false, name: "Eric" });
     expect(later).toMatch(/^(Hi|Hello) Eric/);
     expect(later).toContain(need.they);
@@ -163,9 +163,9 @@ describe("the ask answers what brokers ask back", () => {
     expect(need.en).toBe("a 2-bedroom house with its own compound, unfurnished, in Kibagabaga, up to 400k, from 1 Nov, for a family");
     expect(need.rw).toContain("igipangu");
     expect(need.they).toBe("They're looking for a 2-bedroom house with its own compound in Kibagabaga, unfurnished, up to 400k, from 1 Nov. It's for a family.");
-    expect(demandMessage(need, "L")).toMatch(/price/);
+    expect(demandMessage(need, "L")).toMatch(/price/i);
     for (const k of ["a", "b", "c", "d"]) {
-      expect(demandMessage(need, k, { introduce: false })).not.toMatch(/for a family for|client|\p{Extended_Pictographic}/u);
+      expect(demandMessage(need, k, { introduce: false })).not.toMatch(/for a family for|\p{Extended_Pictographic}/u);
       expect(needReplyMessage(need, k)).not.toMatch(/\p{Extended_Pictographic}/u);
     }
   });

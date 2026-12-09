@@ -35,25 +35,27 @@ describe("broker message", () => {
   it("introduces Mkan in a broker's first message: who we are, the home, the ask, how to stop", () => {
     for (const k of seeds) {
       const t = availabilityMessage([{ title: "3-bed in Kagarama", link: ad(k) }], k, { introduce: true, name: "Eric", need: need.they });
-      expect(t).toMatch(/^Hi Eric, this is Mkan\./);
-      expect(t).toContain(ad(k));
+      expect(t).toMatch(/^Hi Eric, I'm from Mkan, we bring tenants to Kigali brokers\./);
+      expect(t).toContain("your 3-bed in Kagarama"); // the home in words; no link for one home
+      expect(t).not.toContain(ad(k));
       expect(t).toContain(need.they);
       expect(t).toMatch(/Is it still free\?/);
-      expect(t).toMatch(/just reply stop\.$/);
-      expect(t).not.toContain("3-bed in Kagarama");
+      expect(t).toMatch(/free for them/);
+      expect(t).toMatch(/Say stop and I won't write again\.$/);
       expect(t).not.toMatch(/Muraho/); // one language, never a Kinyarwanda + English wall
       expect(t).not.toMatch(POSING);
     }
-    expect(availabilityMessage([{ title: "A", link: ad("1") }], "s", { introduce: true })).toMatch(/^Hi there, this is Mkan\./);
+    expect(availabilityMessage([{ title: "A", link: ad("1") }], "s", { introduce: true })).toMatch(/^Hi, I'm from Mkan/);
   });
 
   it("keeps later asks short, as Mkan, with the tenant's need and the one-digit answer as a soft hint", () => {
     const texts = seeds.map((k) => availabilityMessage([{ title: "A", link: ad(k) }], k, { introduce: false, name: "Eric", need: need.they }));
     texts.forEach((t, i) => {
-      expect(t).toMatch(/Mkan/);
-      expect(t).toContain(ad(seeds[i]!));
+      expect(t).toMatch(/client/); // broker to broker: a client of ours, never a tenant speaking
+      expect(t).not.toContain(ad(seeds[i]!));
       expect(t).toContain(need.they);
-      expect(t).toMatch(/\(Or just reply 1 = free, 2 = taken\.\)$/);
+      expect(offersReplyMenu(t)).toBe(false);
+      expect(t).toMatch(/free for them|costs them nothing|free viewing/);
       expect(t).not.toMatch(/reply stop/);
       expect(t).not.toMatch(POSING);
       expect(t.length).toBeLessThan(330);
@@ -63,7 +65,7 @@ describe("broker message", () => {
 
   it("asks about several ads in one message, links only", () => {
     const text = availabilityMessage([{ title: "A", link: ad("1") }, { title: "B", link: ad("2") }, { title: "A again", link: ad("1") }], "s", { introduce: false });
-    expect(text).toMatch(/(Are any of them still free\?|Still free\?)/);
+    expect(text).toMatch(/still (free|available)|Still (free|available)/);
     // "1" could mean either home: several homes get no digit menu.
     expect(offersReplyMenu(text)).toBe(false);
     expect(text).not.toMatch(/ref /);
@@ -73,18 +75,18 @@ describe("broker message", () => {
 
   it("writes one message in the broker's language: French, Kinyarwanda, else English", () => {
     const fr = availabilityMessage([{ title: "A", link: ad("1") }], "s", { introduce: true, lang: "FR" });
-    expect(fr).toMatch(/^Bonjour, ici Mkan\./);
-    expect(fr).toMatch(/répondez stop\.$/);
+    expect(fr).toMatch(/^Bonjour, je suis de Mkan/);
+    expect(fr).toMatch(/Dites stop et je n'écris plus\.$/);
     expect(fr).not.toMatch(/Muraho|Hi /);
     const rw = availabilityMessage([{ title: "A", link: ad("1") }], "s", { introduce: true, lang: "RW" });
-    expect(rw).toMatch(/^Muraho, ni Mkan\./);
-    expect(rw).toMatch(/subiza stop\.$/);
+    expect(rw).toMatch(/^Muraho, ndi uwa Mkan/);
+    expect(rw).toMatch(/stop ntimwongere kubandikira\.$/);
     expect(rw).not.toMatch(/Hi |Is it/);
-    expect(availabilityMessage([{ title: "A", link: ad("1") }], "s", { introduce: true, lang: "SW" })).toMatch(/^Hi there, this is Mkan/);
+    expect(availabilityMessage([{ title: "A", link: ad("1") }], "s", { introduce: true, lang: "SW" })).toMatch(/^Hi, I'm from Mkan/);
     expect(rw).toContain("Iracyahari?");
-    expect(fr).toContain("Est-elle toujours disponible ?");
-    // The one-digit answer stays readable in each language, and asks sent before 11-22 still read.
-    for (const lang of ["EN", "FR", "RW"]) for (const k of seeds) expect(offersReplyMenu(availabilityMessage([{ title: "A", link: ad(k) }], k, { introduce: false, lang }))).toBe(true);
+    expect(fr).toContain("Est-elle toujours libre ?");
+    // New asks offer no "reply 1 / 2" menu (2026-12-09); asks sent before it still read their digit.
+    for (const lang of ["EN", "FR", "RW"]) for (const k of seeds) expect(offersReplyMenu(availabilityMessage([{ title: "A", link: ad(k) }], k, { introduce: false, lang }))).toBe(false);
     expect(offersReplyMenu("Is it still available? Reply 1 = still available, 2 = taken.")).toBe(true);
   });
 
@@ -95,18 +97,18 @@ describe("broker message", () => {
       expect(next.replace(/https:\S+/, "")).not.toBe(first.replace(/https:\S+/, ""));
     }
     // After all four, the seeded one is used again rather than nothing.
-    const all = ["Mkan here", "it's Mkan", "Mkan again", "quick one"];
-    expect(availabilityMessage([{ title: "A", link: ad("2") }], "x", { introduce: false, previous: all })).toMatch(/Mkan/);
+    const all = ["I have a client", "client of ours likes", "any chance", "quick one"];
+    expect(availabilityMessage([{ title: "A", link: ad("2") }], "x", { introduce: false, previous: all })).toMatch(/client/);
   });
 
   it("nudges in the broker's language, one language, never naming a person", () => {
     const one = nudgeMessage([ad("1"), ad("1")], "RW", "Eric");
-    expect(one).toMatch(/^Muraho Eric, ni Mkan nanone: iracyahari\?/);
+    expect(one).toMatch(/^(Muraho Eric, hari amakuru kuri iyi nzu\?|Eric, iracyahari\?)/);
     expect(one).not.toMatch(/Hi /);
     expect(one.split(ad("1"))).toHaveLength(2);
-    expect(offersReplyMenu(one)).toBe(true);
+    expect(offersReplyMenu(one)).toBe(false);
     const many = nudgeMessage([ad("1"), ad("2")], null);
-    expect(many).toContain("are these still free");
+    expect(many).toMatch(/these/);
     expect(offersReplyMenu(many)).toBe(false);
     expect(nudgeMessage([ad("1")], "FR")).toMatch(/^Bonjour/);
     expect(one + many).not.toMatch(/\p{Extended_Pictographic}/u);

@@ -20,12 +20,12 @@ const slots = [
 describe("the ask carries two viewing times", () => {
   it("English: 'Could we come A or B?' in the same breath as 'Is it still free?'", () => {
     const text = availabilityMessage(homes, "seed", { introduce: false, slots });
-    expect(text).toMatch(/(Is it still free\? Could we come|Is it still free\? Would|Still free\? We could come|Is it still free\? Can we visit) ?Mon 23 Nov, 09:00 or Tue 24 Nov, 09:00/);
-    expect(text).toContain("(Or just reply 1 = free, 2 = taken.)");
+    expect(text).toMatch(/(still free|still available).*Mon 23 Nov, 09:00 or Tue 24 Nov, 09:00|Mon 23 Nov, 09:00 or Tue 24 Nov, 09:00/i);
+    expect(text).not.toContain("Or just reply 1"); // no digit menu in new asks (2026-12-09)
   });
   it("Kinyarwanda carries its own times, one language only", () => {
     const text = availabilityMessage(homes, "seed", { introduce: true, lang: "RW", slots });
-    expect(text).toContain("Twayisura Mbere 23 Nov, 09:00 cyangwa Kabiri 24 Nov, 09:00?");
+    expect(text).toContain("Mbere 23 Nov, 09:00 cyangwa Kabiri 24 Nov, 09:00");
     expect(text).not.toContain("Could we");
   });
   it("French broker, and a batched ask for several homes", () => {
@@ -37,7 +37,7 @@ describe("the ask carries two viewing times", () => {
     const plain = availabilityMessage(homes, "seed", { introduce: false });
     expect(availabilityMessage(homes, "seed", { introduce: false, slots: [] })).toBe(plain);
     expect(plain).not.toMatch(/Mon 23/);
-    expect(plain).toMatch(/when could we come|What day suits you|Tell us a day|When can we visit/i);
+    expect(plain).toMatch(/What day could they come|When could they come|Quand pourrait|Ni ryari/i);
     expect(viewingSlotLine("EN", false, undefined)).toBe("");
   });
   it("one time reads as one", () => {
