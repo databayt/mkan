@@ -1,5 +1,21 @@
 # Agent — open issues
 
+## 2026-12-09 — The line's voice and care for brokers (Track E)
+
+- **Why:** the tenant chat read like a menu and a bot, and brokers were over-asked: in 7 days 38 brokers got 107 asks (12 to one
+  broker), and 92 messages expired unsent at 18 h and were counted as broker silence.
+- **Shipped (this commit set):** casual `DRIVER_SYSTEM` + tells / length guard; the pure voice modules; rewritten tenant lines;
+  `broker-care-pure.ts` (hours, 2 a day, one follow-up, rest, batching with a 2 h settle, opt-out in five languages, thanks,
+  digest); broker asks as plain broker-to-broker text. 1380 agent tests pass; the simulated week goes from 34 messages to 12.
+- **Owed (needs the frozen files):**
+  - `OutboundMessage.notBefore` + the outbox holding a row until then and measuring the 18 h "stale" from it (`wa-outbox.ts`,
+    `outbox-pure.ts`, `prisma/schema.prisma`);
+  - `broker.ts` feeding `mayAsk` / `planBatches` and the broker history in, and folding a second tenant's ask into a still-queued
+    message to the same number;
+  - `rank.ts` applying `restRankPenalty`.
+- **Also owed:** a native read of the new rw / fr / sw / ar lines; the replay (`agent:eval-chat --replay`) cannot exercise
+  `wa-tenant.ts`, so the video-then-line order, the typing delay and the late lead are covered by unit tests only.
+
 ## 2026-12-09 — Book on the broker's first yes: free mode (databayt/mkan#128)
 
 - **Why:** 0 viewings ever. A broker said a home was free, the tenant named a time, and `proposeInner` asked the broker a

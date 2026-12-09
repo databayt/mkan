@@ -297,6 +297,39 @@ the broker later: another time ─► countered (the tenant is asked, the bookin
 - Reminders (24 h, 2 h) and the 3 h "how did it go?" are unchanged. The `deal-event` feed lines to `MKAN_REP_WHATSAPP`
   are FYI only: nothing waits for him.
 
+### The line's voice and care for brokers (2026-12-09, Track E)
+
+**Tenant side** — the line texts like a person who knows Kigali, not a form:
+
+- `DRIVER_SYSTEM` (`driver-pure.ts`) is written in a casual voice with few-shot examples: ONE home first, honest about
+  what is not known, the free-mode wording (the broker meets you; no Mkan fee). `driverSystem()` adds a rep-mode note.
+- `guardDriverText` refuses the tells in `tells-pure.ts` (menus, "I'd be happy to", stacked emoji, headings, "As an AI")
+  and anything over 300 characters; a refused draft goes back with its reason, as before.
+- Pure modules, all unit-tested: `tells-pure` (what reads as a bot), `honesty-pure` (never say free / rented / booked
+  that a broker did not say), `home-line-pure` (the one-line home), `typing-pure` (typing delay by length) and
+  `home-visuals` (the video, then the line). `wa-tenant.ts` sends the video first, then the line after the typing delay.
+- The phrasebook, deal, quiet-nudge and `whatsapp-format` lines are rewritten the same way; the two broker answers that
+  reach the tenant (`brokerAnswerMessage`, `takenNextMessage`) have no menu left. The quiet nudge and the after-viewing
+  offer name ONE plain home with no K-code, so a "yes" relies on the driver searching again from the brief.
+- `seedNumber` hashes better, so two chats rarely get the same wording.
+
+**Broker side** (`broker-care-pure.ts`, pure and I/O-free; `broker-message.ts` words it):
+
+| Rule | Value |
+| --- | --- |
+| Hours | 08:00–19:00 Kigali, Monday to Saturday; Sunday only if the broker wrote that day (`nextSendAt`) |
+| Per day | 2 messages to one broker (`MAX_PER_DAY`); what the cap holds back waits, never expires |
+| Batch | all pending asks of one broker, from any number of tenants, are ONE message (`planBatches`); nothing leaves until the oldest is 2 h old (`SETTLE_MS`) so same-morning asks fold |
+| Follow-up | one per home, after 6 working hours (`FOLLOW_UP_AFTER_WORKING_HOURS`); none after taken / no / free |
+| Rest | two unanswered asks within 7 days → no ask for 7 days; `restRankPenalty` (30) lowers their homes in the ranker |
+| Opt-out | `readsOptOut`: stop in en / rw / fr / sw / ar, permanent |
+| Words | value first, "free for them?"; the first message to a number says who we are and that stop stops us; thanks when a viewing is booked; a monthly digest of the clients their homes brought |
+
+Simulated week (`tests/agent/broker-care.test.ts`, six broker shapes, 34 asks): **34 messages before, 12 after**; never
+more than 2 a day, never outside the hours, never on a Sunday, never about a closed home or after STOP.
+Not wired yet (the outbox and `broker.ts` / `rank.ts` were frozen): a not-before time on `OutboundMessage`, the outbox
+measuring staleness from it, `requestConfirmations` calling `mayAsk` / `planBatches`, and `restRankPenalty` in the ranker.
+
 ## Abdout in the loop — the first 10 deals (2026-11-15)
 
 Abdout's call: everything stays automatic, **no approvals**. He watches every deal and goes to every viewing
