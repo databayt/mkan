@@ -171,8 +171,15 @@ const EDITOR = '.public-DraftEditor-content, div[contenteditable="true"]';
  */
 async function openForm(p: Page, piece: Piece): Promise<void> {
   for (let attempt = 1; ; attempt++) {
-    if (attempt === 1) await p.goto(UPLOAD_URL, { waitUntil: 'domcontentloaded' });
-    else await p.reload({ waitUntil: 'domcontentloaded' });
+    try {
+      if (attempt === 1) await p.goto(UPLOAD_URL, { waitUntil: 'domcontentloaded' });
+      else await p.reload({ waitUntil: 'domcontentloaded' });
+    } catch (e) {
+      // Studio re-navigates itself while it boots (Chrome 158, 12-10: every slot died on
+      // "net::ERR_ABORTED" though the page then loaded). Wait it out; the file input decides below.
+      if (!/ERR_ABORTED|frame was detached/.test((e as Error).message)) throw e;
+      await p.waitForLoadState('domcontentloaded', { timeout: 60_000 }).catch(() => {});
+    }
     if (/\/login/.test(p.url()) || (await p.locator('input[type=file]').count().catch(() => 0)) === 0) {
       await p.waitForTimeout(6000);
       if (/\/login/.test(p.url())) throw new Error(`the vault Chrome is logged out of TikTok — scan the QR at ${UPLOAD_URL} with @${PAGE} on the phone`);
