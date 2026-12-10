@@ -1,13 +1,14 @@
 /**
- * Card v4 (TIKTOK_CARD=v4): the news-caption look. One flat, translucent dark-grey rounded box in the lower middle of
- * the frame, bold white text start-aligned inside it, and a single white corner bracket on its top-left outside corner.
+ * Card v4 (TIKTOK_CARD=v4): the reference banner's place (Abdout's Sky News frame, 12-09: a box in the lower middle with a
+ * white corner bracket on its top-left outside corner, bold text start-aligned inside) in Apple's Liquid Glass (12-10):
+ * v3's frosted white veil, sheen, bright rim, refraction and soft shadow, with dark ink text.
  * Everything here is arithmetic and wording: no fonts, no sharp, no ffmpeg (tiktok-v4-card.ts draws it).
  */
 import { type PostRow, waChatLink } from './tiktok-post-pure';
 import { type CardGeom, FRAME, SAFE, cardLinesV3, formatRwfShort, glassGraph } from './tiktok-v2-pure';
 
-/** The box's fill and how opaque it is over the (slightly frosted) picture. */
-export const V4_FILL = { color: '#2b2b2b', opacity: 0.58 } as const;
+/** The veil's opacity when nothing under the box was measured (previews of a single still pass their own). */
+export const V4_TINT_DEFAULT = 0.62;
 export const V4_PAD = { x: 40, y: 34 } as const;
 /** Box: 864 wide, x 64..928 (inside SAFE.left/right with room for the bracket), corner radius 22. Height follows the text. */
 export const V4_BOX = { x: 64, w: 864, r: 22, centre: 0.64 } as const;
@@ -86,10 +87,16 @@ export function layoutV4(o: { titleLines: number; titleSize: number; priceSize: 
   return { titleBaselines, priceBaseline, subBaseline, h };
 }
 
-/** The box on the frame for a height `h`: horizontally fixed, centred at 64% of the height, never lower than TikTok's caption area. */
-export function boxV4(h: number): CardGeom {
+/**
+ * The box on the frame for a height `h`: horizontally fixed, centred at 64% of the height, never lower than TikTok's caption
+ * area. Height and top are even: the reel is 4:2:0, so ffmpeg's crop of the frosted picture rounds an odd size down and
+ * the displacement maps (drawn at the box's size) no longer match it (12-10: every v4 render failed on a 249 px box).
+ */
+export function boxV4(layoutH: number): CardGeom {
+  const h = layoutH + (layoutH % 2);
   const centre = Math.round(FRAME.h * V4_BOX.centre);
-  const y = Math.min(Math.round(centre - h / 2), SAFE.bottom - h);
+  let y = Math.min(Math.round(centre - h / 2), SAFE.bottom - h);
+  y -= y % 2;
   return { x: V4_BOX.x, y, w: V4_BOX.w, h, r: V4_BOX.r, inAt: 0.6, inFor: 0.4, rise: 20 };
 }
 
@@ -119,7 +126,7 @@ export function withBracket(graph: string, bracket: number, box: CardGeom): stri
 
 /**
  * The whole v4 graph. ffmpeg inputs after the video (input 0), each a looped still: 1 shadow, 2 dx, 3 dy, 4 mask, 5 face, 6 bracket.
- * "Slight blur" behind the box: sigma 8 (v3 uses 16), colour lift near neutral.
+ * The glass is v3's: the frost and the colour lift behind the box are glassGraph's v3 settings (sigma 16, sat 1.25, bright 0.04).
  */
 export const graphV4 = (shadowPad: number, box: CardGeom): string =>
-  withBracket(glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad, sigma: 8, sat: 1.1, bright: 0 }, box), 6, box);
+  withBracket(glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad, sat: 1.25, bright: 0.04 }, box), 6, box);

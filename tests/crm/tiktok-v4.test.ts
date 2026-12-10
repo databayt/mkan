@@ -95,7 +95,7 @@ describe('graph and switch', () => {
     const g = graphV4(60, box);
     expect(g).toContain('[6:v]');
     expect(g.endsWith('[v]')).toBe(true);
-    expect(g.startsWith(glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad: 60, sigma: 8, sat: 1.1, bright: 0 }, box).slice(0, 40))).toBe(true);
+    expect(g.startsWith(glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad: 60, sat: 1.25, bright: 0.04 }, box).slice(0, 40))).toBe(true);
     expect(g).toContain(`fade=t=in:st=${box.inAt}:d=${box.inFor}`);
   });
   it('TIKTOK_CARD', () => {
@@ -109,5 +109,14 @@ describe('graph and switch', () => {
     expect(cardStale({ card: { format: 'v4' } }, { TIKTOK_CARD: 'v4' })).toBe(false);
     expect(cardStale({ card: { format: 'v4' } }, { TIKTOK_CARD: 'v3' })).toBe(true);
     expect(cardStale({ card: {} }, {})).toBe(false);
+  });
+
+  it('boxV4 keeps the box height and top even, so the 4:2:0 crop matches the maps', () => {
+    for (const h of [248, 249, 251, 322, 223]) {
+      const b = boxV4(h);
+      expect(b.h % 2).toBe(0);
+      expect(b.y % 2).toBe(0);
+      expect(b.h - h).toBeLessThanOrEqual(1);
+    }
   });
 });

@@ -1138,7 +1138,8 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   const dur = probe(body)?.dur || c.dur;
   // The card. v2 (default): one ink glass, as dark as the brightest tenth under it needs. v3 (TIKTOK_CARD=v3): a light
   // glass at the top whose white veil follows the darkest tenth and the middle of what is under it.
-  // v4 (TIKTOK_CARD=v4): the news-caption look, a flat dark box low in the frame (tiktok-v4-card.ts), checked first.
+  // v4 (TIKTOK_CARD=v4): the reference banner's place, low in the frame with the corner bracket, in v3's light glass
+  // (tiktok-v4-card.ts); its veil follows what is under its own box, measured once the text has set the box's height.
   const v4 = cardV4On();
   const v3 = !v4 && cardV3On();
   const codeLabel = short != null ? shortLabel(short) : undefined;
@@ -1148,11 +1149,14 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   let graph: string;
   let bracket: string | null = null;
   if (v4) {
-    const s4 = await cardStillsV4(work, cardLinesV4(r, phone, codeLabel));
+    const s4 = await cardStillsV4(work, cardLinesV4(r, phone, codeLabel), async (box) => {
+      const lums = await underCardLums(body, dur, work, box);
+      return cardTintV3(quantile(lums, 0.1), quantile(lums, 0.5));
+    });
     stills = s4;
     bracket = s4.bracket;
     geom = s4.geom;
-    tint = 0.58;
+    tint = s4.tint;
     graph = graphV4(s4.shadowPad, s4.geom);
   } else if (v3) {
     const lums = await underCardLums(body, dur, work, CARD_V3);

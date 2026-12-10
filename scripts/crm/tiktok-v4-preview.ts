@@ -110,14 +110,20 @@ async function main(): Promise<void> {
     ffmpeg([...loop(f.file), ...loop(stills.shadow), ...loop(stills.dx), ...loop(stills.dy), ...loop(stills.mask), ...loop(stills.face), ...(stills.bracket ? loop(stills.bracket) : []), '-filter_complex', graph, '-map', '[v]', '-ss', '1.5', '-frames:v', '1', out]);
   };
 
+  // The veil as the reel render sets it: cardTintV3 on the picture under the box's own place.
+  const veilFor = (f: Frame) => async (box: { x: number; y: number; w: number; h: number }): Promise<number> => {
+    const u = await patch(f.file, box.x, box.y, box.w, box.h);
+    return cardTintV3(u.p10, u.p50);
+  };
+
   for (const { label, f } of chosen) {
     const dir = join(work, `v4-${label}-${f.ref}`);
     mkdirSync(dir, { recursive: true });
     const lines = cardLinesV4(f.row, wa, f.short);
-    const s = await cardStillsV4(dir, lines);
+    const s = await cardStillsV4(dir, lines, veilFor(f));
     const out = join(OUT, `v4-${label}-${f.ref}.png`);
     await render(f, s, graphV4(s.shadowPad, s.geom), out);
-    console.log(`${label.padEnd(6)} ${f.ref} @${f.at}s p50 ${f.p50.toFixed(3)} title "${s.titleLines.join(' / ')}" sizes ${JSON.stringify(s.sizes)} box y ${s.geom.y}..${s.geom.y + s.geom.h} → ${out}`);
+    console.log(`${label.padEnd(6)} ${f.ref} @${f.at}s p50 ${f.p50.toFixed(3)} title "${s.titleLines.join(' / ')}" sizes ${JSON.stringify(s.sizes)} veil ${s.tint} box y ${s.geom.y}..${s.geom.y + s.geom.h} → ${out}`);
   }
 
   // Side by side: v3 (live) and v4 on the same frame of one home.
@@ -128,7 +134,7 @@ async function main(): Promise<void> {
   mkdirSync(dir4, { recursive: true });
   const under = await patch(f.file, CARD_V3.x, CARD_V3.y, CARD_V3.w, CARD_V3.h);
   const s3 = await cardStillsV3(dir3, cardLinesV3(f.row, wa, f.short), cardTintV3(under.p10, under.p50));
-  const s4 = await cardStillsV4(dir4, cardLinesV4(f.row, wa, f.short));
+  const s4 = await cardStillsV4(dir4, cardLinesV4(f.row, wa, f.short), veilFor(f));
   const p3 = join(work, 'sbs-v3.png');
   const p4 = join(work, 'sbs-v4.png');
   await render(f, s3, glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad: s3.shadowPad, sat: 1.25, bright: 0.04 }, CARD_V3), p3);
