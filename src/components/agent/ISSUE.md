@@ -27,8 +27,9 @@
   (tenant asked, yes re-books), "taken" cancels the visit and loses the deal. The `deal.book` decision path is removed
   (`withdrawPickDecision` stays only to clear old ones). `freeThreshold` + `MKAN_FREE_UNTIL_VIEWINGS` (20) is reported in
   the 20:00 schedule, never acted on. Day 7: "did you take it?" → `setDealStatus` SIGNED / LOST.
-- **Owed:** `deal-pure.ts` still words the deal sheet, the two-times line and the after-viewing texts with "Osman from Mkan
-  comes with you" and "Viewing: free for you. Mkan covers it" (free mode should drop the Mkan person there); the 2 h reminder
+- **Done (checked 2026-12-10):** the deal sheet, the two-times line and the after-viewing texts drop the Mkan person in free mode
+  (`isFreeMode()` in `deal-pure.ts`; `deal.ts` sends `freeBookingConfirmed`, never `viewingConfirmedMessage`, when free).
+- **Owed:** the 2 h reminder
   ("we'll be there") is the phrasebook's; `pnpm deal:e2e` was edited, not run (it writes to the production database);
   native read of the new rw / fr / sw / ar lines.
 
