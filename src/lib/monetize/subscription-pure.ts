@@ -117,8 +117,8 @@ const zonesText = (slugs: string[], lang: "en" | "rw") => slugs.map((s) => zoneL
 /** The tenant's needs, never their number or name: they asked Mkan for a home, not to be called by brokers. */
 export function leadMessage(r: Requirements, lang: string | null | undefined): string {
   const need = needSummary(r);
-  if (isRw(lang)) return `Mkan: umukiriya mushya mu duce ukoreramo. Arashaka ${need.rw}.\nUfite inzu ibereye? Ohereza video n'igiciro hano, tuyimwereke.`;
-  return `Mkan: a new tenant in your area. Looking for ${need.en}.\nGot a home that fits? Send the video and the price here and we'll show it to them.`;
+  if (isRw(lang)) return `Mkan: umukiriya mushya mu duce ukoreramo. Arashaka ${need.rw}.\nUfite inzu ibereye? Ohereza video n'igiciro hano.`;
+  return `Mkan: a new tenant in your area. Looking for ${need.en}.\nGot a home that fits? Send the video and the price here.`;
 }
 
 export const receiptNumber = (entryId: string, receivedAt: Date): string =>

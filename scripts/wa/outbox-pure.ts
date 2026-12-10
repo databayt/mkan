@@ -113,6 +113,12 @@ const DAY_MS = 86_400_000;
 
 /** The label of a pick's re-ask (src/components/agent/broker.ts PICK_LABEL). */
 export const isPickAsk = (label: string | null | undefined) => !!label && label.startsWith('pick:');
+/**
+ * What a paying subscriber gets (subscription.ts: `sub-lead`, `sub-renewal`). They paid for it, so the
+ * weekly ask budget and the silent-broker rest neither hold it nor count it; one a day, hours, the cap
+ * and STOP still apply.
+ */
+export const isSubscriberLine = (label: string | null | undefined) => !!label && label.startsWith('sub-');
 
 export type RestReason = 'broker-week' | 'broker-resting';
 export type HoldReason = 'quiet-hours' | 'daily-cap' | 'broker-today' | RestReason;
@@ -296,7 +302,7 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
     // A tenant's own pick, re-asked of a silent broker (broker.ts pickBroker, one a week per broker): the
     // rest does not hold it — held, it went stale and the tenant was promised a person (2026-11-12). It
     // still waits its turn behind "one message a day", quiet hours and the cap.
-    const rest = isAlert || reply || isPickAsk(row.label) ? undefined : input.resting?.get(phoneKey(row.to));
+    const rest = isAlert || reply || isPickAsk(row.label) || isSubscriberLine(row.label) ? undefined : input.resting?.get(phoneKey(row.to));
     if (rest) {
       plan.hold.push({ row, reason: rest });
       continue;

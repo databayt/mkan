@@ -9,6 +9,7 @@ import {
   dailyCap,
   inSendWindow,
   isOptOut,
+  isSubscriberLine,
   kigaliDay,
   messageText,
   planOutbox,
@@ -455,5 +456,27 @@ describe('messages to Mkan\'s person (2026-11-15)', () => {
     expect(base([mine], { now: kigali('2026-10-21T07:00:00'), capExempt: new Set([rep]) }).send).toHaveLength(1);
     // A tenant's alert is still held after 20:00.
     expect(base([row('t', '+250788999999', 'tenant-match')], at2000).hold.map((h) => h.reason)).toEqual(['quiet-hours']);
+  });
+});
+
+describe('wa outbox — a paying subscriber', () => {
+  const resting = new Map([['250700000077', 'broker-week' as const]]);
+
+  it('is not held by the weekly budget that holds an ordinary ask', () => {
+    const lead = row({ kind: 'BROKER_REQUEST', to: '+250700000077', label: 'sub-lead' });
+    expect(base([lead], { resting }).send).toEqual([lead]);
+    const ask = row({ kind: 'BROKER_REQUEST', to: '+250700000077', label: 'Some Agency' });
+    expect(base([ask], { resting }).hold).toEqual([{ row: ask, reason: 'broker-week' }]);
+  });
+
+  it('still gets one message a day', () => {
+    const rows = [row({ kind: 'BROKER_REQUEST', to: '+250700000078', brokerId: null, label: 'sub-renewal' }), row({ kind: 'BROKER_REQUEST', to: '+250700000078', brokerId: null, label: 'sub-lead' })];
+    expect(base(rows).send).toHaveLength(1);
+  });
+
+  it('knows its labels', () => {
+    expect(isSubscriberLine('sub-lead')).toBe(true);
+    expect(isSubscriberLine('auto-sub-receipt')).toBe(false);
+    expect(isSubscriberLine(null)).toBe(false);
   });
 });

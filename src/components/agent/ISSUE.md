@@ -668,3 +668,19 @@ Live numbers (7d): 20 real /find people, 18 shortlists, 20 broker asks, 6 answer
 - Limits: a broker's answer still arrives later by WhatsApp, so "lead with the first yes" is the existing path (confirmed-free first, then the honest "checking" lines), not a wait inside the turn. `ShortlistItem` carries no `confirmedAt`, so the 72 h rule bites in ranking (Candidate has it), not in the pre-verify sort until the item does.
 
 Tests: `tests/agent/voice-clarify.test.ts`, `tests/agent/broker-parallel.test.ts`; `kigali-terms` (one clarify field) and `driver-pick` (PREVERIFY 3, `preverifyCount`) updated. Not run: `pnpm agent:eval-chat` (needs EVAL_DATABASE_URL).
+
+## 2026-12-10 — the broker subscription (#134)
+
+Subscribers, one zone-matched tenant a day (no tenant number or name), SUBSCRIPTION money with a receipt, one
+renewal reminder: `subscription.ts`, rules in `src/lib/monetize/subscription-pure.ts`, `pnpm sub`
+(docs/broker-subscription.md "Running it"). Subscriber lines skip the weekly ask budget and the silent rest
+(`isSubscriberLine`); one a day, hours, the daily cap and STOP still apply.
+
+Owed:
+- Apply migration `20261210000000_broker_subscriptions`, deploy, `pnpm sub sends on`.
+- The price and free month come from the draft Abdout has not approved yet (the roadmap also floated "first 2
+  leads free").
+- A native check of the new Kinyarwanda (lead, receipt, reminder).
+- A broker's reply to a lead is read like any home offered unasked; it is not tied back to that tenant.
+- A lead the outbox drops as stale is not retried (the tenant counts as already sent to that broker).
+- The guarantee month is given by hand (`pnpm sub free`).

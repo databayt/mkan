@@ -35,6 +35,7 @@ import {
   groupByPhone,
   inSendWindow,
   isImage,
+  isSubscriberLine,
   isMedia,
   quotedId,
   isOptOut,
@@ -142,12 +143,12 @@ async function restingBrokers(phones: string[], now: Date): Promise<Map<string, 
   const [asks, brokers] = await Promise.all([
     db.outboundMessage.findMany({
       where: { status: "SENT", kind: { in: ["BROKER_REQUEST", "BROKER_ASK"] }, to: { in: phoneVariants(phones) }, sentAt: { gte: since }, NOT: { label: { startsWith: "auto-" } } },
-      select: { to: true, sentAt: true },
+      select: { to: true, sentAt: true, label: true },
     }),
     db.broker.findMany({ where: { phones: { hasSome: phoneVariants(phones) } }, select: { phones: true, lastReplyAt: true } }),
   ]);
   const sentAt = new Map<string, Date[]>();
-  for (const a of asks) if (a.sentAt) sentAt.set(phoneKey(a.to), [...(sentAt.get(phoneKey(a.to)) ?? []), a.sentAt]);
+  for (const a of asks) if (a.sentAt && !isSubscriberLine(a.label)) sentAt.set(phoneKey(a.to), [...(sentAt.get(phoneKey(a.to)) ?? []), a.sentAt]);
   const replied = new Map<string, Date>();
   for (const b of brokers) for (const p of b.phones) if (b.lastReplyAt && (!replied.get(phoneKey(p)) || replied.get(phoneKey(p))! < b.lastReplyAt)) replied.set(phoneKey(p), b.lastReplyAt);
   for (const phone of phones) {
