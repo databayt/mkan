@@ -608,7 +608,7 @@ async function slotsTool(t: Turn, input: Record<string, unknown>) {
     : { home_number: input.home_number, slots: [], who: "someone from Mkan meets the tenant at the house", note: "No time is free in the next days: ask which day suits the tenant." };
 }
 
-async function bookTool(t: Turn, input: Record<string, unknown>) {
+export async function bookTool(t: Turn, input: Record<string, unknown>) {
   const item = homeByNumber(t, input.home_number);
   if (!item) return { error: "no such home in the latest list" };
   if ((await isTakenNow(t, item.id)) || item.availability === "rented") return { error: TAKEN_FOR_MODEL, taken: true, home_number: input.home_number };
@@ -621,8 +621,13 @@ async function bookTool(t: Turn, input: Record<string, unknown>) {
     if (when && "at" in when) at = when.at;
   }
   if (!at) return { error: "no valid time: ask which day and time (within Mkan's viewing hours), or offer slots with offer_viewing_slots" };
+  // A slot offered last night can be over by the time the tenant agrees to it (2026-12-09).
+  if (at.getTime() <= Date.now()) return { error: "that time has passed: offer new slots with offer_viewing_slots" };
   const phone = t.phone;
   const ask = (await readViewingAsk(phone)) ?? { taskId: t.taskId, listingId: item.id, at: new Date().toISOString() };
+  // As in checkTool: a home no broker has confirmed is asked about first, and that ask waits for a quiet task. Left
+  // "running", it waited 10 s on this very turn, gave up, and told the tenant no broker could be reached (2026-12-04..09).
+  await db.agentTask.updateMany({ where: { id: t.taskId, status: "RUNNING" }, data: { status: "DONE" } });
   const message = await proposeViewing({ ...ask, taskId: t.taskId, listingId: item.id }, at, phone, t.lang);
   const label = viewingLabel(at, t.lang);
   t.booked = label;
