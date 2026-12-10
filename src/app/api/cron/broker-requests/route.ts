@@ -4,6 +4,7 @@ import { expireRequests, failStuckTasks, handOnUnanswered, nudgeUnanswered, sett
 import { viewingReminders } from "@/components/agent/deal";
 import { introSweep } from "@/components/agent/deal-intro";
 import { quietSweep } from "@/components/agent/quiet-nudge";
+import { subscriptionSweep } from "@/components/agent/subscription";
 import { viewingSweep } from "@/components/agent/viewing-loop";
 
 /**
@@ -19,13 +20,16 @@ import { viewingSweep } from "@/components/agent/viewing-loop";
  * It also runs the direct-intro sweep (deal-intro.ts): terms asks, and follow-ups at 24 h and 7 days —
  * and the viewing sweep (viewing-loop.ts): a broker silent on a time the line asked them to confirm.
  *
+ * Last, paying brokers get their tenants and renewal reminders (subscription.ts) — nothing until
+ * `pnpm sub sends on`.
+ *
  * Gated by `CRON_SECRET` like the other crons; `cf/worker.js` sends it as a
  * Bearer token on the schedule in `cf/crons.json`.
  */
 export async function GET(request: NextRequest) {
   const denied = cronUnauthorized(request);
   if (denied) return denied;
-  const [{ expired, nudged, handedOn, settled }, unstuck, reminded, intros, viewings, quiet] = await Promise.all([
+  const [{ expired, nudged, handedOn, settled }, unstuck, reminded, intros, viewings, quiet, subscriptions] = await Promise.all([
     expireRequests().then(async (expired) => ({
       expired,
       // The one nudge goes at 2 daytime hours, before the hand-on at 3.
@@ -64,6 +68,11 @@ export async function GET(request: NextRequest) {
       console.warn(`[cron] quiet sweep: ${(err as Error).message}`);
       return 0;
     }),
+    // Subscribers: matched tenants and renewal reminders (subscription.ts); a no-op until switched on.
+    subscriptionSweep().catch((err) => {
+      console.warn(`[cron] subscription sweep: ${(err as Error).message}`);
+      return { leads: 0, reminders: 0 };
+    }),
   ]);
-  return NextResponse.json({ ok: true, expired, nudged, handedOn, settled, unstuck, reminded, intros, viewings, quiet });
+  return NextResponse.json({ ok: true, expired, nudged, handedOn, settled, unstuck, reminded, intros, viewings, quiet, subscriptions });
 }

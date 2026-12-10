@@ -138,6 +138,23 @@ same way as `docs/i18n/rw-review-2026-11.csv`._
 3. **Send:** from your own WhatsApp to the 5 above. When one says YES: record their zones in Twenty
    (`brokerZone`), set `relationship = PARTNER`, and put "subscription · free month from <date>" in
    `agreementNote` (then `pnpm crm:brokers --apply`).
-4. **Not built yet** (build only once a broker says yes): sending matched tenants to subscribers
-   when broker sends are gated, a `SUBSCRIPTION` money entry per payment on /monetize, and
-   counting the per-zone cap of 3.
+4. **The code is built** (2026-12-10, see "Running it" below). It sends nothing until the migration
+   is applied, main is deployed and `pnpm sub sends on` is run.
+
+## Running it
+
+Once, after you approve the price: apply migration `20261210000000_broker_subscriptions`
+(`pnpm migrate:deploy`), deploy, then `pnpm sub sends on` (broker sends must also be `gated`).
+
+| When | Command |
+| --- | --- |
+| A broker says yes | `pnpm sub add --broker=<phone> --zones=remera,kimironko` (free month starts) |
+| A broker pays | `pnpm sub pay --broker=<phone> --amount=20000 --ref=<MoMo id>` (SUBSCRIPTION money on /monetize, receipt) |
+| Under 3 tenants in a paid month | `pnpm sub free --broker=<phone>` |
+| See subscribers / next leads | `pnpm sub list` · `pnpm sub preview` |
+| Stop one | `pnpm sub cancel --broker=<phone>` |
+
+The hourly broker-requests cron sends each active subscriber at most one tenant a day, matched to
+their zones and budget, from searches of the last 72 hours. The tenant's number and name are never
+in the message. A renewal reminder goes 5 days before the period ends, with the pay number from
+`MKAN_PAYOUT_MOMO`. All of it goes through the WhatsApp outbox (hours, caps, STOP).

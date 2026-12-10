@@ -1591,6 +1591,7 @@ model Broker {
   listings ListingBroker[]
   messages OutboundMessage[]
   deals    Deal[]
+  subscription BrokerSubscription?
 
   @@index([optOut, lastSeenAt])
 }
@@ -1785,6 +1786,42 @@ model RevenueEntry {
   createdAt  DateTime    @default(now())
 
   @@index([line, receivedAt])
+}
+
+/// A broker who pays monthly for the tenants looking in their zones
+/// (docs/broker-subscription.md). The money is in RevenueEntry (SUBSCRIPTION).
+model BrokerSubscription {
+  id          String    @id @default(cuid())
+  brokerId    String    @unique
+  /// kigali-zones slugs they pay for; at most 3 subscribers share one.
+  zoneSlugs   String[]
+  startsAt    DateTime  @default(now())
+  /// The first month is free.
+  freeUntil   DateTime
+  /// The end of the last paid (or guarantee) month.
+  paidUntil   DateTime?
+  cancelledAt DateTime?
+  /// The period end the renewal reminder was sent for, so it goes once.
+  remindedFor DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  broker Broker             @relation(fields: [brokerId], references: [id], onDelete: Cascade)
+  leads  SubscriptionLead[]
+}
+
+/// One tenant sent to one subscriber, once.
+model SubscriptionLead {
+  id             String   @id @default(cuid())
+  subscriptionId String
+  taskId         String
+  /// A hash of the tenant's number: the same person searching again is not a second lead.
+  tenantKey      String
+  createdAt      DateTime @default(now())
+
+  subscription BrokerSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@unique([subscriptionId, tenantKey])
 }
 
 /// The self-improvement loop: one lever per block at a time, with a baseline
