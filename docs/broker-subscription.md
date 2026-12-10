@@ -173,22 +173,25 @@ areas offered, so the guarantee is realistic.
 | # | Broker id | Phone | Homes | Answered / asked | Last reply | Fitting tenants, 30 days | Areas to offer |
 | - | --- | --- | --: | --- | --- | --: | --- |
 | 1 | `cmw0e3yfx00089bsdh7mqgp3x` | …699 | 120 | 4/6 | 8 Dec | 11 | Rebero, Niboye, Kagarama |
-| 2 | `cmvi8a60l0001eksdy25zvsqp` | …095 | 129 | 0/1 | 1 Nov | 13 | Sonatubes, Rebero, Busanza |
+| 2 | `cmvi8a60l0001eksdy25zvsqp` | …095 | 129 | 0/1 | 1 Nov | 9 | Sonatubes, Rebero, Kagarama |
 | 3 | `cmvi8a4am0000eksdcitt33tm` | …161 | 71 | 1/5 | 30 Nov | 18 | Rebero, Gisozi, Nyamirambo |
 | 4 | `cmvi8ca9f000qeksdu8a2ftzd` | …167 | 10 | 1/3 | 9 Dec | 10 | Gisozi, Nyamirambo |
 | 5 | `cmvi8bttx000feksdu6k76rdi` | …890 | 24 | 2/1 | 10 Dec | 10 | Gisozi, Kacyiru |
-| 6 | `cmw4moqnt0000i1sd18y7fw4h` | …914 | 33 | 2/5 | 9 Dec | 13 | Busanza, Nyamirambo |
-| 7 | `cmwackbpk00076qsdtwj1zo15` | …467 | 33 | 3/3 | 13 Oct | 7 | Kagarama |
-| 8 | `cmvi8a7qo0002eksdejpsxf7r` | …650 | 59 | 0/0 | 31 Oct | 23 | Zindiro, Kacyiru, Kiyovu |
-| 9 | `cmvj7vpwa000ci5sdrbpxae0m` | …421 | 10 | 1/1 | 4 Dec | 7 | Masaka, Kiyovu |
-| 10 | `cmvi8adap0005eksdg15tgj32` | …129 | 17 | 2/4 | 1 Dec | 11 | Kicukiro, Masaka |
+| 6 | `cmvi8a7qo0002eksdejpsxf7r` | …650 | 59 | 0/0 | 31 Oct | 10 | Kacyiru, Kiyovu |
+| 7 | `cmvj7vpwa000ci5sdrbpxae0m` | …421 | 10 | 1/1 | 4 Dec | 7 | Masaka, Kiyovu |
+| 8 | `cmvi8adap0005eksdg15tgj32` | …129 | 17 | 2/4 | 1 Dec | 13 | Nyamirambo, Kicukiro, Masaka |
+| 9 | `cmvi8c27x000jeksdypuruj76` | …608 | 11 | 1/5 | 28 Nov | 14 | Kicukiro, Masaka |
+| 10 | `cmvj7wdnd000ki5sda7tinjzn` | …605 | 29 | 0/1 | 26 Oct | 7 | Kimihurura |
 
-**Areas kept for the first 5**, so that no area is offered to more than 3 of the 15: …133 and …225
+#2, #6 and #10 have never answered an ask from Mkan (their "last reply" date is unconfirmed), so
+they are the weakest. #1 also has a viewing question open: send theirs after it is settled.
+
+**Areas kept for the first 5**, so that all 15 can say yes without any area passing 3 (a part of an area counts toward it): …133 and …225
 Kimironko, Gikondo, Remera · …222 Kibagabaga, Remera, Kabeza · …453 Gikondo, Kabeza, Sonatubes ·
 …996 Kanombe, Kacyiru, Kagarama. Kimironko and Gikondo, the two most-asked areas, are full with
 them. If one of the 5 says no, their places open up.
 
-**What changed in the text** (English first, Kinyarwanda under it, still needs a native check):
+**What changed in the text** (both languages, the broker's own first; the Kinyarwanda still needs a native check):
 
 - All 10 are on record as agreeing to a 10% share, so the offer says a subscriber stops paying it.
 - "Your homes are shown first on Mkan" is **removed**: the code does not do this. Take the same line
@@ -200,4 +203,5 @@ no share for it.
 
 **How thin the demand still is:** 72 reachable tenant chats in 30 days (team numbers left out). The
 counts above overlap, since one tenant can go to 3 brokers, and a fitting chat is not a committed
-tenant. Send in two halves (1–5, then 6–10) and watch `pnpm sub list` before promising more.
+tenant. I found no record that the first 5 were sent their offer or answered, so the price is still untested.
+Send 1–5 of this batch first and see the answers before sending 6–10.
