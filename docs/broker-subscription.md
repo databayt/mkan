@@ -158,3 +158,46 @@ The hourly broker-requests cron sends each active subscriber at most one tenant 
 their zones and budget, from searches of the last 72 hours. The tenant's number and name are never
 in the message. A renewal reminder goes 5 days before the period ends, with the pay number from
 `MKAN_PAYOUT_MOMO`. All of it goes through the WhatsApp outbox (hours, caps, STOP).
+
+## Next 10 (prepared 2026-12-10, not sent)
+
+**Status: waiting for Abdout to approve the batch.** This repo is public, so brokers are listed by
+id and the last 3 digits. Names, full numbers, the filled-in text and a one-tap WhatsApp link for
+each are in `.data/broker-offers-next10.md` on the Mac (git-ignored).
+
+**How they were picked.** Brokers with a phone who have replied or answered an ask, not opted out or
+paused, duplicate rows merged by phone, the first 5 left out. Ranked by homes, answers and the
+tenants of the last 30 days who fit their zones and prices. Each has at least 3 such tenants in the
+areas offered, so the guarantee is realistic.
+
+| # | Broker id | Phone | Homes | Answered / asked | Last reply | Fitting tenants, 30 days | Areas to offer |
+| - | --- | --- | --: | --- | --- | --: | --- |
+| 1 | `cmw0e3yfx00089bsdh7mqgp3x` | …699 | 120 | 4/6 | 8 Dec | 11 | Rebero, Niboye, Kagarama |
+| 2 | `cmvi8a60l0001eksdy25zvsqp` | …095 | 129 | 0/1 | 1 Nov | 13 | Sonatubes, Rebero, Busanza |
+| 3 | `cmvi8a4am0000eksdcitt33tm` | …161 | 71 | 1/5 | 30 Nov | 18 | Rebero, Gisozi, Nyamirambo |
+| 4 | `cmvi8ca9f000qeksdu8a2ftzd` | …167 | 10 | 1/3 | 9 Dec | 10 | Gisozi, Nyamirambo |
+| 5 | `cmvi8bttx000feksdu6k76rdi` | …890 | 24 | 2/1 | 10 Dec | 10 | Gisozi, Kacyiru |
+| 6 | `cmw4moqnt0000i1sd18y7fw4h` | …914 | 33 | 2/5 | 9 Dec | 13 | Busanza, Nyamirambo |
+| 7 | `cmwackbpk00076qsdtwj1zo15` | …467 | 33 | 3/3 | 13 Oct | 7 | Kagarama |
+| 8 | `cmvi8a7qo0002eksdejpsxf7r` | …650 | 59 | 0/0 | 31 Oct | 23 | Zindiro, Kacyiru, Kiyovu |
+| 9 | `cmvj7vpwa000ci5sdrbpxae0m` | …421 | 10 | 1/1 | 4 Dec | 7 | Masaka, Kiyovu |
+| 10 | `cmvi8adap0005eksdg15tgj32` | …129 | 17 | 2/4 | 1 Dec | 11 | Kicukiro, Masaka |
+
+**Areas kept for the first 5**, so that no area is offered to more than 3 of the 15: …133 and …225
+Kimironko, Gikondo, Remera · …222 Kibagabaga, Remera, Kabeza · …453 Gikondo, Kabeza, Sonatubes ·
+…996 Kanombe, Kacyiru, Kagarama. Kimironko and Gikondo, the two most-asked areas, are full with
+them. If one of the 5 says no, their places open up.
+
+**What changed in the text** (English first, Kinyarwanda under it, still needs a native check):
+
+- All 10 are on record as agreeing to a 10% share, so the offer says a subscriber stops paying it.
+- "Your homes are shown first on Mkan" is **removed**: the code does not do this. Take the same line
+  out of the first 5's text before sending, or have it built.
+
+**Before a yes can be recorded:** apply migration `20261210000000_broker_subscriptions` and deploy.
+The code does not waive the 10% for a subscriber, so when a subscriber's deal is marked paid, record
+no share for it.
+
+**How thin the demand still is:** 72 reachable tenant chats in 30 days (team numbers left out). The
+counts above overlap, since one tenant can go to 3 brokers, and a fitting chat is not a committed
+tenant. Send in two halves (1–5, then 6–10) and watch `pnpm sub list` before promising more.
