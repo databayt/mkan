@@ -285,6 +285,17 @@ describe("who to ask", () => {
     const silent = new Map([["5:a", req("a", "NO_REPLY", hours(-24 * 12))]]);
     expect(pickBroker([b("a")], silent, now, { tenantPick: true, overridden: new Set(["a"]) })).toBeNull();
   });
+
+  // 2026-12-09: a tenant picked K5817, whose only ask had expired in the outbox unsent, and heard "no broker".
+  it("a tenant's pick asks again when the earlier ask never reached the broker", async () => {
+    const { pickBroker, newestPerBroker, reachedBroker } = await import("../../src/components/agent/broker");
+    const row = (status: string, channel: string, h: number) => ({ ...req("a", status, hours(h)), id: `${channel}${h}`, channel });
+    const unsent = [row("NO_REPLY", "queued", -24), row("NO_REPLY", "joined", -12)];
+    expect(pickBroker([b("a")], newestPerBroker(unsent), now, { tenantPick: true })).toBeNull();
+    expect(pickBroker([b("a")], newestPerBroker(unsent.filter(reachedBroker)), now, { tenantPick: true })).toEqual({ ask: b("a") });
+    // One that did go out still counts as silence, and one still waiting to go is still joined.
+    expect([row("NO_REPLY", "evolution", -24), row("PENDING", "queued", -1), row("RENTED", "joined", -24)].every(reachedBroker)).toBe(true);
+  });
 });
 
 describe("one house, several brokers", () => {

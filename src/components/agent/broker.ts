@@ -404,6 +404,13 @@ export function pickBroker(
   return again ? { ask: again, override: true } : null;
 }
 
+/**
+ * Did this request ever reach its broker? One that expired still "queued" was dropped unsent by the outbox (40 of 75
+ * asks in the week to 2026-12-10), and a "joined" row only rides on another ask, which has a row of its own. Neither
+ * is the broker's silence: a tenant's own pick may ask as if it never happened. Caps and rest still hold at the outbox.
+ */
+export const reachedBroker = (r: { status: string; channel?: string | null }): boolean => !(r.status === "NO_REPLY" && (r.channel === "queued" || r.channel === "joined"));
+
 const handleOf = (b: BrokerLink) => (b.user.sourceHostId?.startsWith("tiktok:") ? b.user.sourceHostId.slice(7) : null);
 
 /** Send each broker one message for all their homes, and record the channel it went by. */
@@ -447,14 +454,20 @@ export async function requestConfirmations(
     brokersFor(ids),
     db.brokerRequest.findMany({ where: { listingId: { in: ids }, createdAt: { gte: since } }, orderBy: { createdAt: "desc" }, select: RECENT_SELECT }),
   ]);
-  const recent = newestPerBroker(recentRows);
+  const recent = newestPerBroker(opts.tenantPick ? recentRows.filter(reachedBroker) : recentRows);
   // Brokers who already had a pick's re-ask this week, about any home: not a second one.
   const candidates = [...new Set([...brokers.values()].flat().map((b) => b.userId))];
   const overridden = new Set(
     opts.tenantPick && candidates.length
       ? (
           await db.brokerRequest.findMany({
-            where: { brokerUserId: { in: candidates }, createdAt: { gte: new Date(Date.now() - PICK_OVERRIDE_GAP_DAYS * 86_400_000) }, need: { path: ["pickOverride"], equals: true } },
+            where: {
+              brokerUserId: { in: candidates },
+              createdAt: { gte: new Date(Date.now() - PICK_OVERRIDE_GAP_DAYS * 86_400_000) },
+              need: { path: ["pickOverride"], equals: true },
+              // A re-ask that expired unsent did not use up the broker's one a week (reachedBroker).
+              OR: [{ status: { not: "NO_REPLY" } }, { channel: { not: "queued" } }],
+            },
             select: { brokerUserId: true },
           })
         ).map((q) => q.brokerUserId)
