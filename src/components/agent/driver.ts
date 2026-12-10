@@ -826,7 +826,9 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       guardDriverText(raw, {
         allowed: guardNumbers(message.text, before.filter((m) => m.role === "user").map((m) => (m as { text: string }).text), toolResults, state, chat.map((l) => l.text)),
         tenantText: message.text,
-        anyConfirmed: t.shown.some((s) => s.availability === "confirmed") || t.checks.some((c) => c.outcome === "confirmed"),
+        // Only the home in focus (the pick, else the last one shown) may be called free: a broker's yes on another home in
+        // the same chat is no proof (12-09 replay: "The home is free" beside a home nobody had confirmed).
+        anyConfirmed: ((focus) => focus != null && (t.shown.some((s) => s.id === focus && s.availability === "confirmed") || t.checks.some((c) => c.id === focus && c.outcome === "confirmed")))(t.pick?.id ?? t.shown.at(-1)?.id),
         budgetKnown: budgetKnown || !!t.requirements.maxPrice,
         budgetAsked,
         replyLanguage: state.replyLanguage,
