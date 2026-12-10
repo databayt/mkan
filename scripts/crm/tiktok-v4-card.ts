@@ -43,8 +43,11 @@ export async function cardStillsV4(dir: string, lines: CardLinesV4, tint: number
   const sub = textShape(font, lines.sub, { size: V4_SIZES.sub, fill: INK, alpha: 0.74, maxW });
   if (titles.some((t) => t.w > maxW) || sub.size < V4_SIZES.subMin) throw new Error(`card v4: "${lines.title}" / "${lines.sub}" do not fit the box`);
 
+  const company = lines.company ? textShape(font, lines.company, { size: V4_SIZES.company, fill: INK, alpha: 0.6, maxW }) : null;
   const lay = layoutV4({ titleLines: titles.length, titleSize: fit.size, priceSize: price.size, subSize: sub.size, cap: font.cap / font.upem });
-  const geom = boxV4(lay.h);
+  // The trust line, small and faint, one sub-line's gap under the sub line; the box grows by what it takes.
+  const companyBaseline = company ? lay.subBaseline + Math.round(V4_SIZES.sub * 0.22) + 18 + Math.round(company.cap) : 0;
+  const geom = boxV4(company ? companyBaseline + Math.round(company.size * 0.22) + V4_PAD.y : lay.h);
   const { w, h, r } = geom;
   const png = (s: { svg: string }): Promise<Buffer> => sharp(Buffer.from(s.svg)).png().toBuffer();
 
@@ -52,6 +55,7 @@ export async function cardStillsV4(dir: string, lines: CardLinesV4, tint: number
   for (const [i, t] of titles.entries()) texts.push({ input: await png(t), left: V4_PAD.x, top: lay.titleBaselines[i]! - t.baseline });
   texts.push({ input: await png(price), left: V4_PAD.x, top: lay.priceBaseline - price.baseline });
   texts.push({ input: await png(sub), left: V4_PAD.x, top: lay.subBaseline - sub.baseline });
+  if (company) texts.push({ input: await png(company), left: V4_PAD.x, top: companyBaseline - company.baseline });
 
   const veil = typeof tint === 'number' ? tint : await tint(geom);
 

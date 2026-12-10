@@ -12,7 +12,7 @@ export const V4_TINT_DEFAULT = 0.62;
 export const V4_PAD = { x: 40, y: 34 } as const;
 /** Box: 864 wide, x 64..928 (inside SAFE.left/right with room for the bracket), corner radius 22. Height follows the text. */
 export const V4_BOX = { x: 64, w: 864, r: 22, centre: 0.64 } as const;
-export const V4_SIZES = { title: 68, price: 64, sub: 40, titleMin: 52, subMin: 32 } as const;
+export const V4_SIZES = { title: 68, price: 64, sub: 40, titleMin: 52, subMin: 32, company: 24 } as const;
 /** The bracket: two strokes `t` thick and `arm` long (measured from the outer corner), their inner edges `gap` outside the box. */
 export const V4_BRACKET = { t: 11, arm: 44, gap: 6 } as const;
 
@@ -23,6 +23,8 @@ export interface CardLinesV4 {
   price: string;
   /** "WhatsApp chat only · 0780 984 777 · No. 44" */
   sub: string;
+  /** The faint trust line under it (companyCardLine, as on v3 since 12-08); null or absent = none */
+  company?: string | null;
 }
 
 /** "+250 780 984 777" → "0780 984 777": the number as it is dialled at home, the way people copy it. */
@@ -38,7 +40,7 @@ export function localPhone(whatsapp: string): string {
 export function cardLinesV4(r: PostRow, whatsapp: string, code?: string): CardLinesV4 {
   const v3 = cardLinesV3(r, whatsapp, code);
   const sub = [whatsapp ? 'WhatsApp chat only' : 'Chat only', whatsapp ? localPhone(whatsapp) : '', v3.code].filter(Boolean).join(' · ');
-  return { title: v3.title.replace(' in ', ', '), price: `RF ${formatRwfShort(r.priceMonth ?? 0)} / month`, sub };
+  return { title: v3.title.replace(' in ', ', '), price: `RF ${formatRwfShort(r.priceMonth ?? 0)} / month`, sub, company: v3.company };
 }
 
 /** Greedy-free wrap: one line if it fits, else the two-line split with the narrowest widest line; null if no split fits `maxW`. */
