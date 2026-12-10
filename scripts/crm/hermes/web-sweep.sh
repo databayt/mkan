@@ -46,6 +46,19 @@ echo "── $(date '+%Y-%m-%d %H:%M:%S') hermes cron (detached) ──" >>"$LOG
   --limit="$PER_SITE" --read-limit="$READ_LIMIT" --max-age="$MAX_AGE" \
   >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log"
 code=$?
+# The Mac can lose its network a moment after wait_ready passed (the 11-08 evening run: every site
+# and Slack "fetch failed" at 0 min). Wait for the network again and run once more — the sweep is
+# idempotent (seen ads are skipped), so a second pass only adds what the first missed.
+if [ "$code" -ne 0 ] && grep -q 'fetch failed' "$LOGDIR/sweep.err.log" 2>/dev/null; then
+  echo "── $(date '+%Y-%m-%d %H:%M:%S') retry after a network drop (exit $code) ──" >>"$LOGDIR/sweep.log"
+  if wait_ready 30; then
+    : >"$LOGDIR/sweep.err.log"
+    /usr/bin/caffeinate -i pnpm -s crm:web-ads run --apply --notify \
+      --limit="$PER_SITE" --read-limit="$READ_LIMIT" --max-age="$MAX_AGE" \
+      >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log"
+    code=$?
+  fi
+fi
 mins=$(( ($(date +%s) - started) / 60 ))
 
 # Then the live web homes' ads, read again every 3 days: a removed ad's home leaves /find

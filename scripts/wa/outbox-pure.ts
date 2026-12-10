@@ -213,6 +213,18 @@ export function brokerRest(asks: Date[], lastReplyAt: Date | null, now: Date): R
   return null;
 }
 
+/**
+ * How many of today's sends count against the daily cap: every one but those to Mkan's person. planOutbox
+ * exempted the rows it was about to send, but the count it was handed still held the ones already sent — on
+ * 2026-12-05 eighty loop lines to him used up a cap of 40 before a single broker ask, and most of the week's
+ * asks waited until they went stale, never sent.
+ */
+export function sentAgainstCap(sent: ReadonlyArray<{ to: string }>, exempt?: ReadonlySet<string>): number {
+  const rep = repNumber();
+  const skip = exempt ?? new Set(rep ? [rep] : []);
+  return sent.filter((s) => !skip.has(phoneKey(s.to))).length;
+}
+
 export interface Plan<R extends OutboxRow = OutboxRow> {
   /** In send order. */
   send: R[];

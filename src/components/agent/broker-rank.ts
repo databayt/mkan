@@ -15,8 +15,14 @@
  *
  * A broker the outbox would hold anyway (already messaged today, or resting
  * after silent asks — scripts/wa/outbox-pure.ts) goes behind everyone it would
- * send to now, and a broker who never answered SILENT_AFTER_ASKS asks goes last
- * — never dropped, so the home is still asked about when nobody else posted it.
+ * send to now, and a broker who never answered SILENT_AFTER_ASKS asks goes last.
+ *
+ * Since 12-05 the scorecard also counts a share they agreed and the deals they
+ * brought, and a silent broker gets no new ask at all while cooling: their last
+ * COOL_AFTER_ASKS asks unanswered, the newest under COOL_DAYS old, nothing from
+ * them since. Neither does one the outbox rests — an ask written for them waited
+ * in the queue until it went stale. Only a tenant's own pick still reaches them,
+ * once a week per broker (broker.ts pickBroker).
  *
  * The next broker is asked after FALLBACK_AWAKE_HOURS of the send window
  * (08:00–20:00 Kigali) without an answer, at most MAX_BROKERS_PER_HOME brokers
@@ -43,6 +49,16 @@ export const SILENT_ASK_MIN_HOURS = 24;
 /** Brokers asked about one home for one tenant, at most. */
 export const MAX_BROKERS_PER_HOME = 3;
 
+/** Asks in a row without an answer before a broker cools: no new ask. */
+export const COOL_AFTER_ASKS = 3;
+/** How long a cooling broker gets no new ask, from the last unanswered one. */
+export const COOL_DAYS = 14;
+
+/** Scorecard points: a share of their commission agreed, and each deal they brought (viewing booked or further). */
+export const AGREED_POINTS = 10;
+export const DEAL_POINTS = 5;
+export const MAX_DEAL_POINTS = 15;
+
 export type Relationship = "NEW" | "INTRODUCED" | "ACTIVE" | "PARTNER" | "PAUSED" | "DO_NOT_CONTACT";
 
 export interface BrokerSignal {
@@ -63,6 +79,28 @@ export interface BrokerSignal {
   held?: boolean;
   /** Their last two sent asks (each at least SILENT_ASK_MIN_HOURS old) both went unanswered: they drop behind brokers who are answering. */
   lastTwoSilent?: boolean;
+  /** Their last COOL_AFTER_ASKS asks all unanswered (answerStats): when the first and the last of them went out. */
+  silentRun?: SilentRun;
+  /** Cooling now (isCooling): no new ask. */
+  cooling?: boolean;
+  /** The outbox rests them (outbox-pure.ts brokerRest): an ask written now would only wait there. */
+  resting?: boolean;
+  /** They agreed a share of their commission with Mkan (Broker.agreedAt). */
+  agreed?: boolean;
+  /** Deals on their homes that are not lost. */
+  deals?: number;
+}
+
+export interface SilentRun {
+  from: number;
+  to: number;
+}
+
+/** A silent broker's cooling period: unanswered asks in a row, the newest recent, and no word from them since the first. */
+export function isCooling(s: Pick<BrokerSignal, "silentRun" | "lastReplyAt">, now: Date): boolean {
+  const run = s.silentRun;
+  if (!run || now.getTime() - run.to >= COOL_DAYS * DAY_MS) return false;
+  return !s.lastReplyAt || s.lastReplyAt.getTime() < run.from;
 }
 
 const RELATIONSHIP_SCORE: Record<string, number> = { PARTNER: 30, ACTIVE: 20, INTRODUCED: 8, NEW: 0 };
@@ -86,6 +124,8 @@ export function brokerScore(s: BrokerSignal, now: Date): number {
   const replied = days(s.lastReplyAt);
   if (replied != null) score += replied <= 7 ? 15 : replied <= 30 ? 8 : 0;
   if (s.lastTwoSilent) score -= 20;
+  if (s.agreed) score += AGREED_POINTS;
+  score += Math.min(MAX_DEAL_POINTS, (s.deals ?? 0) * DEAL_POINTS);
   const seen = days(s.lastSeenAt);
   if (seen != null) score += seen <= 7 ? 8 : seen <= 30 ? 4 : seen > 90 ? -5 : 0;
   if (s.replyMinutes != null) score += s.replyMinutes <= 60 ? 5 : s.replyMinutes >= 24 * 60 ? -5 : 0;
@@ -94,7 +134,7 @@ export function brokerScore(s: BrokerSignal, now: Date): number {
 
 /** 0 — ask now; 1 — the outbox would hold it, or the last two asks went unanswered; 2 — never answers, or paused: last. */
 export function brokerTier(s: BrokerSignal): 0 | 1 | 2 {
-  if (s.relationship === "PAUSED" || isSilent(s)) return 2;
+  if (s.relationship === "PAUSED" || s.cooling || isSilent(s)) return 2;
   return s.held || s.lastTwoSilent ? 1 : 0;
 }
 
@@ -161,14 +201,16 @@ export interface AskRow {
   createdAt: Date;
 }
 
+export type AnswerStat = { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean; silentRun?: SilentRun };
+
 /**
  * Per broker: asks that went out (not a later tenant joining one), and those
  * the broker answered themselves — `respondedAt` is stamped only on the rows of
  * the broker who answered (broker.ts applyAnswer), not on another broker's ask
  * about the same home that the answer closed.
  */
-export function answerStats(rows: readonly AskRow[], now: Date): Map<string, { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean }> {
-  const out = new Map<string, { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean }>();
+export function answerStats(rows: readonly AskRow[], now: Date): Map<string, AnswerStat> {
+  const out = new Map<string, AnswerStat>();
   const asks = new Map<string, { at: number; answered: boolean }[]>();
   const recent = now.getTime() - STATS_DAYS * DAY_MS;
   const long = now.getTime() - SILENT_LOOKBACK_DAYS * DAY_MS;
@@ -190,6 +232,8 @@ export function answerStats(rows: readonly AskRow[], now: Date): Map<string, { a
   for (const [id, list] of asks) {
     const last = list.filter((a) => a.at <= ripe).sort((a, b) => b.at - a.at).slice(0, 2);
     if (last.length === 2 && last.every((a) => !a.answered)) out.get(id)!.lastTwoSilent = true;
+    const run = list.filter((a) => a.at <= ripe).sort((a, b) => b.at - a.at).slice(0, COOL_AFTER_ASKS);
+    if (run.length === COOL_AFTER_ASKS && run.every((a) => !a.answered)) out.get(id)!.silentRun = { from: run[run.length - 1]!.at, to: run[0]!.at };
   }
   return out;
 }

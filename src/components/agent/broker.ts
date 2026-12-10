@@ -25,7 +25,7 @@ import { publicAppUrl, waLink } from "../../../scripts/crm/public-links";
 import { lastTenantAt, reachedAt, REASK_GAP_DAYS, TENANT_REACH, tenantActive, tenantGate, tenantNumber } from "./broker-gate";
 import { askedOnLabel, viewingLabel } from "./deal-pure";
 import { ALERT_LABEL, inSendWindow, phoneKey, REST_DAYS, brokerRest, startOfKigaliDay } from "../../../scripts/wa/outbox-pure";
-import { answerStats, dueForNext, MAX_BROKERS_PER_HOME, nudgeDue, rankBrokers, SILENT_LOOKBACK_DAYS, type BrokerSignal } from "./broker-rank";
+import { answerStats, dueForNext, isCooling, MAX_BROKERS_PER_HOME, nudgeDue, rankBrokers, SILENT_LOOKBACK_DAYS, type BrokerSignal } from "./broker-rank";
 import { tenantNotice } from "./notice";
 import { availabilityMessage, brokerAnswerMessage, brokerNumber, needLines, needSummary, nudgeMessage, takenNextMessage, tenantStatedBudget, viewingRep, type BrokerHomeLine, type BrokerVoice } from "./broker-message";
 import { storedLang } from "./broker-read-pure";
@@ -114,7 +114,9 @@ type BrokerLink = {
   user: { phoneNumber: string | null; username: string | null; sourceHostId: string | null };
   listing?: HomeForLink;
   /** Their directory row, when the ad is linked to one: what the ranking reads. */
-  broker?: { relationship: string; lastReplyAt: Date | null; lastSeenAt: Date | null; replyMinutes: number | null } | null;
+  broker?: { relationship: string; lastReplyAt: Date | null; lastSeenAt: Date | null; replyMinutes: number | null; agreedAt?: Date | null; deals?: { id: string }[] } | null;
+  /** Silent and cooling, or rested by the outbox (broker-rank.ts): no new ask but a tenant's own pick. */
+  noNewAsk?: boolean;
 };
 type HomeForLink = { id: number; sourceUrl: string | null; isPublished: boolean; code: string | null; sourceListingId: string | null };
 const HOME_FOR_LINK = { id: true, sourceUrl: true, isPublished: true, code: true, sourceListingId: true } as const;
@@ -234,11 +236,15 @@ export async function brokersFor(listingIds: number[], now = new Date()): Promis
       sourceUrl: true,
       user: { select: { phoneNumber: true, username: true, sourceHostId: true } },
       listing: { select: HOME_FOR_LINK },
-      broker: { select: { relationship: true, lastReplyAt: true, lastSeenAt: true, replyMinutes: true } },
+      broker: { select: { relationship: true, lastReplyAt: true, lastSeenAt: true, replyMinutes: true, agreedAt: true, deals: { where: { status: { not: "LOST" } }, select: { id: true } } } },
     },
   });
   const reachable = links.filter((l) => l.user.phoneNumber);
   const signals = await brokerSignals(reachable, now);
+  for (const l of reachable as BrokerLink[]) {
+    const s = signals.get(l.userId);
+    l.noNewAsk = !!(s?.cooling || s?.resting);
+  }
   const out = new Map<number, BrokerLink[]>();
   for (const l of reachable) out.set(l.listingId, [...(out.get(l.listingId) ?? []), l]);
   for (const [id, list] of out) out.set(id, rankBrokers(list, (l) => signals.get(l.userId) ?? { asked: 0, answered: 0, askedLong: 0, answeredLong: 0 }, now));
@@ -280,13 +286,18 @@ async function brokerSignals(links: BrokerLink[], now: Date): Promise<Map<string
     const key = phoneKey(l.user.phoneNumber!);
     const s = stats.get(l.userId) ?? { asked: 0, answered: 0, askedLong: 0, answeredLong: 0 };
     const lastReplyAt = l.broker?.lastReplyAt ?? null;
+    const rest = brokerRest(sent.get(key) ?? [], lastReplyAt, now) != null;
     out.set(l.userId, {
       ...s,
+      cooling: isCooling({ silentRun: s.silentRun, lastReplyAt }, now),
+      resting: rest,
+      agreed: !!l.broker?.agreedAt,
+      deals: l.broker?.deals?.length ?? 0,
       relationship: l.broker?.relationship ?? null,
       lastReplyAt,
       lastSeenAt: l.broker?.lastSeenAt ?? null,
       replyMinutes: l.broker?.replyMinutes ?? null,
-      held: busy.has(key) || brokerRest(sent.get(key) ?? [], lastReplyAt, now) != null,
+      held: busy.has(key) || rest,
     });
   }
   return out;
@@ -374,15 +385,21 @@ export function pickBroker(
   // A broker who answered "available" may be asked again once that answer is old; silence and "rented" wait out the gap.
   const fresh = brokers.find((b) => {
     const r = recent.get(`${b.listingId}:${b.userId}`);
+    if (b.noNewAsk) return false;
     if (!r && digits(b) && askedNumbers.has(digits(b))) return false;
     return !r || (r.status === "AVAILABLE" && now - r.createdAt.getTime() > CONFIRMATION_TTL_DAYS * 86_400_000);
   });
   if (fresh) return { ask: fresh };
   if (!opts.tenantPick) return null;
-  // The tenant chose this home themselves: the best-ranked broker who was silent on it gets one more ask.
+  // The tenant chose this home themselves: the best-ranked broker who was silent on it gets one more ask — and a
+  // cooling or rested one, not yet asked about it, gets the same one a week (its label passes the outbox's rest).
   const again = brokers.find((b) => {
+    if (opts.overridden?.has(b.userId)) return false;
     const r = recent.get(`${b.listingId}:${b.userId}`);
-    return r?.status === "NO_REPLY" && now - r.createdAt.getTime() >= PICK_REASK_MIN_DAYS * 86_400_000 && !opts.overridden?.has(b.userId);
+    if (!r) return !!b.noNewAsk && !(digits(b) && askedNumbers.has(digits(b)));
+    const age = now - r.createdAt.getTime();
+    if (r.status === "NO_REPLY") return age >= PICK_REASK_MIN_DAYS * 86_400_000;
+    return !!b.noNewAsk && r.status === "AVAILABLE" && age > CONFIRMATION_TTL_DAYS * 86_400_000;
   });
   return again ? { ask: again, override: true } : null;
 }

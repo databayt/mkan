@@ -44,6 +44,8 @@ import {
   passScheduler,
   planOutbox,
   recipientKey,
+  sentAgainstCap,
+  BROKER_GAP_MS,
   reminderOf,
   startOfKigaliDay,
   typingMs,
@@ -184,7 +186,8 @@ async function drain(dry: boolean, log: Log, sendsOff: boolean): Promise<{ sent:
   const plan = planOutbox<(typeof rows)[number] & OutboxRow>({
     now,
     rows,
-    sentToday: sentRows.length,
+    // Mkan's person never spends the cap, in the rows already sent as in those about to go.
+    sentToday: sentAgainstCap(sentRows),
     lastSentAt,
     optedOutBrokers: new Set(brokers.filter((b) => b.optOut).map((b) => b.id)),
     optedOutPhones: new Set([...optedOutByPhone.flatMap((b) => b.phones.map(phoneKey)), ...optedOutPosters.map((p) => phoneKey(p.user.phoneNumber ?? ""))]),
@@ -200,7 +203,7 @@ async function drain(dry: boolean, log: Log, sendsOff: boolean): Promise<{ sent:
   const brokerRows = plan.send.filter((r) => r.kind !== "TENANT_ALERT");
   if (gapLeft > 0 && brokerRows.length && !dry) kickOutbox("broker-gap", gapLeft + 1_000);
   const toSend = [...alerts, ...(gapLeft > 0 ? [] : brokerRows.slice(0, BROKER_SENDS_PER_TICK))];
-  log(`queued ${rows.length} · sent today ${sentRows.length}/${cap} · plan ${plan.send.length} (this tick ${toSend.length}) · skip ${plan.skip.length} · hold ${JSON.stringify(held)}${sendsOff ? " · broker sends OFF" : ""}`);
+  log(`queued ${rows.length} · sent today ${sentAgainstCap(sentRows)}/${cap} (+${sentRows.length - sentAgainstCap(sentRows)} to Mkan's person) · plan ${plan.send.length} (this tick ${toSend.length}) · skip ${plan.skip.length} · hold ${JSON.stringify(held)}${sendsOff ? " · broker sends OFF" : ""}`);
 
   for (const { row, reason } of plan.skip) {
     log(`skip ${row.id} ${row.kind}: ${SKIP_TEXT[reason]}`);
@@ -326,6 +329,9 @@ async function drain(dry: boolean, log: Log, sendsOff: boolean): Promise<{ sent:
       }
     }
   }
+  // More asks are ready: the next one goes after the broker gap, not at the next cron tick (up to 15 min by
+  // day, an hour at night) — a backlog went stale waiting its turn one tick at a time.
+  if (!dry && gapLeft === 0 && brokerRows.length > BROKER_SENDS_PER_TICK) kickOutbox("broker-next", BROKER_GAP_MS + 1_000);
   return { sent };
 }
 

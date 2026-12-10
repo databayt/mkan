@@ -8,7 +8,7 @@ import { KIGALI_ZONE_BY_SLUG, zoneWithin } from "@/lib/geo/kigali-zones";
 import type { HomeType, MustHave, Requirements } from "./requirements";
 import { longStayCost, monthlyRent, shortStayCost, type CostEstimate, type PricedHome } from "./cost";
 import { inArea, inNeighbourhood, neighbourhoodNamed } from "./areas";
-import { confirmedRecentPoints, ghostPoints, recencyPoints } from "./recency-pure";
+import { adAgeDays, confirmedRecentPoints, ghostPoints, RECENT_DAYS, recencyPoints } from "./recency-pure";
 import { tierRankPoints, type Tier } from "@/lib/trust/broker-score-pure";
 
 /** Standalone homes with their own compound. */
@@ -69,6 +69,19 @@ export interface Candidate extends PricedHome {
   brokerTier?: Tier | null;
   /** Every broker of the home was asked 3+ times in 30 days and answered none (broker-rank.ts silentHomes): listed after homes whose brokers answer. */
   brokerSilent?: boolean;
+  /** A broker of the home answered one of our asks in the last 30 days: ahead of homes of similar fit (answeringPoints). */
+  brokerAnswers?: boolean;
+}
+
+/** A broker who answers, on an ad confirmed or posted in the last RECENT_DAYS; on an older one, less. */
+export const ANSWERS_LIVE_POINTS = 8;
+export const ANSWERS_POINTS = 3;
+
+/** The tie-break between homes of similar fit (2026-12-05), far under a budget fit (+30) or a confirmed-free home (+20). */
+export function answeringPoints(c: Pick<Candidate, "brokerAnswers" | "adAt" | "confirmedAt">, now: Date): number {
+  if (!c.brokerAnswers) return 0;
+  const age = adAgeDays(c.adAt, now);
+  return isFresh(c.confirmedAt, now) || (age != null && age <= RECENT_DAYS) ? ANSWERS_LIVE_POINTS : ANSWERS_POINTS;
 }
 
 /**
@@ -515,6 +528,7 @@ export function scoreCandidate(c: Candidate, r: Requirements, dupes = 0, now = n
   }
   // A reliable broker breaks ties: Gold +6, Silver +3 (TIER_RANK_POINTS), far under a confirmed-free home (+20).
   score += tierRankPoints(c.brokerTier);
+  score += answeringPoints(c, now);
   if (r.maxUpfront && cost.total > r.maxUpfront) {
     reasons.push("upfrontOver");
     score -= 25;

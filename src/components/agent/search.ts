@@ -176,7 +176,7 @@ type CandidateRow = Prisma.ListingGetPayload<{ select: typeof CANDIDATE_SELECT }
 /** Rows → what ranking reads: homes a broker said are taken drop out, a broker's yes becomes a confirmation. */
 async function toCandidates(rows: CandidateRow[]): Promise<Candidate[]> {
   const answers = await brokerAnswers(rows.map((row) => row.id));
-  const { tiers, silent } = await brokerFactsFor(rows.map((row) => row.id));
+  const { tiers, silent, answering } = await brokerFactsFor(rows.map((row) => row.id));
   return rows
     .filter((row) => answers.get(row.id)?.status !== "RENTED")
     .map((row) => ({
@@ -220,6 +220,7 @@ async function toCandidates(rows: CandidateRow[]): Promise<Candidate[]> {
     confirmedAt: answers.get(row.id)?.status === "AVAILABLE" ? answers.get(row.id)!.at : null,
     brokerTier: tiers.get(row.id) ?? null,
     brokerSilent: silent.has(row.id),
+    brokerAnswers: answering.has(row.id),
   }));
 }
 
@@ -234,17 +235,21 @@ async function answerRatesByUser(): Promise<Map<string, { asked: number; answere
 
 /**
  * What the ranking knows about each home's brokers, from one read of their links: the best tier (a tie-break, never a
- * filter) and whether every broker has gone silent (a demotion, never a filter). Empty when a read fails.
+ * filter), whether every broker has gone silent (a demotion, never a filter) and whether any of them answers. Empty when a
+ * read fails.
  */
-async function brokerFactsFor(ids: number[]): Promise<{ tiers: Map<number, Tier>; silent: Set<number> }> {
+async function brokerFactsFor(ids: number[]): Promise<{ tiers: Map<number, Tier>; silent: Set<number>; answering: Set<number> }> {
   const tiers = new Map<number, Tier>();
+  const answering = new Set<number>();
   let silent = new Set<number>();
-  if (ids.length === 0) return { tiers, silent };
+  if (ids.length === 0) return { tiers, silent, answering };
   try {
     const links = await db.listingBroker.findMany({ where: { listingId: { in: ids } }, select: { listingId: true, userId: true } });
     const byHome = new Map<number, string[]>();
     for (const l of links) byHome.set(l.listingId, [...(byHome.get(l.listingId) ?? []), l.userId]);
-    silent = silentHomes(byHome, await answerRatesByUser().catch(() => new Map()));
+    const rates = await answerRatesByUser().catch(() => new Map<string, { asked: number; answered: number }>());
+    silent = silentHomes(byHome, rates);
+    for (const [id, users] of byHome) if (users.some((u) => (rates.get(u)?.answered ?? 0) > 0)) answering.add(id);
     const book = await loadTierBook(db).catch(() => null);
     if (book && book.byUser.size > 0) {
       for (const [id, users] of byHome) {
@@ -255,7 +260,7 @@ async function brokerFactsFor(ids: number[]): Promise<{ tiers: Map<number, Tier>
   } catch {
     // No tier, no boost; no record, no demotion.
   }
-  return { tiers, silent };
+  return { tiers, silent, answering };
 }
 
 /**

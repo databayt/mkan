@@ -83,7 +83,7 @@ export function ghostPoints(adAt: Date | string | null | undefined, confirmedAt:
 export interface HomeBrokerQuality {
   /** Someone with a number can be asked about this home at all. */
   hasBroker: boolean;
-  /** Every broker who posted it was asked SILENT_ASKS+ times and never answered. */
+  /** No broker who posted it can be asked now: never answered in SILENT_ASKS+ asks, cooling, or rested. */
   allSilent: boolean;
   /** The best 30-day answer rate among the brokers who are not silent, smoothed (0..1). */
   rate: number;
@@ -95,8 +95,9 @@ export interface HomeBrokerQuality {
 export const neverAnswers = (s: { askedLong: number; answeredLong: number }): boolean => s.askedLong >= SILENT_ASKS && s.answeredLong === 0;
 
 /** The quality of a home's brokers from their signals: silent ones do not count; the best of the rest sets the rate. */
-export function homeBrokerQuality(signals: readonly { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean }[], brokerId?: string): HomeBrokerQuality {
-  const usable = signals.filter((s) => !neverAnswers(s));
+export function homeBrokerQuality(signals: readonly { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean; cooling?: boolean; resting?: boolean }[], brokerId?: string): HomeBrokerQuality {
+  // A cooling or rested broker gets no pre-verify ask either (broker-rank.ts).
+  const usable = signals.filter((s) => !neverAnswers(s) && !s.cooling && !s.resting);
   // A broker whose last two asks went unanswered counts half: he is still asked when nobody else posted the home.
   const rate = usable.reduce((best, s) => Math.max(best, ((s.answered + 1) / (s.asked + 2)) * (s.lastTwoSilent ? 0.5 : 1)), 0);
   return { hasBroker: signals.length > 0, allSilent: signals.length > 0 && usable.length === 0, rate, ...(brokerId ? { brokerId } : {}) };
@@ -114,13 +115,19 @@ export interface PreverifyCandidate {
 /**
  * Which of the shortlisted homes to ask about before the tenant sees any. A broker-confirmed home keeps its place
  * (it costs no ask); the rest are ordered fresh first, then by the broker's answer rate, and a home whose brokers
- * all went silent is never a target. Ties keep the ranking's order. At most `n`.
+ * all went silent is never a target. An ad older than RECENT_DAYS is asked about only when no younger one is left to
+ * ask (2026-12-05: 9% of the week's asks were about an ad under 3 days old). Ties keep the ranking's order. At most `n`.
  */
 export function preverifyTargets<T extends PreverifyCandidate>(items: readonly T[], quality: ReadonlyMap<number, HomeBrokerQuality>, now: Date, n: number): T[] {
   const confirmed = (x: T) => x.availability === "confirmed";
   const askable = items.filter((x) => confirmed(x) || !quality.get(x.id)?.allSilent);
   const weight = (x: T) => recencyPoints(x.adAt, now) + (quality.get(x.id)?.rate ?? 0.5) * 20;
-  const sorted = askable
+  const young = (x: T) => {
+    const age = adAgeDays(x.adAt, now);
+    return age == null || age <= RECENT_DAYS || confirmedRecently(x.confirmedAt, now);
+  };
+  const pool = askable.some((x) => !confirmed(x) && young(x)) ? askable.filter((x) => confirmed(x) || young(x)) : askable;
+  const sorted = pool
     .map((x, i) => ({ x, i, c: confirmed(x), r: confirmedRecently(x.confirmedAt, now), w: weight(x) }))
     .sort((a, b) => Number(b.c) - Number(a.c) || Number(b.r) - Number(a.r) || b.w - a.w || a.i - b.i);
   // Up to n asks go out together, so they must reach different brokers: a broker gets one message a day (outbox-pure.ts),
