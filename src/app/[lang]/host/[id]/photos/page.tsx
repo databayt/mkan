@@ -7,7 +7,6 @@ import React, { useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Image from 'next/image';
 import { Plus } from 'lucide-react';
-import HostStepLayout from '@/components/host/host-step-layout';
 import { useListing } from '@/components/host/use-listing';
 import { useHostValidation } from '@/context/onboarding-validation-context';
 import { useDictionary } from '@/components/internationalization/dictionary-context';

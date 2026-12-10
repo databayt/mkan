@@ -10,11 +10,7 @@ import { useDictionary } from "@/components/internationalization/dictionary-cont
 import { featureLabel } from "@/components/listings/feature-icons";
 import { formatCurrency, formatNumber } from "@/lib/i18n/formatters";
 import type { Locale } from "@/components/internationalization/config";
-import {
-  ChevronLeftIcon,
-  GearIcon,
-  PhotosGridIcon,
-} from "@/components/hosting/listing/editor-icons";
+import { ChevronLeftIcon, GearIcon } from "@/components/hosting/listing/editor-icons";
 
 type Section = { slug: string; label: string; value: string };
 

@@ -17,7 +17,6 @@ import "server-only";
  */
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { publicAppUrl } from "../../../scripts/crm/public-links";
 import { appendUserMessage, type CurrentTask } from "./append";
 import { appendTaskEvents, brokerQualityFor, brokerVerdicts } from "./broker";
 import { withVerdicts } from "./confirm-pure";
@@ -31,9 +30,9 @@ import { canSpend, claudeClient, DRIVER_MODEL, noteFailure, recordSpend } from "
 import { openDemand, optInDemand } from "./demand";
 import { proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
 import { phrase } from "./phrasebook-pure";
-import { dealLang, moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
+import { moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
 import { converse, type LoopResult } from "./driver-loop";
-import { slotOnAgreement, brokerCheckOf, closestOverBudget, composeReply, confirmedFirst, driverEnabled, driverSystem, guardDriverText, guardNumbers, hasRealBrief, hasStatedNeed, matchFirst, budgetAsksIn, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
+import { slotOnAgreement, brokerCheckOf, closestOverBudget, composeReply, driverEnabled, driverSystem, guardDriverText, guardNumbers, hasRealBrief, hasStatedNeed, matchFirst, budgetAsksIn, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { findChatMessages } from "@/lib/whatsapp/evolution";
 import { messageText } from "../../../scripts/wa/outbox-pure";
@@ -46,7 +45,6 @@ import { relaxations } from "./relax";
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements, parseRequirements, type Requirements } from "./requirements";
 import { restingStatus, TURN_DEADLINE_MS } from "./run";
 import { searchKigali, toShortlist } from "./search";
-import { loadTask } from "./task-view";
 import type { AgentMessage, DriverNote, EventKind, ShortlistItem, StepStatus } from "./types";
 import type { Viewer } from "./profile";
 import { homeSentence, homesBatchSentence, FIRST_SHOW, LAST_MOVE_SHOW, showCap } from "./home-line-pure";

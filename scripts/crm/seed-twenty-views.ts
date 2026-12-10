@@ -17,7 +17,7 @@
  * createViewSort / createViewFilter, getViews(objectMetadataId).
  */
 import { config } from 'dotenv';
-import { VIEWS, type ViewDef } from './twenty-views';
+import { VIEWS } from './twenty-views';
 
 config({ override: true }); // load central .env (TWENTY_API_URL / TWENTY_API_KEY)
 

@@ -22,24 +22,8 @@ function dayWindow(input: Date | string): { gte: Date; lt: Date } {
   const lt = fromZonedTime(endOfDay(zoned), MARKET_TZ);
   return { gte, lt };
 }
-import {
-  transportOfficeDraftSchema,
-  transportOfficeSchema,
-  busSchema,
-  routeSchema,
-  tripSchema,
-  bookingSchema as transportBookingSchema,
-  paymentSchema as transportPaymentSchema,
-} from '@/lib/schemas/travel-schemas';
-import type {
-  TransportOfficeFormData,
-  TransportOfficeDraftData,
-  BusFormData,
-  RouteFormData,
-  TripFormData,
-  BookingFormData,
-  PaymentFormData,
-} from '@/lib/schemas/travel-schemas';
+import { transportOfficeDraftSchema, transportOfficeSchema, busSchema, routeSchema, bookingSchema as transportBookingSchema } from '@/lib/schemas/travel-schemas';
+import type { BusFormData, RouteFormData, TripFormData, PaymentFormData } from '@/lib/schemas/travel-schemas';
 import { sanitizeInput, sanitizeEmail, sanitizePhone } from "@/lib/sanitization";
 import { logger } from "@/lib/logger";
 import { getStripe } from "@/lib/stripe";

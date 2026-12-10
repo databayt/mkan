@@ -41,7 +41,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Ratchet: 934 legacy warnings on 2026-11-06, the first day lint ran at all (the config used to
       # crash). Lower this as warnings are fixed; never raise it. 939 on 2026-11-15.
-      - run: pnpm exec eslint . --max-warnings 939
+      # 869 on 2026-12-10 after pruning unused imports (976 had broken the job).
+      - run: pnpm exec eslint . --max-warnings 869
 
   test:
     name: Unit Tests

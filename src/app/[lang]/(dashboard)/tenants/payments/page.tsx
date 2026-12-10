@@ -1,6 +1,6 @@
 import type { Locale } from "@/components/internationalization/config";
 import Link from "next/link";
-import { CreditCard, Home, Clock, Check, AlertCircle } from "lucide-react";
+import { Home, Clock, Check, AlertCircle } from "lucide-react";
 
 import { auth } from "@/lib/auth";
 import { getUserPayments } from "@/lib/actions/payment-actions";

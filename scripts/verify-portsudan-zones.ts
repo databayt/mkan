@@ -3,14 +3,8 @@
  */
 import "dotenv/config";
 import { db } from "@/lib/db";
-import {
-  PORT_SUDAN_ZONES,
-  PORT_SUDAN_ZONE_BY_SLUG,
-  getPortSudanZone,
-  getPortSudanZoneLabel,
-  searchPortSudanZones,
-} from "@/lib/geo/portsudan-zones";
-import { zoneKeyFor, zoneLabel } from "@/lib/geo/zone";
+import { PORT_SUDAN_ZONE_BY_SLUG } from "@/lib/geo/portsudan-zones";
+import { zoneLabel } from "@/lib/geo/zone";
 import {
   getLocationSuggestions,
   getPopularLocations,

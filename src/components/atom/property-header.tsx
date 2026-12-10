@@ -3,7 +3,6 @@
 import React from 'react';
 import { MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { ShareIcon, HeartIcon } from '@/components/atom/icons';
 import { useDictionary } from '@/components/internationalization/dictionary-context';
 

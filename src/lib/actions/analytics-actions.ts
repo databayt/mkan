@@ -1,6 +1,6 @@
 "use server";
 
-import { Prisma, BookingStatus, VisitOutcome } from "@prisma/client";
+import { BookingStatus, VisitOutcome } from "@prisma/client";
 
 import { auth, isAdminOrSuper } from "@/lib/auth";
 import { db } from "@/lib/db";

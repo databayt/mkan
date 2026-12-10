@@ -46,7 +46,7 @@
  */
 import { config } from 'dotenv';
 import { readFileSync, existsSync } from 'node:fs';
-import { CITY_OPTIONS, PLACES, STATES } from './sudan-places';
+import { PLACES, STATES } from './sudan-places';
 import { DISTRICTS, KIGALI, RWANDA } from '@/lib/geo/rwanda-places';
 import { regionFromArgv } from './regions';
 

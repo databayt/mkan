@@ -1,7 +1,6 @@
 "use client";
 
 import React from 'react';
-import Image from 'next/image';
 import { Button } from '@/components/ui/button';
 import { HelpCircle, Bookmark } from 'lucide-react';
 import { useDictionary } from '@/components/internationalization/use-dictionary';

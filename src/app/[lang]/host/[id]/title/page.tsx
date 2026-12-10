@@ -4,7 +4,6 @@ export const dynamic = 'force-dynamic';
 
 import React, { useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import { StepNavigation } from '@/components/host/step-navigation';
 import { useHostValidation } from '@/context/onboarding-validation-context';
 import { ListingProvider, useListing } from '@/components/host/use-listing';
 import { useDictionary } from '@/components/internationalization/dictionary-context';

@@ -4,8 +4,6 @@ export const dynamic = 'force-dynamic';
 
 import React from 'react';
 import { useRouter, usePathname } from 'next/navigation';
-import HostStepLayout from '@/components/host/host-step-layout';
-import { useHostValidation } from '@/context/onboarding-validation-context';
 import { ListingProvider, useListing } from '@/components/host/use-listing';
 import { LocationForm } from '@/components/host/location/form';
 import { useDictionary } from '@/components/internationalization/dictionary-context';

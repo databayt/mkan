@@ -4,7 +4,6 @@ import type { Locale } from "@/components/internationalization/config";
 import { useEffect, useRef, useState } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";

@@ -29,7 +29,7 @@
  * loudly after MAX_FAILS and only then given up on; a silent drop is the one
  * outcome this lane must never produce.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { extname, join } from 'node:path';
 import {

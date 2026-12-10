@@ -3,7 +3,7 @@
  * across a STOP, a person typing, a personal chat or a team number. The one nudge of 11-14 (six of eight chats ended
  * after the homes went out) is the first of the two.
  */
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { afterViewingLikedText, afterViewingNotHomesText, tenantWantsBrokerMessage, type OfferHome } from "@/components/agent/deal-pure";
 import {
   FIRST_AFTER_MS,

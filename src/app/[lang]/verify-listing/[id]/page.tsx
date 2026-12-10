@@ -1,6 +1,6 @@
 import type { Locale } from "@/components/internationalization/config";
 import React from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { CheckCircle, Circle, ArrowLeft, AlertCircle } from 'lucide-react';

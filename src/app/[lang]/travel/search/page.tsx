@@ -1,7 +1,6 @@
 import { Metadata } from "next";
 import { Suspense } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { redirect } from 'next/navigation';
 import { format, parseISO } from 'date-fns';
 import { ar } from 'date-fns/locale';
 

@@ -1,7 +1,6 @@
 "use client"
 import { cdn } from "@/lib/cdn";
 
-import { useState } from "react"
 import { BlurImage } from "@/components/atom/blur-image"
 
 interface PhotoSection {

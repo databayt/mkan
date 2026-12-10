@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { FORM_LIMITS, ERROR_MESSAGES } from '../constants'
+import { FORM_LIMITS } from '../constants';
 
 export const floorPlanSchema = z.object({
   bedrooms: z.number()

@@ -3,7 +3,6 @@
 import React from 'react';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { Badge } from '@/components/ui/badge';
 import { useDictionary } from '@/components/internationalization/dictionary-context';
 
 interface HostStepHeaderProps {

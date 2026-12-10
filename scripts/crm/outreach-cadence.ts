@@ -41,7 +41,7 @@
 import { config } from 'dotenv';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { draftMessage, type Lang } from './outreach-templates';
+import { draftMessage } from './outreach-templates';
 
 config({ override: true });
 

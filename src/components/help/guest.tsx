@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { AlertCircle, ChevronRight } from "lucide-react"
+import { ChevronRight } from "lucide-react";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 
 export default function Guest() {

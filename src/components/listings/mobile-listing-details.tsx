@@ -2,10 +2,7 @@
 import { cdn } from "@/lib/cdn";
 
 import React, { useState, useRef, useCallback } from 'react';
-import { MapPin, Bed, Bath, Users, Square } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { ShareIcon, HeartIcon, Superhost, BackArrowIcon } from '@/components/atom/icons';
+import { ShareIcon, HeartIcon, BackArrowIcon } from '@/components/atom/icons';
 import { useRouter } from 'next/navigation';
 import { useFavorites } from '@/components/favorites/favorites-context';
 import MobileInfo from './mobile-info';
@@ -13,9 +10,7 @@ import MobileAmenities from './mobile-amenities';
 import Laurel from './laurel';
 import AirbnbInfo from '@/components/atom/property-info';
 import WhereYouSleep from './where-you-sleep';
-import HostedBy from './hosted-by';
 import { PropertyImageFallback } from '@/components/atom/property-image-fallback';
-import { PropertyImage } from '@/components/atom/property-image';
 import { BlurImage } from '@/components/atom/blur-image';
 import cdnVariantLoader from '@/lib/image-loader';
 import { STOCK_BLUR } from '@/lib/stock-blur-map';

@@ -27,10 +27,8 @@ function FilterTriggerIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import {
   Select,
   SelectContent,

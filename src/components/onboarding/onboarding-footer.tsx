@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { HelpCircle, Bookmark } from 'lucide-react';
 import { ReportIssue } from '@/components/report-issue/mkan-report-issue';
-import type { OnboardingFooterConfig, OnboardingFooterProps } from './types';
+import type { OnboardingFooterProps } from './types';
 
 /**
  * Generic onboarding footer component with progress bars and navigation

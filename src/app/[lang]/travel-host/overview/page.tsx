@@ -4,7 +4,6 @@ import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import OnboardingStepsOverview from '@/components/onboarding/onboarding-steps-overview';
 import { TRANSPORT_OVERVIEW_CONFIG } from '@/components/onboarding/configs';
-import { createTransportOffice } from '@/lib/actions/travel-actions';
 import { useAuthRedirect } from '@/hooks/use-auth-redirect';
 import { OnboardingOverviewSkeleton } from '@/components/atom/skeletons';
 import { useDictionary } from '@/components/internationalization/dictionary-context';

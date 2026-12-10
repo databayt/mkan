@@ -1,10 +1,9 @@
 'use client';
 
 import { memo, useMemo } from 'react';
-import { ArrowRight, BadgeCheck, Star, Bus, ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 
-import { Badge } from '@/components/ui/badge';
 import { useLocale } from '@/components/internationalization/use-locale';
 import { useDictionary } from '@/components/internationalization/dictionary-context';
 import { formatCurrency, formatNumber } from '@/lib/i18n/formatters';

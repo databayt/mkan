@@ -14,18 +14,7 @@ import {
   DialogTrigger,
   DialogFooter
 } from '@/components/ui/dialog';
-import {
-  Settings2,
-  X,
-  Wifi,
-  Car,
-  Waves,
-  Mountain,
-  Home,
-  Building,
-  TreePine,
-  UtensilsCrossed
-} from 'lucide-react';
+import { Settings2, Wifi, Car, Waves, Mountain, Home, Building, TreePine, UtensilsCrossed } from 'lucide-react';
 import { useDictionary } from '@/components/internationalization/dictionary-context';
 import { useLocale } from '@/components/internationalization/use-locale';
 import { formatCurrency } from '@/lib/i18n/formatters';

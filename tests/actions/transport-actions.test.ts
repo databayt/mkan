@@ -101,45 +101,7 @@ vi.mock("@/lib/logger", () => ({
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 
-import {
-  getAssemblyPoints,
-  getCities,
-  createTransportOffice,
-  updateTransportOffice,
-  getTransportOffice,
-  getMyOffices,
-  publishOffice,
-  getTransportOffices,
-  deleteTransportOffice,
-  createBus,
-  updateBus,
-  deleteBus,
-  getBuses,
-  createRoute,
-  updateRoute,
-  deleteRoute,
-  getRoutes,
-  searchRoutes,
-  createTrip,
-  updateTrip,
-  cancelTrip,
-  getTrips,
-  getTripDetails,
-  getTripSeats,
-  deleteTrip,
-  createBooking,
-  confirmBooking,
-  cancelBooking,
-  getBooking,
-  getMyBookings,
-  getOfficeBookings,
-  processPayment,
-  verifyPayment,
-  generateTicketData,
-  validateTicket,
-  getOfficeDashboardStats,
-  updateBookingStatus,
-} from "@/lib/actions/travel-actions";
+import { getAssemblyPoints, getCities, createTransportOffice, updateTransportOffice, getTransportOffice, getMyOffices, publishOffice, getTransportOffices, deleteTransportOffice, createBus, updateBus, deleteBus, getBuses, createRoute, updateRoute, deleteRoute, getRoutes, createTrip, updateTrip, cancelTrip, getTrips, getTripDetails, deleteTrip, createBooking, confirmBooking, cancelBooking, getBooking, getMyBookings, processPayment, verifyPayment, validateTicket, getOfficeDashboardStats, updateBookingStatus } from "@/lib/actions/travel-actions";
 
 const mockAuth = vi.mocked(auth);
 const mockDb = vi.mocked(db);

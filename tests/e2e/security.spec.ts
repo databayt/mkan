@@ -8,7 +8,7 @@
  *   - Robots.txt exists and does NOT expose private admin paths
  */
 import { test, expect } from "@playwright/test";
-import { TEST_USERS, loginViaForm, waitForPageLoad } from "./helpers";
+import { TEST_USERS, loginViaForm } from "./helpers";
 
 // All routes that the proxy must gate for anonymous users.
 // `/dashboard` by itself is not a page (only `/dashboard/properties` etc),

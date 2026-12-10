@@ -1,16 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  PORT_SUDAN_ZONES,
-  PORT_SUDAN_ZONE_BY_SLUG,
-  getPortSudanZone,
-  getPortSudanZoneLabel,
-  searchPortSudanZones,
-  classifyPortSudanPoint,
-  matchPortSudanZoneByText,
-  resolvePortSudanZone,
-  isPortSudanCoords,
-} from "@/lib/geo/portsudan-zones";
-import { zoneKeyFor, zoneLabel } from "@/lib/geo/zone";
+import { PORT_SUDAN_ZONES, PORT_SUDAN_ZONE_BY_SLUG, getPortSudanZoneLabel, searchPortSudanZones, classifyPortSudanPoint, matchPortSudanZoneByText, isPortSudanCoords } from "@/lib/geo/portsudan-zones";
+import { zoneKeyFor } from "@/lib/geo/zone";
 
 describe("Port Sudan Zones Gazetteer", () => {
   it("should have all 44 named canonical zones defined", () => {

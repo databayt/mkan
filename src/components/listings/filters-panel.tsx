@@ -3,25 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useMemo, useState, useTransition } from "react";
 import { Amenity, PropertyType } from "@prisma/client";
-import {
-  Bath,
-  BedDouble,
-  Building2,
-  Car,
-  Dumbbell,
-  Filter,
-  Home,
-  PawPrint,
-  Refrigerator,
-  ShowerHead,
-  Snowflake,
-  Sparkles,
-  TreePine,
-  Waves,
-  Wifi,
-  WashingMachine,
-  X,
-} from "lucide-react";
+import { Bath, BedDouble, Building2, Car, Dumbbell, Filter, Home, PawPrint, Refrigerator, ShowerHead, Snowflake, Sparkles, TreePine, Waves, Wifi, WashingMachine } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";

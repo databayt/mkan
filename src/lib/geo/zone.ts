@@ -6,12 +6,7 @@
  */
 
 import { classifyPoint, cityNameAr, cityNameEn, type CityCode } from "./sudan-places";
-import {
-  getPortSudanZone,
-  getPortSudanZoneLabel,
-  resolvePortSudanZone,
-  isPortSudanCoords,
-} from "./portsudan-zones";
+import { getPortSudanZoneLabel, resolvePortSudanZone } from "./portsudan-zones";
 
 export {
   PORT_SUDAN_ZONES,

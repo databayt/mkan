@@ -1,4 +1,3 @@
-import ApplicationCard from "@/components/ApplicationCard";
 import Header from "@/components/Header";
 import { getManagerApplications } from "@/lib/actions/application-actions";
 import { ApplicationTabs } from "@/components/application/tabs";

@@ -29,27 +29,12 @@ config({ override: true });
 process.env.PRISMA_QUIET ??= '1';
 
 import { execFileSync, execSync } from 'node:child_process';
-import type { BrowserContext, Page } from 'playwright';
+import type { Page } from 'playwright';
 import { isVault, openTikTok, requireLogin, TT_CDP, ttPage } from './tiktok-browser';
 import { ownTikTok } from './tiktok-pure';
 import { COMMENTS_KEY, COMMENT_POSTS, afterReply, commentRoom, commentsOn, emptyCommentState, planReplies, type CommentState, type SeenComment } from './tiktok-comments-pure';
 import { liveCodeOf, shortCodeOn, type ShortPool } from './tiktok-short-code-pure';
-import {
-  chatVerdict,
-  drainPlan,
-  idleSeconds,
-  inDay,
-  isBotText,
-  markOf,
-  mayAct,
-  quietLeft,
-  splitReply,
-  videoIdIn,
-  type ChatVerdict,
-  type DmMsg,
-  type OutRow,
-  type SentMark,
-} from './tiktok-inbox-pure';
+import { chatVerdict, drainPlan, idleSeconds, inDay, isBotText, markOf, mayAct, quietLeft, splitReply, type ChatVerdict, type DmMsg, type OutRow, type SentMark } from './tiktok-inbox-pure';
 import { cleanHandle, ttDigits, ttPhone, type TtLine } from '../../src/components/agent/tiktok-channel-pure';
 
 const argv = (n: string, d = ''): string => {

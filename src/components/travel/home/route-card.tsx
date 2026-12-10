@@ -1,6 +1,5 @@
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { cityLabel } from "@/components/travel/city-names";
 import { formatCurrency } from "@/lib/i18n/formatters";

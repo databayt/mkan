@@ -3,7 +3,6 @@
 import { BlurImage } from "@/components/atom/blur-image"
 import { STOCK_BLUR } from "@/lib/stock-blur-map"
 import { Shield } from "lucide-react"
-import { Button } from "@/components/ui/button"
 import { IdentityVerified, Building, Chat, SuperhostSimple } from "@/components/atom/icons"
 import { useDictionary } from "@/components/internationalization/dictionary-context"
 import { PHASE1 } from "@/config/phase-flags"

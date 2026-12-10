@@ -20,7 +20,7 @@ import { KIGALI, haversineKm } from "@/lib/geo/rwanda-places";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
 import { greetName } from "./broker-message";
 import { parseBrokerReply } from "./broker-reply";
-import { readViewingTime, type ConfirmLang, type DealLang, type MeetingSpot } from "./deal-pure";
+import { readViewingTime, type ConfirmLang, type MeetingSpot } from "./deal-pure";
 import type { Lang } from "./language";
 import { phrase } from "./phrasebook-pure";
 import { MKAN_TERMS, readTermsReply } from "./intro-pure";

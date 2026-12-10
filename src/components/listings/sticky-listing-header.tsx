@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
 import { Phone } from "lucide-react";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 import { trackEvent } from "@/lib/analytics/beacon";

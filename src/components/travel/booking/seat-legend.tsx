@@ -2,12 +2,7 @@
 
 import { useDictionary } from '@/components/internationalization/dictionary-context';
 import { cn } from '@/lib/utils';
-import {
-  BLOCKED_HATCH,
-  SEAT_LEGEND_ORDER,
-  SEAT_STATE_STYLES,
-  type SeatState,
-} from './seat-styles';
+import { BLOCKED_HATCH, SEAT_STATE_STYLES, type SeatState } from './seat-styles';
 
 /** `SeatStatus` value carrying each state's rider-facing word. */
 const LEGEND_LABEL_KEY = {
