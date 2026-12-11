@@ -4,6 +4,7 @@
  *   pnpm tt:upload [--date=YYYY-MM-DD] [--dry] [--notify] [--spread | --upto=<n>]
  *   pnpm tt:upload --plan [--spread [--at=HH:MM] | --upto=<n>]     what this slot would post — no browser, posts nothing
  *   pnpm tt:upload --file=<mp4> --caption=<txt> [--aigc] [--dry]   one ad-hoc video
+ *   pnpm tt:upload --foreign=<handle> --file=<mp4> --caption=<txt> [--aigc] [--dry]   one video for ANOTHER brand's own Chrome (see foreignMain)
  *
  * Drives TikTok Studio's web upload (tiktok.com/tiktokstudio/upload) in the
  * TikTok jobs' own Chrome (tiktok-browser.ts: headless, one profile, :9223 —
@@ -44,7 +45,7 @@ import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, wr
 import { basename, dirname, join } from 'node:path';
 import type { Page, Response } from 'playwright';
 import { postToMkan, recordRun } from './notify';
-import { openTikTok, requireLogin, ttPage } from './tiktok-browser';
+import { TT_CDP, cdpUp, isVault, loginState, openTikTok, requireLogin, ttPage } from './tiktok-browser';
 import { CADENCE, clock, dayPieces, errorText, kigaliMinute, postsInWindow, refInText, settlePending, slotQuota, studioLostTheForm, uploadInProgress, uploadTimeoutMs, windowRoom, type Ledger, type PagePost, type Settled } from './tiktok-post-pure';
 import { readPage } from './tiktok-page-read';
 import { ownTikTok } from './tiktok-pure';
@@ -66,7 +67,11 @@ const UPLOADS = join(DAY, 'uploads.json');
 // Clicked Post, confirmation not seen yet. TikTok may well have it: a retry must not post it again
 // (a later upload slot, or kun's supervisor re-running the day's post). Cleared on confirmation, or by hand.
 const PENDING = join(DAY, 'pending.json');
-const PAGE = ownTikTok().handle;
+// --foreign=<handle> (2026-12-11, kun#362): a video for another brand's TikTok page, posted from that brand's own
+// Chrome (TIKTOK_CDP, never :9223) by kun's scripts/social-tiktok-studio.mjs. Nothing of mkan's is touched: no day
+// folder, uploads/pending/posted ledgers, 24 h cap, TikTokPost rows, #mkan lines or run record. See foreignMain.
+const foreign = argv('foreign').replace(/^@/, '');
+const PAGE = foreign || ownTikTok().handle;
 const UPLOAD_URL = 'https://www.tiktok.com/tiktokstudio/upload?lang=en';
 const dry = flag('dry');
 
@@ -79,7 +84,12 @@ interface Piece {
   postId?: string;
   /** Format v2 (its <ref>.meta.json says so): it gets a TikTok sound at upload, the original muted. */
   v2?: boolean;
+  /** Text to find the post's row by on Studio's content list, when the key (a ref in mkan's captions) is not in it. */
+  match?: string;
 }
+
+/** Post was clicked in this run: from then on a failure may still be a live post (foreignMain reports it as unknown). */
+let clicked = false;
 
 /**
  * A confirmed post no longer needs its render leftovers (2026-11-29: the Mac sat at 10 GB free): the
@@ -270,7 +280,7 @@ async function postedUrl(p: Page, piece: Piece, seen: Set<string>): Promise<{ ur
           if ((row.textContent ?? '').includes(ref)) return a.href;
         }
         return null;
-      }, piece.key);
+      }, piece.match ?? piece.key);
       const m = hit?.match(/\/video\/(\d{15,20})/);
       if (m) return { id: m[1]!, url: `https://www.tiktok.com/@${PAGE}/video/${m[1]}` };
       await p.waitForTimeout(5000);
@@ -413,9 +423,12 @@ async function postOne(p: Page, piece: Piece): Promise<{ result: string; url?: s
   };
   p.on('response', watch);
   try {
-    const pending = readJson<Record<string, string>>(PENDING, {});
-    pending[piece.key] = new Date().toISOString();
-    writeFileSync(PENDING, JSON.stringify(pending, null, 2));
+    if (!foreign) {
+      const pending = readJson<Record<string, string>>(PENDING, {});
+      pending[piece.key] = new Date().toISOString();
+      writeFileSync(PENDING, JSON.stringify(pending, null, 2));
+    }
+    clicked = true;
     await post.click();
     // A pending copyright/content check asks once more.
     const now = p.getByRole('button', { name: /^post now$/i });
@@ -429,9 +442,12 @@ async function postOne(p: Page, piece: Piece): Promise<{ result: string; url?: s
     await p.waitForTimeout(3000);
     // Back at the picker, or "wasn't saved": the click did not post anything.
     if (studioLostTheForm(await p.locator('body').innerText().catch(() => ''))) {
-      const left = readJson<Record<string, string>>(PENDING, {});
-      delete left[piece.key];
-      writeFileSync(PENDING, JSON.stringify(left, null, 2));
+      clicked = false; // the click posted nothing
+      if (!foreign) {
+        const left = readJson<Record<string, string>>(PENDING, {});
+        delete left[piece.key];
+        writeFileSync(PENDING, JSON.stringify(left, null, 2));
+      }
       await p.screenshot({ path: shot, fullPage: true });
       throw new Error(`Studio lost the draft after Post (screenshot ${shot})`);
     }
@@ -621,7 +637,59 @@ async function plan(): Promise<void> {
   console.log(`${date}: ${total} in the day, ${pieces.length} rendered, ${out} out already, ${mode} → this slot posts ${now.length}${now.length ? `: ${now.map((x) => x.key).join(', ')}` : ''}; ${Math.max(0, total - out - now.length)} left for later slots`);
 }
 
+/**
+ * --foreign=<handle>: one video for another brand's page (Balqalam, kun#362), in that brand's own Chrome.
+ * Everything else in this file is mkan's bookkeeping and stays out: no day folder, no uploads/pending/posted
+ * ledgers (the caller — kun's claim/report — owns "did it post"), no 24 h cap, no TikTokPost row, no #mkan
+ * line, no run record, no mkan sound or v2 card (a foreign piece is never v2). The Chrome must be the brand's
+ * (TIKTOK_CDP): :9223 and the vault are refused. It never wakes a Chrome (the default waker is mkan's agent).
+ *
+ * Output: one `TT_RESULT {json}` line the caller parses. Exit 0 posted (or --dry filled), 77 the Chrome is
+ * logged out, 78 Post was clicked but never confirmed (it MAY be live: never re-send), 79 the Chrome is down,
+ * 1 failed with nothing posted (safe to retry).
+ */
+async function foreignMain(): Promise<void> {
+  const out = (r: Record<string, unknown>): void => console.log(`TT_RESULT ${JSON.stringify({ foreign, dry, ...r })}`);
+  refuseUnattended('uploading to a public TikTok page');
+  const mp4 = argv('file');
+  const captionPath = argv('caption');
+  if (!mp4 || !captionPath || !existsSync(mp4) || !existsSync(captionPath)) {
+    out({ ok: false, unknown: false, error: '--foreign needs --file=<mp4> and --caption=<txt file>, both existing' });
+    return void (process.exitCode = 1);
+  }
+  if (isVault(TT_CDP) || /:9223(\/|$)/.test(TT_CDP)) {
+    out({ ok: false, unknown: false, error: `${TT_CDP} is mkan's (or the vault's) Chrome — set TIKTOK_CDP to the brand's own Chrome` });
+    return void (process.exitCode = 1);
+  }
+  if (!(await cdpUp())) {
+    out({ ok: false, unknown: false, chromeDown: true, error: `no Chrome answers on ${TT_CDP}` });
+    return void (process.exitCode = 79);
+  }
+  const { browser, context } = await openTikTok();
+  const caption = readFileSync(captionPath, 'utf8');
+  const piece: Piece = { key: basename(mp4, '.mp4'), mp4, caption, aigc: flag('aigc'), match: caption.trim().split('\n')[0]!.trim().slice(0, 30) };
+  const shot = join(dirname(mp4), `${piece.key}.upload.png`);
+  let page: Page | null = null;
+  try {
+    if ((await loginState(context)) !== 'in') {
+      out({ ok: false, unknown: false, needsLogin: true, error: `the Chrome on ${TT_CDP} is logged out of TikTok` });
+      return void (process.exitCode = 77);
+    }
+    page = await ttPage(browser);
+    const r = await postOne(page, piece);
+    out({ ok: true, ...(r.url ? { url: r.url } : {}), ...(r.id ? { id: r.id } : {}), result: r.result, shot });
+  } catch (e) {
+    const unknown = clicked;
+    out({ ok: false, unknown, error: errorText(e).slice(0, 400), shot });
+    process.exitCode = unknown ? 78 : 1;
+  } finally {
+    await page?.close().catch(() => {});
+    await browser.close().catch(() => {}); // detaches; the brand's Chrome keeps running
+  }
+}
+
 async function main(): Promise<void> {
+  if (foreign) return await foreignMain();
   if (flag('plan')) return await plan();
   refuseUnattended('uploading to the public TikTok page');
   // Stale clicked-but-unconfirmed keys settle from the page before anything is computed.
