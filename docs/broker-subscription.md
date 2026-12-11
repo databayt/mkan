@@ -40,8 +40,8 @@ Kimironko's tenants" makes the value obvious and gives a reason to commit now.
    existing `deal:book` → viewed → signed path. The broker keeps the visit fee the tenant pays.
 3. **Their whole commission.** Mkan takes no share on tenants brought to a subscriber. A
    non-subscriber partner deal stays on the commission-share terms (`Broker.sharePct`).
-4. **Their homes on Mkan at no cost.** Their TikTok and WhatsApp homes already appear on Mkan;
-   subscribers get them shown first when they match a tenant.
+4. **Their homes on Mkan at no cost.** Their TikTok and WhatsApp homes already appear on Mkan.
+   ("Shown first when they match a tenant" is **not built**, so don't promise it.)
 
 ### Read this before sending: how much demand there really is
 
@@ -141,8 +141,8 @@ same way as `docs/i18n/rw-review-2026-11.csv`._
 3. **Send:** from your own WhatsApp to the 5 above. When one says YES: record their zones in Twenty
    (`brokerZone`), set `relationship = PARTNER`, and put "subscription · free month from <date>" in
    `agreementNote` (then `pnpm crm:brokers --apply`).
-4. **The code is built** (2026-12-10, see "Running it" below). It sends nothing until the migration
-   is applied, main is deployed and `pnpm sub sends on` is run.
+4. **The code is built** (2026-12-10, see "Running it" below). It sends nothing until main is
+   deployed and `pnpm sub sends on` is run.
 
 ## Running it
 
@@ -188,7 +188,7 @@ One person can count for 3 brokers.
 
 | # | Broker id | Phone | Waiting on | Answered / asked | Homes | Fits | Areas to offer |
 | - | --- | --- | --- | --- | --: | --: | --- |
-| 1 | `cmvxofl8n0000hqsd0tjxdhor` | …699 | K7266 | 2/3 | 117 | 16 | Kabeza, Gikondo, Niboye |
+| 1 | `cmvxofl8n0000hqsd0tjxdhor` | …699 | K7266 | 2/3 | 117 | 13 | Gikondo, Niboye, Masaka |
 | 2 | `cmwackbpk00076qsdtwj1zo15` | …467 | K7174, K7158, K6924 | 3/3 | 35 | 17 | Kanombe, Remera, Kagarama |
 | 3 | `cmw38atma0000u0sdxlwc9rih` | …997 | K6800, K6558 | 4/6 | 21 | 18 | Gikondo, Rebero, Kagarama |
 | 4 | `cmw4moqnt0000i1sd18y7fw4h` | …914 | K6664, K7295 | 2/5 | 36 | 27 | Kimironko, Busanza, Nyamirambo |
@@ -201,7 +201,10 @@ One person can count for 3 brokers.
 
 Send 1–3 first: they hold most of the waiting tenants. #1 has a viewing time to confirm (chat
 …ngw58r, Tuesday 15 Dec 9:00). Most other asked-for times have passed, so each message asks for a new
-one between 12 and 15 Dec. The areas assume the first 5 are not sent alongside this batch.
+one between 12 and 15 Dec.
+
+**Approving this batch means choosing it over the first 5.** It fills areas that were being kept for
+them, Kimironko and Gikondo included, so don't send both.
 
 ### The text
 
@@ -211,6 +214,7 @@ Each message opens with the waiting tenant, then the offer. #9 and #10 open with
 >
 > {A tenant asked to see your home K…. Is it still available, and when can you show it between
 > Saturday 12 and Tuesday 15 December?}
+> {K…: link to the home's page on Mkan, one line per home}
 >
 > I'd also like to send you more tenants looking in {areas}.
 >
@@ -227,6 +231,7 @@ Each message opens with the waiting tenant, then the offer. #9 and #10 open with
 >
 > {Hari umukiriya wasabye gusura inzu yawe K…. Ese iracyahari? Ni ryari wayiberekana, hagati yo ku
 > wa Gatandatu 12 no ku wa Kabiri 15 Ukuboza?}
+> {K…: link}
 >
 > Nifuza no kukoherereza abandi bakiriya bashaka inzu muri {areas}.
 >
