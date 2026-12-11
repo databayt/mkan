@@ -377,6 +377,9 @@ async function pick(): Promise<PostRow[]> {
   // pick's renders and uploads read from it.
   const queued = readQueue();
   const inQueue = new Set(queued.map(refOf));
+  // Only homes that can still go out (or already did) use up the day's count. A rejected render
+  // leaves its place to the next home: five rejects once filled the cap and 12-05 posted nothing.
+  const live = folderState(argv('date', today())).pieces.total;
   const open = rows.filter((r) => !inQueue.has(refOf(r)));
   // Fetchability: an unfetchable broker video is marked in the ledger (never featured again) and the
   // pick runs again so the next ready home takes its place and the day's count holds.
@@ -384,8 +387,8 @@ async function pick(): Promise<PostRow[]> {
   const checked = new Set<string>();
   const pickOnce = (): PostRow[] =>
     fixed !== null
-      ? pickToday(open, ledger, consented, Math.max(0, fixed - queued.length))
-      : pickFresh(open, ledger, consented, { already: queued.length, ...pickBounds() }).picked;
+      ? pickToday(open, ledger, consented, Math.max(0, fixed - live))
+      : pickFresh(open, ledger, consented, { already: live, ...pickBounds() }).picked;
   const verified = (): PostRow[] => {
     for (let round = 0; round < 6; round += 1) {
       const cand = pickOnce();
@@ -407,20 +410,20 @@ async function pick(): Promise<PostRow[]> {
   if (fixed !== null) picked = verified();
   else {
     const { floor, ceiling } = pickBounds();
-    const f = pickFresh(open, ledger, consented, { already: queued.length, floor, ceiling });
+    const f = pickFresh(open, ledger, consented, { already: live, floor, ceiling });
     picked = verified();
     console.log(
       `ads posted today or yesterday: ${f.fresh} postable` +
         (f.over ? ` (${f.over} more over the ${ceiling}-a-day cap stay for the next pick)` : '') +
         (f.topUp ? ` + ${f.topUp} older to reach ${floor}` : '') +
-        (queued.length ? ` · ${queued.length} already in today's queue` : ''),
+        (queued.length ? ` · ${live} already in today's queue${queued.length > live ? ` (+${queued.length - live} rejected, not counted)` : ''}` : ''),
     );
   }
   if (skipped.length) console.log(`unfetchable broker videos skipped and replaced: ${skipped.join(', ')}${flag('dry') ? ' (dry: ledger not written)' : ''}`);
   console.log(`Kigali monthly homes: ${rows.length} · brokers consented: ${consented.size} · held back: ${[...why].map(([k, v]) => `${v} ${k}`).join(', ') || 'none'}`);
   for (const r of picked) console.log(`  ${refOf(r).padEnd(8)} #${r.id}  ${r.bedrooms ?? '?'}bd  RWF ${r.priceMonth}/mo  ${r.area ?? ''}, ${r.district ?? ''}  (${r.source})`);
   if (!picked.length && fixed === 0) console.log('  broker videos on hold (--n=0)');
-  else if (!picked.length && queued.length) console.log(`  nothing to add — today's queue has ${queued.length}`);
+  else if (!picked.length && live) console.log(`  nothing to add — today's queue has ${live}`);
   else if (!picked.length) console.log('  nothing to post today — the pool fills when brokers say YES (tt:ask) or owners send homes');
   // Lever 4: alternate the follow ask by post number (homes the ledger already holds + index).
   const posted = Object.keys(ledger).length;

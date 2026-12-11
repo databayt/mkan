@@ -740,6 +740,15 @@ describe('pickFresh', () => {
     expect(pickFresh(rows, {}, new Set(), { already: POSTS_CEILING - 2, now: NOW }).picked).toHaveLength(2);
     expect(pickFresh(rows, {}, new Set(), { already: POSTS_CEILING, now: NOW }).picked).toEqual([]);
   });
+  it('gives a rejected render its place back: a day of rejects still picks', () => {
+    const queue = Array.from({ length: POSTS_CEILING }, (_, i) => `K${i + 1}`);
+    const rejected = queue.map((ref) => `${ref}.rejected`);
+    const rows = Array.from({ length: 8 }, (_, i) => row({ id: i + 100, postedAt: hoursAgo(1) }));
+    const pick = (files: string[]) => pickFresh(rows, {}, new Set(), { already: dayPieces(queue, files, {}, {}).total, now: NOW }).picked;
+    expect(pick(rejected)).toHaveLength(POSTS_CEILING);
+    expect(pick(rejected.slice(0, 3))).toHaveLength(3);
+    expect(pick([])).toEqual([]);
+  });
   it('tops a thin day up to the floor from the older pool', () => {
     const rows = [row({ id: 1, postedAt: hoursAgo(1) }), row({ id: 2, postedAt: daysAgo(4) }), row({ id: 3, postedAt: daysAgo(5) })];
     const f = pickFresh(rows, {}, new Set(), { floor: 3, now: NOW });
