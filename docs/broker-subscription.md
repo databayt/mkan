@@ -1,5 +1,8 @@
 # Broker lead subscription — price and first offer (draft, 2026-11-05)
 
+**Current offer: "10 offers, 2 free tenants (2026-12-11)" at the end of this file.** It replaces the
+first-month-free text and the two earlier batches below.
+
 **Status: DRAFT. Nothing has been sent.** Abdout approves the price and the text, then sends it by
 hand from his own WhatsApp (these five brokers already talk to him there). Broker sends from
 Mkan's line stay gated.
@@ -143,8 +146,8 @@ same way as `docs/i18n/rw-review-2026-11.csv`._
 
 ## Running it
 
-Once, after you approve the price: apply migration `20261210000000_broker_subscriptions`
-(`pnpm migrate:deploy`), deploy, then `pnpm sub sends on` (broker sends must also be `gated`).
+Once, after you approve the price: deploy main, then `pnpm sub sends on` (broker sends must also be
+`gated`). Migration `20261210000000_broker_subscriptions` was applied on 10 Dec.
 
 | When | Command |
 | --- | --- |
@@ -160,49 +163,89 @@ who picked a home and asked Mkan to check it with its broker. Leaving a number i
 leads are fewer than the chat counts below. The tenant's number and name are never in the message. A renewal reminder goes 5 days before the period ends, with the pay number from
 `MKAN_PAYOUT_MOMO`. All of it goes through the WhatsApp outbox (hours, caps, STOP).
 
-## Next 10 (prepared 2026-12-10, not sent)
+## 10 offers, 2 free tenants (2026-12-11, not sent)
 
-**Status: waiting for Abdout to approve the batch.** This repo is public, so brokers are listed by
-id and the last 3 digits. Names, full numbers, the filled-in text and a one-tap WhatsApp link for
-each are in `.data/broker-offers-next10.md` on the Mac (git-ignored).
+**Status: waiting for Abdout to approve the price and the batch.** This repo is public, so brokers
+are listed by id and last 3 digits. Names, numbers, the filled-in Kinyarwanda and English text and a
+WhatsApp link for each are in `.data/broker-offers-2free-2026-12-11.md` on the Mac (git-ignored).
 
-**How they were picked.** Brokers with a phone who have replied or answered an ask, not opted out or
-paused, duplicate rows merged by phone, the first 5 left out. Ranked by homes, answers and the
-tenants of the last 30 days who fit their zones and prices. Each has at least 3 such tenants in the
-areas offered, so the guarantee is realistic.
+### Price
 
-| # | Broker id | Phone | Homes | Answered / asked | Last reply | Fitting tenants, 30 days | Areas to offer |
-| - | --- | --- | --: | --- | --- | --: | --- |
-| 1 | `cmw0e3yfx00089bsdh7mqgp3x` | …699 | 120 | 4/6 | 8 Dec | 11 | Rebero, Niboye, Kagarama |
-| 2 | `cmvi8a60l0001eksdy25zvsqp` | …095 | 129 | 0/1 | 1 Nov | 9 | Sonatubes, Rebero, Kagarama |
-| 3 | `cmvi8a4am0000eksdcitt33tm` | …161 | 71 | 1/5 | 30 Nov | 18 | Rebero, Gisozi, Nyamirambo |
-| 4 | `cmvi8ca9f000qeksdu8a2ftzd` | …167 | 10 | 1/3 | 9 Dec | 10 | Gisozi, Nyamirambo |
-| 5 | `cmvi8bttx000feksdu6k76rdi` | …890 | 24 | 2/1 | 10 Dec | 10 | Gisozi, Kacyiru |
-| 6 | `cmvi8a7qo0002eksdejpsxf7r` | …650 | 59 | 0/0 | 31 Oct | 10 | Kacyiru, Kiyovu |
-| 7 | `cmvj7vpwa000ci5sdrbpxae0m` | …421 | 10 | 1/1 | 4 Dec | 7 | Masaka, Kiyovu |
-| 8 | `cmvi8adap0005eksdg15tgj32` | …129 | 17 | 2/4 | 1 Dec | 13 | Nyamirambo, Kicukiro, Masaka |
-| 9 | `cmvi8c27x000jeksdypuruj76` | …608 | 11 | 1/5 | 28 Nov | 14 | Kicukiro, Masaka |
-| 10 | `cmvj7wdnd000ki5sda7tinjzn` | …605 | 29 | 0/1 | 26 Oct | 7 | Kimihurura |
+**First 2 tenants free. Then RWF 20,000 a month, or RWF 50,000 for 3 months.** Fewer than 3 tenants
+in a paid month makes the next one free. Three brokers per area. A subscriber gets at most one tenant
+a day, so the second free one can arrive within days and the first payment can land in December.
 
-#2, #6 and #10 have never answered an ask from Mkan (their "last reply" date is unconfirmed), so
-they are the weakest. #1 also has a viewing question open: send theirs after it is settled.
+The 10% share stays on the 2 free tenants and on anyone already asking about the broker's own homes.
+It is waived only on new tenants sent while the broker is paying, so this week's viewings still earn.
 
-**Areas kept for the first 5**, so that all 15 can say yes without any area passing 3 (a part of an area counts toward it): …133 and …225
-Kimironko, Gikondo, Remera · …222 Kibagabaga, Remera, Kabeza · …453 Gikondo, Kabeza, Sonatubes ·
-…996 Kanombe, Kacyiru, Kagarama. Kimironko and Gikondo, the two most-asked areas, are full with
-them. If one of the 5 says no, their places open up.
+### The batch
 
-**What changed in the text** (both languages, the broker's own first; the Kinyarwanda still needs a native check):
+Brokers with a tenant waiting on one of their homes come first, then by answers. Left out: the first
+5 above, and one landlord with a waiting tenant (the commission offer does not fit a landlord).
+"Fits" counts the people of the last 30 days who asked Mkan to check a home (the only ones a
+subscriber can be sent), team numbers left out, whose area and budget match: 50 people in all.
+One person can count for 3 brokers.
 
-- All 10 are on record as agreeing to a 10% share, so the offer says a subscriber stops paying it.
-- "Your homes are shown first on Mkan" is **removed**: the code does not do this. Take the same line
-  out of the first 5's text before sending, or have it built.
+| # | Broker id | Phone | Waiting on | Answered / asked | Homes | Fits | Areas to offer |
+| - | --- | --- | --- | --- | --: | --: | --- |
+| 1 | `cmvxofl8n0000hqsd0tjxdhor` | …699 | K7266 | 2/3 | 117 | 16 | Kabeza, Gikondo, Niboye |
+| 2 | `cmwackbpk00076qsdtwj1zo15` | …467 | K7174, K7158, K6924 | 3/3 | 35 | 17 | Kanombe, Remera, Kagarama |
+| 3 | `cmw38atma0000u0sdxlwc9rih` | …997 | K6800, K6558 | 4/6 | 21 | 18 | Gikondo, Rebero, Kagarama |
+| 4 | `cmw4moqnt0000i1sd18y7fw4h` | …914 | K6664, K7295 | 2/5 | 36 | 27 | Kimironko, Busanza, Nyamirambo |
+| 5 | `cmw4ms15w0003i1sdq5fd8gt0` | …884 | K6952 | 1/1 | 2 | 13 | Kanombe |
+| 6 | `cmvj7vpwa000ci5sdrbpxae0m` | …421 | K6479 | 1/1 | 10 | 12 | Gahanga, Jabana, Kagugu |
+| 7 | `cmvi8adap0005eksdg15tgj32` | …129 | K7061 | 2/4 | 17 | 12 | Masaka, Kicukiro, Nyamirambo |
+| 8 | `cmvi8a4am0000eksdcitt33tm` | …161 | K5817 | 1/5 | 71 | 26 | Kimironko, Rebero, Gisozi |
+| 9 | `cmvj7wz6g000ni5sd3enfwad6` | …180 | none | 3/5 | 17 | 19 | Gikondo, Niboye, Rebero |
+| 10 | `cmvi8bttx000feksdu6k76rdi` | …890 | none | 2/1 | 25 | 18 | Kimironko, Kacyiru, Remera |
 
-**Before a yes can be recorded:** apply migration `20261210000000_broker_subscriptions` and deploy.
-The code does not waive the 10% for a subscriber, so when a subscriber's deal is marked paid, record
-no share for it.
+Send 1–3 first: they hold most of the waiting tenants. #1 has a viewing time to confirm (chat
+…ngw58r, Tuesday 15 Dec 9:00). Most other asked-for times have passed, so each message asks for a new
+one between 12 and 15 Dec. The areas assume the first 5 are not sent alongside this batch.
 
-**How thin the demand still is:** 72 reachable tenant chats in 30 days (team numbers left out). The
-counts above overlap, since one tenant can go to 3 brokers, and a fitting chat is not a committed
-tenant. I found no record that the first 5 were sent their offer or answered, so the price is still untested.
-Send 1–5 of this batch first and see the answers before sending 6–10.
+### The text
+
+Each message opens with the waiting tenant, then the offer. #9 and #10 open with the areas instead.
+
+> Hi {name}, it's Abdout from Mkan (mkan.org).
+>
+> {A tenant asked to see your home K…. Is it still available, and when can you show it between
+> Saturday 12 and Tuesday 15 December?}
+>
+> I'd also like to send you more tenants looking in {areas}.
+>
+> Mkan for brokers:
+> • A tenant who asked Mkan to check a home in your areas: we send you what they need and what they can pay, on WhatsApp. You reply with a video and the price of a home that fits, and we book the viewing.
+> • Your first 2 tenants are free.
+> • After that, only if you want more: RWF 20,000 a month, or RWF 50,000 for 3 months.
+> • Fewer than 3 tenants in a paid month and the next month is free.
+> • While you pay, you keep 100% of your commission on the new tenants we send you. On the 2 free ones, and on tenants asking about your own homes now, our 10% share stays.
+>
+> Only 3 brokers per area. Reply YES to get your first free tenant. If you'd rather not get messages from Mkan, reply STOP.
+
+> Muraho {name}, ni Abdout wo kuri Mkan (mkan.org).
+>
+> {Hari umukiriya wasabye gusura inzu yawe K…. Ese iracyahari? Ni ryari wayiberekana, hagati yo ku
+> wa Gatandatu 12 no ku wa Kabiri 15 Ukuboza?}
+>
+> Nifuza no kukoherereza abandi bakiriya bashaka inzu muri {areas}.
+>
+> Mkan ku bakomisiyoneri:
+> • Iyo umukiriya asabye Mkan kumubariza inzu mu duce ukoreramo, tukoherereza kuri WhatsApp icyo ashaka n'amafaranga afite. Wohereza video n'igiciro by'inzu ibereye, tugategura gusura.
+> • Abakiriya 2 ba mbere ni ubuntu.
+> • Nyuma yaho, niba ushaka abandi gusa: RWF 20,000 ku kwezi, cyangwa RWF 50,000 ku mezi 3.
+> • Nitutakoherereza nibura abakiriya 3 mu kwezi wishyuriye, ukwezi gukurikira ni ubuntu.
+> • Iyo wishyura, komisiyo yose ku bakiriya bashya tukoherereje ni iyawe. Ku bakiriya 2 b'ubuntu no ku babaza inzu zawe ubu, umugabane wacu wa 10% ugumaho.
+>
+> Abakomisiyoneri 3 gusa kuri buri gace. Subiza YEGO tukoherereze umukiriya wa mbere ku buntu. Niba udashaka ko tukwandikira, subiza STOP.
+
+_The Kinyarwanda was written by the model; have a native speaker check it._
+
+### After a yes
+
+`pnpm sub add` still starts a **free month**, not 2 free tenants, and nothing stops at the second
+one (`matchLeads` in `src/components/agent/subscription.ts`). Until that is changed: after the second
+tenant (`pnpm sub list`), ask for the MoMo payment by hand and record it with `pnpm sub pay`. If they
+don't pay, `pnpm sub cancel`. A payment made inside the free month is added after it, so the broker
+gets the rest of that month on top. The code also does not apply the 10% rule above: record each
+deal's share by hand.
