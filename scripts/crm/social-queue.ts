@@ -28,7 +28,7 @@
  *
  * One piece = one reel (the home's v4 card video, 1080x1920, already rendered by tt:render) OR one photo carousel (3-8 JPEGs, 4:5). The week is
  * reel · carousel · reel; a carousel needs real photos (owner / field-agent homes, source MANUAL), so with none the carousel's slot takes a reel. Media goes to cdn.databayt.org/mkan/social/<yyyy-mm>/<ref>/ (S3 databayt-cdn). Slots: Mon, Wed, Sat 19:00 CAT (Kigali and
- * Khartoum share UTC+2); kun's drafts have no CLI flag for a planned date, so the slot travels in the brief, the draft's note and the ledger.
+ * Khartoum share UTC+2); the slot goes on the draft as plannedFor (kun social-drafts answer --planned), and in the brief, the note and the ledger.
  *
  * Copy: Arabic first, English mirrored, facts only from the listing (kind, bedrooms, area, rent, code). No link and no number in the body: kun
  * appends the Mkan WhatsApp line on Facebook and Instagram. A broker is never named beyond the public TikTok credit the repost agreement allows.
@@ -599,7 +599,7 @@ async function main(): Promise<void> {
       console.log('— commands a live run executes, per piece (cwd ' + KUN_DIR + ', mkan DATABASE_URL stripped from the env):');
       for (const p of pieces) {
         console.log(`  node ${SOCIAL_DRAFTS} seed --brand ${BRAND} --brief "<brief ${p.cand.ref}>" --by ${BY}`);
-        console.log(`  node ${SOCIAL_DRAFTS} answer <id> --ar <${p.cand.ref}-ar.txt> --en <${p.cand.ref}-en.txt> --media "${p.urls.join(',')}" --note "${BY} ${p.cand.ref} ${p.shape} planned ${p.slot}"`);
+        console.log(`  node ${SOCIAL_DRAFTS} answer <id> --ar <${p.cand.ref}-ar.txt> --en <${p.cand.ref}-en.txt> --media "${p.urls.join(',')}" --planned ${p.slot} --note "${BY} ${p.cand.ref} ${p.shape} planned ${p.slot}"`);
       }
       console.log(`\nnothing uploaded, nothing filed, no ledger written (${mode}).${failed.length ? ` ${failed.length} piece(s) fail the craft lint and would be skipped live.` : ''}`);
       return;
@@ -630,7 +630,7 @@ async function main(): Promise<void> {
         console.log(`skip ${tag}: ${seeded.out.includes('skip (asked within 14d)') ? 'kun already has this ask (14-day dedupe)' : `seed failed — ${seeded.out.slice(0, 200)}`}`);
         continue;
       }
-      const answered = runKun(['answer', id, '--ar', arF, '--en', enF, '--media', urls.join(','), '--note', `${BY} ${p.cand.ref} ${p.shape} planned ${p.slot}`]);
+      const answered = runKun(['answer', id, '--ar', arF, '--en', enF, '--media', urls.join(','), '--planned', p.slot, '--note', `${BY} ${p.cand.ref} ${p.shape} planned ${p.slot}`]);
       if (!answered.ok) {
         runKun(['fail', id, '--note', `${BY}: answer refused — ${answered.out.slice(0, 160)}`]);
         console.log(`skip ${tag}: answer refused (ask ${id} failed so it does not linger) — ${answered.out.slice(0, 200)}`);
