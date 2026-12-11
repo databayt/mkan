@@ -147,6 +147,7 @@
     "master:relay": "tsx scripts/mastering/relay.ts",
     "master:webhook": "tsx scripts/mastering/webhook.ts",
     "master:next": "tsx scripts/mastering/next.ts",
+    "social:queue": "tsx scripts/crm/social-queue.ts",
     "tt:run": "tsx scripts/crm/tiktok-post.ts run",
     "tt:pick": "tsx scripts/crm/tiktok-post.ts pick",
     "tt:render": "tsx scripts/crm/tiktok-post.ts render",
