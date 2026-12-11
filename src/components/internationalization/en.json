@@ -7123,7 +7123,7 @@
         "merged": "{n} asks in {chats} chats, shown once",
         "tenant": "Tenant",
         "chat": "chat …{id}",
-        "draft": "Message asking for a new time (you send it)",
+        "draft": "Next message to the tenant (you send it)",
         "open": "Open the chat with this message",
         "team": "Left out, team or test chats: {n} ({homes})",
         "gone": "Left out, chats that no longer exist (test runs): {n} ({homes})",

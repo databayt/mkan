@@ -37,8 +37,19 @@ describe("the viewing asks on /monetize", () => {
     expect(row).toMatchObject({ passed: true, next: "newTime" });
     expect(row.followUp).toContain("K6619");
     expect(buildAskBoard([past], chats({ a: chat({ stopped: true }) }), [], NOW).open[0]!.followUp).toBeNull();
-    expect(buildAskBoard([past], chats({ a: chat() }), [home({ broker: "RENTED" })], NOW).open[0]).toMatchObject({ next: "homeTaken", followUp: null });
+    expect(buildAskBoard([past], chats({ a: chat() }), [home({ broker: "RENTED" })], NOW).open[0]).toMatchObject({ next: "homeTaken", followUp: expect.stringContaining("K6619 has been taken") });
     expect(buildAskBoard([past], chats({ a: chat() }), [home({ booked: true })], NOW).open).toHaveLength(0);
+  });
+
+  it("drafts a message wherever the move is the tenant's, in their language, and none while a broker owes the answer", () => {
+    const row = (s: Partial<AskSignal>, h: Partial<AskHome> = {}, c: Partial<AskChat> = {}) => buildAskBoard([sig(s)], chats({ a: chat(c) }), [home(h)], NOW).open[0]!;
+    const noTime = { source: "broker-yes" as const, time: null, by: undefined };
+    expect(row(noTime, { broker: "AVAILABLE" }).followUp).toContain("Do you still want to see K6619?");
+    expect(row(noTime, { broker: "AVAILABLE" }, { lang: "rw" }).followUp).toContain("Uracyashaka gusura K6619");
+    expect(row({}, { broker: "RENTED" }, { lang: "ar" }).followUp).toContain("K6619 لم يعد متاحاً");
+    expect(row(noTime, { broker: "AVAILABLE" }, { stopped: true }).followUp).toBeNull();
+    expect(row(noTime, { broker: "AVAILABLE" }, { phone: null }).followUp).toBeNull();
+    for (const broker of ["AVAILABLE", "NO_REPLY", "PENDING"] as const) expect(row({}, { broker }).followUp).toBeNull();
   });
 
   it("names the next step from the broker's side", () => {

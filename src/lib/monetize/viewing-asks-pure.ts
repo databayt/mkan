@@ -5,7 +5,7 @@
  * first. Team chats and deleted chats are counted apart, never as something to decide.
  * Pure: viewing-asks.ts loads, this file merges.
  */
-import { phrasePassed, type FollowUpLang } from "./viewing-followup";
+import { phrasePassed, phrasePickTime, phraseTaken, type FollowUpLang } from "./viewing-followup";
 
 export type AskSource = "pick" | "tenant-ask" | "broker-time" | "decision" | "broker-yes";
 
@@ -57,7 +57,7 @@ export interface AskRow {
   /** Distinct times asked, folded into this one row, over `chats` chats. */
   merged: number;
   chats: number;
-  /** A message asking for a new time, for a person to send; only where the time passed and they may be written to. */
+  /** The next message to the tenant, for a person to send: where the move is theirs (time passed, no time yet, home taken) and they may be written to. */
   followUp: string | null;
 }
 
@@ -77,6 +77,14 @@ const DAY = 86_400_000;
 export const ASK_WINDOW_MS = 14 * DAY;
 
 const newest = <T extends { heardAt: string }>(list: T[]): T | undefined => list.reduce<T | undefined>((a, b) => (!a || Date.parse(b.heardAt) >= Date.parse(a.heardAt) ? b : a), undefined);
+
+/** Waiting on a broker, on Abdout or on the tenant's reply to the broker's time: nothing to send them. */
+function draftFor(next: AskNext, lang: FollowUpLang, ref: string, time: string | null): string | null {
+  if (next === "newTime") return phrasePassed(lang, ref, new Date(time!));
+  if (next === "pickTime") return phrasePickTime(lang, ref);
+  if (next === "homeTaken") return phraseTaken(lang, ref);
+  return null;
+}
 
 export function buildAskBoard(signals: AskSignal[], chats: ReadonlyMap<string, AskChat>, homes: AskHome[], now = new Date()): AskBoard {
   const groups = new Map<string, AskSignal[]>();
@@ -131,7 +139,7 @@ export function buildAskBoard(signals: AskSignal[], chats: ReadonlyMap<string, A
       phone: chat.phone,
       merged: new Set(timed.map((s) => `${s.taskId}:${Date.parse(s.time!)}`)).size,
       chats: taskIds.size,
-      followUp: next === "newTime" && chat.phone && !chat.stopped ? phrasePassed(chat.lang, `K${listingId}`, new Date(time!)) : null,
+      followUp: chat.phone && !chat.stopped ? draftFor(next, chat.lang, `K${listingId}`, time) : null,
     });
   }
   // Coming times first, the soonest on top; then the ones whose time passed or was never set, the longest wait on top.
