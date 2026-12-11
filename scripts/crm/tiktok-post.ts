@@ -379,7 +379,8 @@ async function pick(): Promise<PostRow[]> {
   const inQueue = new Set(queued.map(refOf));
   // Only homes that can still go out (or already did) use up the day's count. A rejected render
   // leaves its place to the next home: five rejects once filled the cap and 12-05 posted nothing.
-  const live = folderState(argv('date', today())).pieces.total;
+  // The same folder readQueue() reads: tomorrow's when tt:buffer is picking.
+  const live = folderState(dateOverride ?? argv('date', today())).pieces.total;
   const open = rows.filter((r) => !inQueue.has(refOf(r)));
   // Fetchability: an unfetchable broker video is marked in the ledger (never featured again) and the
   // pick runs again so the next ready home takes its place and the day's count holds.
