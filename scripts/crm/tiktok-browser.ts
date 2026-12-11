@@ -72,9 +72,38 @@ export async function openTikTok(): Promise<{ browser: Browser; context: Browser
 }
 
 /**
+ * The Playwright page of one CDP target, or null when it has not shown up in `waitMs`.
+ */
+async function pageOfTarget(context: BrowserContext, targetId: string, waitMs = 8_000): Promise<Page | null> {
+  const others = new Set<Page>();
+  for (const end = Date.now() + waitMs; Date.now() < end; ) {
+    for (const p of context.pages()) {
+      if (others.has(p)) continue;
+      try {
+        const s = await context.newCDPSession(p);
+        const { targetInfo } = await s.send('Target.getTargetInfo');
+        await s.detach().catch(() => {});
+        if (targetInfo.targetId === targetId) return p;
+        others.add(p);
+      } catch {
+        /* closing, or not ready: looked at again on the next round */
+      }
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return null;
+}
+
+/**
  * A page nobody sees. In the headless Chrome every page is invisible; in the hidden-headed escape hatch
  * (TIKTOK_CHROME_MODE=hidden) a HIDDEN target keeps it out of the tab strip and takes no focus. Focus
  * emulation makes the page believe it is visible, so it renders and its timers run.
+ *
+ * The page is the one THIS call created, found by its target id. Several jobs share this Chrome and
+ * each sees the others' new pages: taking "the next page that appears" gave the upload the inbox
+ * pass's page when both started on the same cron minute, and it closed under the upload when the
+ * pass ended (12-11: six upload slots lost to "Target page … has been closed"). On Chrome 158 the
+ * hidden target never shows up as a page, so after its 8 s every job takes the background one.
  */
 export async function ttPage(browser: Browser, { width = 1440, height = 900 } = {}): Promise<Page> {
   const context = browser.contexts()[0]!;
@@ -82,10 +111,10 @@ export async function ttPage(browser: Browser, { width = 1440, height = 900 } = 
   const cdp = await browser.newBrowserCDPSession();
   for (const params of [{ url: 'about:blank', hidden: true }, { url: 'about:blank', background: true }]) {
     try {
-      const arriving = context.waitForEvent('page', { timeout: 8_000 });
-      await cdp.send('Target.createTarget', params as never);
-      page = await arriving;
-      break;
+      const { targetId } = (await cdp.send('Target.createTarget', params as never)) as { targetId: string };
+      page = await pageOfTarget(context, targetId);
+      if (page) break;
+      await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
     } catch {
       page = null;
     }
