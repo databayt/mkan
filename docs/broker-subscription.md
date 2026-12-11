@@ -155,8 +155,9 @@ Once, after you approve the price: apply migration `20261210000000_broker_subscr
 | Stop one | `pnpm sub cancel --broker=<phone>` |
 
 The hourly broker-requests cron sends each active subscriber at most one tenant a day, matched to
-their zones and budget, from searches of the last 72 hours. The tenant's number and name are never
-in the message. A renewal reminder goes 5 days before the period ends, with the pay number from
+their zones and budget, from searches of the last 72 hours. Only a tenant who consented is sent: one
+who picked a home and asked Mkan to check it with its broker. Leaving a number is not enough, so
+leads are fewer than the chat counts below. The tenant's number and name are never in the message. A renewal reminder goes 5 days before the period ends, with the pay number from
 `MKAN_PAYOUT_MOMO`. All of it goes through the WhatsApp outbox (hours, caps, STOP).
 
 ## Next 10 (prepared 2026-12-10, not sent)

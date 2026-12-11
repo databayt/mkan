@@ -80,6 +80,13 @@ export function fullZones(wanted: string[], others: (Period & { zoneSlugs: strin
   return wanted.filter((z) => active.filter((o) => o.zoneSlugs.some((s) => zoneWithin(z, s) || zoneWithin(s, z))).length >= ZONE_CAP);
 }
 
+/**
+ * Did this tenant say yes to Mkan going to a broker for them? Only a home they picked counts
+ * (`BrokerRequest.consentAt`). Leaving a number, or the alert the line opens by itself
+ * (`TenantRequest.optInAt`), is not a yes: such a tenant is never sent to a subscriber.
+ */
+export const tenantConsented = (requests: { consentAt: Date | null }[]): boolean => requests.some((r) => r.consentAt !== null);
+
 export interface SubscriberFit {
   zoneSlugs: string[];
   priceMin: number | null;

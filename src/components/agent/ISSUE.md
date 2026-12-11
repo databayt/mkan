@@ -684,3 +684,10 @@ Owed:
 - A broker's reply to a lead is read like any home offered unasked; it is not tied back to that tenant.
 - A lead the outbox drops as stale is not retried (the tenant counts as already sent to that broker).
 - The guarantee month is given by hand (`pnpm sub free`).
+
+## 2026-12-11 — subscriber leads need the tenant's consent (#134)
+
+A lead is only a tenant with a `BrokerRequest.consentAt` (picked a home, asked Mkan to check it):
+`tenantConsented`, `subscription-pure.ts`. `TenantRequest.optInAt` is set by the line itself, so it does not
+count. An "ask around" yes is not stored on its own, so it does not count either. This makes leads fewer:
+check `pnpm sub preview` before promising the 3-a-month guarantee.

@@ -6,6 +6,7 @@ import { zoneNamed } from "@/lib/geo/kigali-zones";
 /** The whole path on an in-memory database: subscribe → a matched tenant → payment → receipt. */
 const h = vi.hoisted(() => ({
   sends: true,
+  consentAt: null as Date | null,
   sent: [] as { body: string; label: string; to: string }[],
   subs: [] as Record<string, unknown>[],
   leads: [] as { subscriptionId: string; tenantKey: string; createdAt: Date }[],
@@ -30,7 +31,7 @@ vi.mock("@/lib/db", () => ({
     },
     agentTask: {
       findMany: async () => [
-        { id: "task1", createdAt: new Date("2026-12-10T07:00:00Z"), requirements: { ...EMPTY_REQUIREMENTS, neighbourhood: "Remera", bedrooms: 2, maxPrice: 300_000 }, profile: { waPhone: "+250700000099" }, demand: null },
+        { id: "task1", createdAt: new Date("2026-12-10T07:00:00Z"), requirements: { ...EMPTY_REQUIREMENTS, neighbourhood: "Remera", bedrooms: 2, maxPrice: 300_000 }, profile: { waPhone: "+250700000099" }, demand: null, brokerRequests: [{ consentAt: h.consentAt }] },
       ],
     },
     subscriptionLead: { create: async ({ data }: { data: (typeof h.leads)[number] }) => void h.leads.push(data) },
@@ -60,6 +61,7 @@ const now = new Date("2026-12-10T09:00:00Z"); // 11:00 in Kigali
 
 beforeEach(() => {
   h.sends = true;
+  h.consentAt = new Date("2026-12-10T07:05:00Z");
   h.sent.length = h.subs.length = h.leads.length = h.revenue.length = 0;
 });
 
@@ -83,6 +85,14 @@ describe("a subscriber", () => {
     expect(paid.until.toISOString().slice(0, 10)).toBe("2027-02-10");
 
     await expect(recordPayment({ brokerId: broker.id, amountRwf: 20_000, ref: "TX1", now })).rejects.toThrow("already recorded");
+  });
+
+  it("is not sent a tenant who never said yes to a broker", async () => {
+    await subscribe(broker.id, [zoneNamed("Remera")!.slug], now);
+    h.consentAt = null;
+    expect((await subscriptionSweep(now)).leads).toBe(0);
+    expect(h.leads).toEqual([]);
+    expect(h.sent).toEqual([]);
   });
 
   it("is messaged nothing while the switch is off", async () => {

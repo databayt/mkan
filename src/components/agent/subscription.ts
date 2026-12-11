@@ -31,6 +31,7 @@ import {
   reminderDue,
   renewalMessage,
   subState,
+  tenantConsented,
 } from "@/lib/monetize/subscription-pure";
 import { inSendWindow, repNumber, startOfKigaliDay } from "../../../scripts/wa/outbox-pure";
 import { TENANT_REACH, tenantNumber } from "./broker-gate";
@@ -141,7 +142,7 @@ export async function recordPayment(input: { brokerId: string; amountRwf: number
   return { number, until, receipt, phone, queued };
 }
 
-/** Tenants of the last days who can be reached and are not the team testing. */
+/** Tenants of the last days who said yes to a broker, can be reached and are not the team testing. */
 async function freshTenants(now: Date) {
   const [tests, tasks] = await Promise.all([
     testPhones(),
@@ -149,13 +150,13 @@ async function freshTenants(now: Date) {
       where: { createdAt: { gte: new Date(now.getTime() - LEAD_FRESH_HOURS * 3_600_000) } },
       orderBy: { createdAt: "desc" },
       take: 300,
-      select: { id: true, requirements: true, createdAt: true, ...TENANT_REACH },
+      select: { id: true, requirements: true, createdAt: true, brokerRequests: { select: { consentAt: true } }, ...TENANT_REACH },
     }),
   ]);
   const rep = repNumber();
   return tasks.flatMap((t) => {
     const digits = tenantNumber(t)?.replace(/\D/g, "");
-    if (!digits || digits === rep || tests.has(digits) || !t.requirements) return [];
+    if (!digits || digits === rep || tests.has(digits) || !t.requirements || !tenantConsented(t.brokerRequests)) return [];
     return [{
       taskId: t.id,
       createdAt: t.createdAt,
