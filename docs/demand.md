@@ -227,3 +227,39 @@ inbound is **33 people a week against 23**, over the floor of 7. The falling sid
   - **Kill** after two weeks with share taps and no person.
 - A friend whose first visit in the last 30 days came from a marker or another site keeps that source, so they
   are not counted.
+
+**E1 reading on 2026-12-12 (Saturday).** Live and working; no result yet. Too early to judge: the first Sunday
+7 days after the deploy is **2026-12-20**.
+
+- **On production:** the button shows on a free home's /k page in en, ar and rw, and shares
+  `/{lang}/k/K<code>?s=ref-k`. A headless run with the beacon stubbed (nothing written) sent `visit`, `share` and
+  `wa_tap` with source `ref-k`, and the WhatsApp text ended `s:ref-k`. The live `/api/track` stored a `share` and
+  a `visit` row under a test source; both rows were then deleted. The tagger's tests pass (40 of 40).
+- **So far:** 0 share taps, 0 `ref-k` visits, 0 `ref-k` people. /k had 21 visitors in the 12-06 to 12-12 week.
+
+### The drop: 12-06 to 12-12, against 11-29 to 12-05
+
+Read on the evening of 12-12, so the last day is not over.
+
+| Ladder step | This week | Week before |
+| --- | --- | --- |
+| Reach: TikTok posts / views | 20 / 5,193 | 11 / 9,040 |
+| Reach: web visitors (/find, home, /k) | 25 (4, 4, 21) | 43 (18, 12, 37) |
+| Intent: chat opens / WhatsApp taps (people) | 1 / 4 | 9 / 13 |
+| Arrival: new people (web, WhatsApp) | 20 (2, 18) | 43 (12, 31) |
+| First reply: median seconds by day, unanswered | 3–6 s, 0 | 5–6 s, 0 |
+
+- **Not failed slots.** Posts went up, 11 to 20. Both are short of 5 a day; rejected renders went from 23 to 36.
+- **No broken step found.** The /k and /today WhatsApp buttons and the home chat bubble work on production. No
+  webhook miss has been recorded since 11-30. A headless run of the rw home page logged one React hydration
+  warning (#418); the bubble still opened.
+- **TikTok: the views fell, and the cause is only partly visible.**
+  - The week before had two posts over 2,000 views (K7106 3,311; K7201 2,301); this week had one (K7266 2,610).
+  - WhatsApp arrivals were highest in the days around those posts. This is timing, not a proven link.
+  - The typical post looks lower too: a median of 244 for this week's nine ordinary posts that were 2 days old
+    or more when read, against 332 for the week before's nine. The older ones had longer to collect views.
+  - The 5,193 is not final: 4 posts had no views read, and 6 were read within 30 hours of posting.
+- **Web: the data does not show a cause.** All 25 visits this week are `direct` (39 of 44 the week before), so we
+  cannot tell which door closed. Some /k visits are probably people already chatting, opening links the line sent them.
+- **Nothing was changed for the drop.** There is no technical fault the data supports.
+- **Next reading:** on 12-20, with E1, compare views of posts at the same age.
