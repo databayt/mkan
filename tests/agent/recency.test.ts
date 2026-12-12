@@ -113,7 +113,7 @@ describe("a broker who answers is asked first", () => {
   const ago = (d: number) => new Date(at.getTime() - d * 86_400_000);
   const signal = (answered: number, asked: number) => ({ asked, answered, askedLong: asked, answeredLong: answered });
 
-  it("their young ad comes before a newer one of a broker never heard from, not an old ad before a young one", () => {
+  it("their fresh ad comes before a newer one of a broker never heard from, not an older ad before a fresh one", () => {
     const quality = new Map([
       [1, homeBrokerQuality([signal(0, 0)], "new")],
       [2, homeBrokerQuality([signal(1, 2)], "answers")],
@@ -121,6 +121,8 @@ describe("a broker who answers is asked first", () => {
     ]);
     const items = [{ id: 1, adAt: ago(0) }, { id: 2, adAt: ago(3) }, { id: 3, adAt: ago(30) }];
     expect(preverifyTargets(items, quality, at, 2).map((x) => x.id)).toEqual([2, 1]);
+    // Five days old is no longer fresh: the new ad is asked about first.
+    expect(preverifyTargets([items[0]!, { id: 2, adAt: ago(5) }], quality, at, 1).map((x) => x.id)).toEqual([1]);
   });
 
   it("not while the outbox holds them", () => {
