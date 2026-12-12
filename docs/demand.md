@@ -235,7 +235,9 @@ inbound is **33 people a week against 23**, over the floor of 7. The falling sid
   `/{lang}/k/K<code>?s=ref-k`. A headless run with the beacon stubbed (nothing written) sent `visit`, `share` and
   `wa_tap` with source `ref-k`, and the WhatsApp text ended `s:ref-k`. The live `/api/track` stored a `share` and
   a `visit` row under a test source; both rows were then deleted. The tagger's tests pass (40 of 40).
-- **So far:** 0 share taps, 0 `ref-k` visits, 0 `ref-k` people. /k had 21 visitors in the 12-06 to 12-12 week.
+- **So far:** 0 share taps, 0 `ref-k` visits, 0 `ref-k` people. Only 3 /k visits are counted after the deploy on
+  record (12-10 05:01 UTC). The button may have gone live earlier, but that is not on record, so the /k visitors
+  of the week (21) are not all people who saw it.
 
 ### The drop: 12-06 to 12-12, against 11-29 to 12-05
 
@@ -249,9 +251,15 @@ Read on the evening of 12-12, so the last day is not over.
 | Arrival: new people (web, WhatsApp) | 20 (2, 18) | 43 (12, 31) |
 | First reply: median seconds by day, unanswered | 3–6 s, 0 | 5–6 s, 0 |
 
-- **Not failed slots.** Posts went up, 11 to 20. Both are short of 5 a day; rejected renders went from 23 to 36.
-- **No broken step found.** The /k and /today WhatsApp buttons and the home chat bubble work on production. No
-  webhook miss has been recorded since 11-30. A headless run of the rw home page logged one React hydration
+- **Slot count is not the cause.** Posts went up, 11 to 20, while views fell. Both are short of 5 a day.
+  Rejected renders went from 20 to 36 (by pick day), about two picks in three both weeks.
+- **The shared-tab fix (12-11, #136).** Six upload slots failed that day before it. Posts per day were 1, 3, 2
+  and 1 from 12-07 to 12-10, then 5 on 12-11 and 4 by the evening of 12-12. Those nine have no settled views
+  yet, so the fix cannot be credited or blamed. A lost tab leaves no failed row, so the post records cannot say
+  whether it also hit earlier days.
+- **No broken step found.** The /k and /today WhatsApp buttons and the home chat bubble work on production.
+  Every WhatsApp turn that arrived was answered (15 s at most), and the backstop poll, which is running, has
+  recorded no webhook miss since 11-30. Whether every message reached us cannot be checked from here. A headless run of the rw home page logged one React hydration
   warning (#418); the bubble still opened.
 - **TikTok: the views fell, and the cause is only partly visible.**
   - The week before had two posts over 2,000 views (K7106 3,311; K7201 2,301); this week had one (K7266 2,610).
