@@ -1,7 +1,7 @@
 /**
  * The demand-led broker brief (2026-11-29) — pure half. When a tenant's brief is real (an area or a budget) and
  * pre-verify found fewer than BRIEF_BELOW homes a broker already confirmed, ONE batched brief goes to the most
- * responsive brokers who work that area: "A tenant is ready to view this week: …. Do you have one free? We could
+ * responsive brokers who work that area (those who answered come before those who never did, 2026-12-12): "A tenant is ready to view this week: …. Do you have one free? We could
  * come Thursday 4pm or Saturday 10am." A broker's reply that offers a home becomes a lead and an offer line to
  * the tenant (broker-inbox.ts, labelled as the broker's word — never verified Mkan data).
  *
@@ -15,6 +15,7 @@
  */
 import { brokerFitScore, type BrokerFit } from "./demand-pure";
 import { greetName, needLines, needSummary, shortRwf } from "./broker-message";
+import { brokerRest } from "../../../scripts/wa/outbox-pure";
 import type { Requirements } from "./requirements";
 
 /** Brokers one brief reaches, at most. */
@@ -43,6 +44,13 @@ export interface BriefBroker extends Omit<BrokerFit, "lastAskedAt"> {
   /** Availability/demand asks sent to them and answered by them, the last 90 days (broker-rank.ts answerStats). */
   askedLong: number;
   answeredLong: number;
+  /** Median minutes they took to answer those asks, and whether the last two went unanswered. */
+  answerMinutes?: number | null;
+  lastTwoSilent?: boolean;
+  /** Their last WhatsApp message to Mkan (Broker.lastReplyAt). */
+  lastReplyAt?: Date | null;
+  /** When asks and briefs reached this number in the last REST_DAYS: what the outbox's rest reads. */
+  sentAts?: Date[];
   /** The newest ask or brief that reached or waits for this number (any kind, not skipped or failed). */
   lastContactAt: Date | null;
   /** A message to them is queued, or went out today (Kigali): the outbox allows one a day. */
@@ -50,29 +58,44 @@ export interface BriefBroker extends Omit<BrokerFit, "lastAskedAt"> {
 }
 
 /** Why a broker is not briefed now, or null when they may be. */
-export function briefBlock(b: BriefBroker, now: Date): "opted-out" | "paused" | "no-number" | "recent" | "today" | "silent" | null {
+export function briefBlock(b: BriefBroker, now: Date): "opted-out" | "paused" | "no-number" | "recent" | "today" | "silent" | "resting" | null {
   if (b.optOut) return "opted-out";
   if (b.relationship === "PAUSED" || b.relationship === "DO_NOT_CONTACT") return "paused";
   if (b.phones.length === 0) return "no-number";
   if (b.heldToday) return "today";
   if (b.lastContactAt && now.getTime() - b.lastContactAt.getTime() < BRIEF_GAP_HOURS * 3_600_000) return "recent";
   if (b.askedLong >= BRIEF_SILENT_ASKS && b.answeredLong === 0) return "silent";
+  // The outbox would only hold it until it went stale (outbox-pure.ts): the place goes to another broker.
+  if (brokerRest(b.sentAts ?? [], b.lastReplyAt ?? null, now)) return "resting";
   return null;
 }
 
+/** A broker who wrote to Mkan within this many days counts as one who talks back. */
+export const BRIEF_REPLY_DAYS = 30;
+
 /**
- * The brokers to brief, most responsive first: those who work the tenant's area (demand-pure.ts brokerFitScore),
- * weighted by their own answer rate — smoothed, so one ask is not a verdict. Up to `limit`.
+ * Who answers, in the order they are briefed: 0 — answered one of our asks (and not silent on the last two);
+ * 1 — wrote to Mkan lately; 2 — has never been heard from. Fit for the area never lifts a broker over a tier.
+ */
+export function briefTier(b: BriefBroker, now: Date): 0 | 1 | 2 {
+  if (b.answeredLong > 0 && !b.lastTwoSilent) return 0;
+  return b.lastReplyAt && now.getTime() - b.lastReplyAt.getTime() < BRIEF_REPLY_DAYS * 86_400_000 ? 1 : 2;
+}
+
+/**
+ * The brokers to brief: only those who work the tenant's area (demand-pure.ts brokerFitScore), those who answer
+ * first (briefTier), then by fit and their own answer rate — smoothed, so one ask is not a verdict — and the faster
+ * one on a tie. Up to `limit`.
  */
 export function pickBriefBrokers<T extends BriefBroker>(brokers: readonly T[], r: Requirements, now: Date, limit = BRIEF_BROKERS): T[] {
   return brokers
     .filter((b) => briefBlock(b, now) === null)
     .map((b) => {
-      const fit = brokerFitScore({ ...b, lastAskedAt: null }, r, now);
-      return { b, s: fit == null ? null : fit + Math.round(((b.answeredLong + 1) / (b.askedLong + 2)) * 30) };
+      const fit = brokerFitScore({ ...b, replyMinutes: b.answerMinutes ?? b.replyMinutes, lastAskedAt: null }, r, now);
+      return { b, tier: briefTier(b, now), s: fit == null ? null : fit + Math.round(((b.answeredLong + 1) / (b.askedLong + 2)) * 30) };
     })
-    .filter((x): x is { b: T; s: number } => x.s !== null)
-    .sort((x, y) => y.s - x.s)
+    .filter((x): x is { b: T; tier: 0 | 1 | 2; s: number } => x.s !== null)
+    .sort((x, y) => x.tier - y.tier || y.s - x.s || (x.b.answerMinutes ?? Infinity) - (y.b.answerMinutes ?? Infinity))
     .slice(0, limit)
     .map((x) => x.b);
 }

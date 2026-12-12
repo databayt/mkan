@@ -201,7 +201,7 @@ export interface AskRow {
   createdAt: Date;
 }
 
-export type AnswerStat = { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean; silentRun?: SilentRun };
+export type AnswerStat = { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean; silentRun?: SilentRun; /** Median minutes they took to answer, over the answered asks. */ replyMin?: number };
 
 /**
  * Per broker: asks that went out (not a later tenant joining one), and those
@@ -212,6 +212,7 @@ export type AnswerStat = { asked: number; answered: number; askedLong: number; a
 export function answerStats(rows: readonly AskRow[], now: Date): Map<string, AnswerStat> {
   const out = new Map<string, AnswerStat>();
   const asks = new Map<string, { at: number; answered: boolean }[]>();
+  const took = new Map<string, number[]>();
   const recent = now.getTime() - STATS_DAYS * DAY_MS;
   const long = now.getTime() - SILENT_LOOKBACK_DAYS * DAY_MS;
   for (const r of rows) {
@@ -219,7 +220,10 @@ export function answerStats(rows: readonly AskRow[], now: Date): Map<string, Ans
     const s = out.get(r.brokerUserId) ?? { asked: 0, answered: 0, askedLong: 0, answeredLong: 0 };
     const answered = (r.status === "AVAILABLE" || r.status === "RENTED") && r.respondedAt != null;
     s.askedLong += 1;
-    if (answered) s.answeredLong += 1;
+    if (answered) {
+      s.answeredLong += 1;
+      took.set(r.brokerUserId, [...(took.get(r.brokerUserId) ?? []), Math.max(0, r.respondedAt!.getTime() - r.sentAt.getTime()) / 60_000]);
+    }
     asks.set(r.brokerUserId, [...(asks.get(r.brokerUserId) ?? []), { at: r.sentAt.getTime(), answered }]);
     if (r.createdAt.getTime() >= recent) {
       s.asked += 1;
@@ -227,6 +231,7 @@ export function answerStats(rows: readonly AskRow[], now: Date): Map<string, Ans
     }
     out.set(r.brokerUserId, s);
   }
+  for (const [id, list] of took) out.get(id)!.replyMin = Math.round([...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]!);
   // The last two asks that have had their day, both unanswered (a pending ask from this morning is no verdict).
   const ripe = now.getTime() - SILENT_ASK_MIN_HOURS * 3_600_000;
   for (const [id, list] of asks) {

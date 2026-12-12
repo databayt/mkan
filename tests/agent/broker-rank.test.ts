@@ -90,7 +90,7 @@ describe("the broker's own answer rate", () => {
       ],
       now,
     );
-    expect(stats.get("a")).toEqual({ asked: 3, answered: 1, askedLong: 4, answeredLong: 2 });
+    expect(stats.get("a")).toEqual({ asked: 3, answered: 1, askedLong: 4, answeredLong: 2, replyMin: 0 });
     expect(stats.has("b")).toBe(false);
   });
 });

@@ -107,3 +107,23 @@ describe("ghostPoints", () => {
     expect(Math.abs(GHOST_POINTS)).toBeLessThan(25);
   });
 });
+
+describe("a broker who answers is asked first", () => {
+  const at = new Date("2026-12-12T10:00:00Z");
+  const ago = (d: number) => new Date(at.getTime() - d * 86_400_000);
+  const signal = (answered: number, asked: number) => ({ asked, answered, askedLong: asked, answeredLong: answered });
+
+  it("their young ad comes before a newer one of a broker never heard from, not an old ad before a young one", () => {
+    const quality = new Map([
+      [1, homeBrokerQuality([signal(0, 0)], "new")],
+      [2, homeBrokerQuality([signal(1, 2)], "answers")],
+      [3, homeBrokerQuality([signal(3, 3)], "old")],
+    ]);
+    const items = [{ id: 1, adAt: ago(0) }, { id: 2, adAt: ago(3) }, { id: 3, adAt: ago(30) }];
+    expect(preverifyTargets(items, quality, at, 2).map((x) => x.id)).toEqual([2, 1]);
+  });
+
+  it("not while the outbox holds them", () => {
+    expect(homeBrokerQuality([{ ...signal(1, 1), held: true }], "b").answers).toBeUndefined();
+  });
+});

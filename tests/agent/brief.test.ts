@@ -120,6 +120,30 @@ describe("what /monetize counts", () => {
   });
 });
 
+describe("brokers who answer are briefed first", () => {
+  // The unknown one fits better on every count; the answering ones have old ads and no neighbourhood on record.
+  const unknown = broker("1");
+  const answered = broker("2", { neighbourhoods: [], lastSeenAt: hoursAgo(24 * 60), askedLong: 3, answeredLong: 1, answerMinutes: 120 });
+  const faster = broker("3", { neighbourhoods: [], lastSeenAt: hoursAgo(24 * 60), askedLong: 3, answeredLong: 1, answerMinutes: 10 });
+  const wrote = broker("4", { neighbourhoods: [], lastSeenAt: hoursAgo(24 * 60), lastReplyAt: hoursAgo(48) });
+
+  it("answered an ask (the faster first), then wrote lately, then never heard from", () => {
+    expect(pickBriefBrokers([unknown, wrote, answered, faster], req, now).map((b) => b.id)).toEqual(["3", "2", "4", "1"]);
+    expect(pickBriefBrokers([unknown, faster], req, now, 1).map((b) => b.id)).toEqual(["3"]);
+  });
+
+  it("one who answered but was silent on the last two loses the lead, and answering never beats the wrong area", () => {
+    const quiet = { ...faster, lastTwoSilent: true };
+    expect(pickBriefBrokers([unknown, quiet], req, now).map((b) => b.id)).toEqual(["1", "3"]);
+    expect(pickBriefBrokers([unknown, { ...faster, districts: ["KICUKIRO"] }], req, now).map((b) => b.id)).toEqual(["1"]);
+  });
+
+  it("a broker the outbox is resting is not picked", () => {
+    expect(briefBlock(broker("1", { sentAts: [hoursAgo(100), hoursAgo(200)] }), now)).toBe("resting");
+    expect(briefBlock(broker("1", { sentAts: [hoursAgo(100), hoursAgo(200)], lastReplyAt: hoursAgo(90) }), now)).toBeNull();
+  });
+});
+
 describe("queueDemandBrief respects every cap", () => {
   const pool = [broker("1"), broker("2"), broker("3"), broker("4"), broker("5"), broker("6"), broker("7"), broker("8")];
 

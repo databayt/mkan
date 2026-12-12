@@ -89,18 +89,22 @@ export interface HomeBrokerQuality {
   rate: number;
   /** The first-ranked broker of the home (broker-rank.ts): two homes of one broker share his one ask a day. */
   brokerId?: string;
+  /** That first-ranked broker has answered an ask before and can be asked now: their homes are checked first. */
+  answers?: boolean;
 }
 
 /** A broker's counts: asked SILENT_ASKS+ times (sent), answered none. */
 export const neverAnswers = (s: { askedLong: number; answeredLong: number }): boolean => s.askedLong >= SILENT_ASKS && s.answeredLong === 0;
 
 /** The quality of a home's brokers from their signals: silent ones do not count; the best of the rest sets the rate. */
-export function homeBrokerQuality(signals: readonly { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean; cooling?: boolean; resting?: boolean }[], brokerId?: string): HomeBrokerQuality {
+export function homeBrokerQuality(signals: readonly { asked: number; answered: number; askedLong: number; answeredLong: number; lastTwoSilent?: boolean; cooling?: boolean; resting?: boolean; held?: boolean }[], brokerId?: string): HomeBrokerQuality {
   // A cooling or rested broker gets no pre-verify ask either (broker-rank.ts).
   const usable = signals.filter((s) => !neverAnswers(s) && !s.cooling && !s.resting);
   // A broker whose last two asks went unanswered counts half: he is still asked when nobody else posted the home.
   const rate = usable.reduce((best, s) => Math.max(best, ((s.answered + 1) / (s.asked + 2)) * (s.lastTwoSilent ? 0.5 : 1)), 0);
-  return { hasBroker: signals.length > 0, allSilent: signals.length > 0 && usable.length === 0, rate, ...(brokerId ? { brokerId } : {}) };
+  const first = signals[0];
+  const answers = !!first && (first.answeredLong > 0 || first.answered > 0) && !first.lastTwoSilent && !first.cooling && !first.resting && !first.held;
+  return { hasBroker: signals.length > 0, allSilent: signals.length > 0 && usable.length === 0, rate, ...(brokerId ? { brokerId } : {}), ...(answers ? { answers } : {}) };
 }
 
 /** What target selection reads about one candidate home. */
@@ -114,7 +118,8 @@ export interface PreverifyCandidate {
 
 /**
  * Which of the shortlisted homes to ask about before the tenant sees any. A broker-confirmed home keeps its place
- * (it costs no ask); the rest are ordered fresh first, then by the broker's answer rate, and a home whose brokers
+ * (it costs no ask); among the young ads, a home whose broker answers comes before one whose broker never has
+ * (2026-12-12: 35 of 63 sent asks in 30 days got no answer), then fresh first and by answer rate. A home whose brokers
  * all went silent is never a target. An ad older than RECENT_DAYS is asked about only when no younger one is left to
  * ask (2026-12-05: 9% of the week's asks were about an ad under 3 days old). Ties keep the ranking's order. At most `n`.
  */
@@ -128,8 +133,8 @@ export function preverifyTargets<T extends PreverifyCandidate>(items: readonly T
   };
   const pool = askable.some((x) => !confirmed(x) && young(x)) ? askable.filter((x) => confirmed(x) || young(x)) : askable;
   const sorted = pool
-    .map((x, i) => ({ x, i, c: confirmed(x), r: confirmedRecently(x.confirmedAt, now), w: weight(x) }))
-    .sort((a, b) => Number(b.c) - Number(a.c) || Number(b.r) - Number(a.r) || b.w - a.w || a.i - b.i);
+    .map((x, i) => ({ x, i, c: confirmed(x), r: confirmedRecently(x.confirmedAt, now), a: young(x) && !!quality.get(x.id)?.answers, w: weight(x) }))
+    .sort((a, b) => Number(b.c) - Number(a.c) || Number(b.r) - Number(a.r) || Number(b.a) - Number(a.a) || b.w - a.w || a.i - b.i);
   // Up to n asks go out together, so they must reach different brokers: a broker gets one message a day (outbox-pure.ts),
   // and a second home of his would only wait in the outbox. A confirmed home costs no ask and always keeps its place.
   const taken = new Set<string>();

@@ -9,7 +9,7 @@ import "server-only";
  * Nothing is sent from here directly, and with the outbox off nothing is queued at all.
  */
 import { db } from "@/lib/db";
-import { startOfKigaliDay } from "../../../scripts/wa/outbox-pure";
+import { REST_DAYS, startOfKigaliDay } from "../../../scripts/wa/outbox-pure";
 import { answerStats, SILENT_LOOKBACK_DAYS } from "./broker-rank";
 import { appendTaskEvents, wasIntroduced } from "./broker";
 import { gateForTask } from "./broker-sends";
@@ -41,15 +41,21 @@ export async function queueDemandBrief(taskId: string, now = new Date()): Promis
 
   const r = mergeRequirements(EMPTY_REQUIREMENTS, coerceRequirements(task.requirements));
   const query = { ...r, stay: "long" as const };
-  const pool = await db.broker.findMany({
-    where: { optOut: false, phones: { isEmpty: false } },
-    orderBy: [{ lastSeenAt: { sort: "desc", nulls: "last" } }],
-    take: BROKER_POOL,
-    select: {
-      id: true, kind: true, name: true, userId: true, phones: true, districts: true, neighbourhoods: true, zoneSlugs: true, stays: true,
-      priceMin: true, priceMax: true, lastSeenAt: true, asks: true, answers: true, optOut: true, replyMinutes: true, contactName: true, relationship: true, preferredLanguage: true,
-    },
+  const select = {
+    id: true, kind: true, name: true, userId: true, phones: true, districts: true, neighbourhoods: true, zoneSlugs: true, stays: true,
+    priceMin: true, priceMax: true, lastSeenAt: true, lastReplyAt: true, asks: true, answers: true, optOut: true, replyMinutes: true, contactName: true, relationship: true, preferredLanguage: true,
+  } as const;
+  // Everyone who answered an ask is in the running, however old their newest ad: the pool below is cut by it.
+  const answered = await db.brokerRequest.findMany({
+    where: { status: { in: ["AVAILABLE", "RENTED"] }, respondedAt: { gte: new Date(now.getTime() - SILENT_LOOKBACK_DAYS * 86_400_000) } },
+    distinct: ["brokerUserId"],
+    select: { brokerUserId: true },
   });
+  const [recentlySeen, answerers] = await Promise.all([
+    db.broker.findMany({ where: { optOut: false, phones: { isEmpty: false } }, orderBy: [{ lastSeenAt: { sort: "desc", nulls: "last" } }], take: BROKER_POOL, select }),
+    answered.length ? db.broker.findMany({ where: { optOut: false, phones: { isEmpty: false }, userId: { in: answered.map((a) => a.brokerUserId) } }, select }) : [],
+  ]);
+  const pool = [...new Map([...answerers, ...recentlySeen].map((b) => [b.id, b])).values()];
   const userIds = pool.map((b) => b.userId).filter((u): u is string => !!u);
   const phones = variants(pool.flatMap((b) => b.phones));
   const [asks, outbound] = await Promise.all([
@@ -64,26 +70,30 @@ export async function queueDemandBrief(taskId: string, now = new Date()): Promis
         to: { in: phones },
         kind: { in: ["BROKER_ASK", "BROKER_REQUEST"] },
         status: { in: ["QUEUED", "SENT"] },
-        createdAt: { gte: new Date(now.getTime() - BRIEF_GAP_HOURS * 3_600_000) },
+        createdAt: { gte: new Date(now.getTime() - REST_DAYS * 86_400_000) },
       },
       select: { to: true, status: true, createdAt: true, sentAt: true, label: true },
     }),
   ]);
   const stats = answerStats(asks, now);
   const today = startOfKigaliDay(now);
-  const contact = new Map<string, { last: Date; held: boolean }>();
+  const contact = new Map<string, { last: Date; held: boolean; sent: Date[] }>();
   for (const m of outbound) {
     // The line's own thanks and acknowledgements (label auto-…) are not asks: they do not cost a broker's day.
     if (m.label?.startsWith("auto-")) continue;
     const k = phoneKey(m.to);
     const at = m.sentAt ?? m.createdAt;
     const prev = contact.get(k);
-    contact.set(k, { last: !prev || at > prev.last ? at : prev.last, held: !!prev?.held || m.status === "QUEUED" || (!!m.sentAt && m.sentAt >= today) });
+    contact.set(k, {
+      last: !prev || at > prev.last ? at : prev.last,
+      held: !!prev?.held || m.status === "QUEUED" || (!!m.sentAt && m.sentAt >= today),
+      sent: [...(prev?.sent ?? []), ...(m.status === "SENT" && m.sentAt ? [m.sentAt] : [])],
+    });
   }
   const brokers = pool.map((b): BriefBroker & { name: string } => {
-    const s = (b.userId && stats.get(b.userId)) || { askedLong: 0, answeredLong: 0 };
+    const s = (b.userId ? stats.get(b.userId) : undefined) ?? { askedLong: 0, answeredLong: 0, replyMin: undefined, lastTwoSilent: false };
     const c = contact.get(phoneKey(b.phones[0]!));
-    return { ...b, askedLong: s.askedLong, answeredLong: s.answeredLong, lastContactAt: c?.last ?? null, heldToday: c?.held ?? false };
+    return { ...b, askedLong: s.askedLong, answeredLong: s.answeredLong, answerMinutes: s.replyMin ?? null, lastTwoSilent: !!s.lastTwoSilent, lastContactAt: c?.last ?? null, sentAts: c?.sent ?? [], heldToday: c?.held ?? false };
   });
   const picked = pickBriefBrokers(brokers, query, now);
   if (picked.length === 0) return { sent: 0, why: "no-brokers" };
