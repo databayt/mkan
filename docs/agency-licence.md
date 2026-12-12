@@ -6,8 +6,8 @@
 
 **RWF 60,000 a month per agency, or RWF 150,000 for 3 months paid up front. First 14 days free.**
 
-Each of your monthly homes on Mkan gets its own WhatsApp link to put on your TikTok, Jiji,
-Facebook and status. A tenant who taps it is answered by Mkan's agent.
+Each of your monthly homes on Mkan has its own page, with a link to put on your TikTok, Jiji,
+Facebook and status. The page's WhatsApp button opens a chat that names the home, and Mkan's agent answers.
 
 **What you get**
 - An answer to the tenant at any hour, in English or Kinyarwanda: the home, its rent and its photos.
@@ -71,8 +71,8 @@ published on Mkan now. Names, numbers and filled-in messages are in
 >
 > You have {n} homes on Mkan. I'd like Mkan's assistant to answer the people who ask about them on WhatsApp, day and night.
 >
-> • Each home gets its own link for your TikTok, Jiji and status.
-> • The tenant is answered at once, in English or Kinyarwanda.
+> • Each home has its own Mkan page. Put the link on your TikTok, Jiji and status.
+> • A tenant taps WhatsApp on the page and is answered at once, in English or Kinyarwanda.
 > • When they want to see it, we ask you for a time and book the viewing.
 > • We also send you matched tenants in your areas. You keep 100% of your commission on new ones.
 > • It runs on Mkan's WhatsApp number, and if your home is taken it may show other homes.
@@ -83,6 +83,6 @@ published on Mkan now. Names, numbers and filled-in messages are in
 
 ## After a yes
 
-- Record the money on /monetize as **LICENSE**. `pnpm sub pay` records it as a subscription, so don't use it for this.
+- Record the money with the revenue form on /monetize, line **LICENSE**. `pnpm sub pay` records it as a subscription, so don't use it for this.
 - `pnpm sub add` turns on the matched tenants. It starts a free month, not 14 days.
 - Not built, to do for the first paying agency: lift the once-a-day and 3-a-week limits for licensees.
