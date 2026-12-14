@@ -100,7 +100,7 @@ describe("…927: a counter-time is read, never an error", () => {
 describe("the reminder carries the ask's own link", () => {
   it("the same /k link for the same listing, never a broker's TikTok video", () => {
     const ask = askLinkFor(6994);
-    expect(ask).toBe("https://www.mkan.sd/en/k/K6994");
+    expect(ask).toBe("https://www.mkan.sd/en/k/K6994?s=broker");
     const reminder = nudgeMessage([askLinkFor(6994)], "RW", "Eric");
     expect(reminder).toContain(ask);
     expect(reminder).not.toMatch(/tiktok/);

@@ -31,6 +31,9 @@ export const FORWARD_SOURCE = "wa-friend";
 /** Every other link the line sends a tenant (a home, today's page, the chat's page): so a visit from a reply is not "direct". */
 export const CHAT_SOURCE = "wa-chat";
 
+/** A /k link the line sends a broker: brokers opening homes must not read as tenants arriving. */
+export const BROKER_SOURCE = "broker";
+
 /** `url` with `?s=<marker>`; untouched when it already carries one. For links Mkan itself puts out, never in-site ones. */
 export function markedLink(url: string, marker: string): string {
   return /[?&]s=/.test(url) ? url : `${url}${url.includes("?") ? "&" : "?"}s=${marker}`;

@@ -273,8 +273,9 @@ Read on the evening of 12-12, so the last day is not over.
 - **Next reading:** on 12-20, with E1, compare views of posts at the same age.
 
 **E1 reading on 2026-12-14 (Monday).** Still too early (judged 12-20). The 7 days to now: 0 share taps, 0 `ref-k`
-visits, 0 `ref-k` people, 17 /k visitors (all `direct`). Its "move the button up" rule already looks likely, but it
-is E1's verdict to give on 12-20, so the button was not moved.
+visits, 0 `ref-k` people, 17 /k visitors (all `direct`). Those 17 cannot yet be split from
+brokers and tenants opening links the line sent them, so its "move the button up" rule waits for 12-20 and the
+button was not moved.
 
 ### E2 · Forward today's homes — `?s=wa-friend` (lever 8 from WhatsApp, built 2026-12-14, issue #144)
 
@@ -290,7 +291,7 @@ is E1's verdict to give on 12-20, so the button was not moved.
   `SiteSignal` rows with `source = 'wa-friend'` for visits and WhatsApp taps. Visits include the sender's own taps,
   so judge on people.
 - **Guess:** 0–3 people a week.
-- **Judge:** the first Sunday at least 7 days after the deploy.
+- **Judge:** 2026-12-27 if main ships by 12-20, else the first Sunday at least 7 days after it ships.
   - **Keep** if one real `wa-friend` person arrived (a team test does not count).
   - **Kill** after two Sundays with none, or sooner if shown → picked falls under 20%.
 
@@ -304,12 +305,14 @@ So a drop can be explained, every link Mkan sends out now says where it came fro
 | Home and today's-list links in a WhatsApp reply or alert | `?s=wa-chat` |
 | The chat's page (`/find?c=…`, where `s` is the signature) | `&m=wa-chat` |
 | The same home links in a TikTok DM | `?s=tt-dm` |
+| Home links in messages to brokers | `?s=broker` |
 | The forward line (E2) | `?s=wa-friend` |
 | "Send this home to a friend" on /k (E1) | `?s=ref-k` |
 | The TikTok profile's Website (typed by a person) | `https://mkan.rw/?s=tiktok_bio` |
 
 - Already marked: WhatsApp buttons on /k (`mkan.sd`), /today (`mkan_today`) and /tt (`tiktok_bio`).
-- Not marked: in-site links (the first-touch cookie covers them) and links to brokers and the team.
+- Not marked: in-site links (the first-touch cookie covers them), the brokers' own pages (`/b/…`, not counted) and
+  links to the team.
 - A `direct` visit from now on is mostly a typed address, a bookmark or a link someone copied without the marker.
 
 **Found on the way, not fixed (#145):** the `/en/listings/…` address of a published broker home

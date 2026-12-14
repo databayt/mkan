@@ -23,8 +23,7 @@ import "server-only";
  * bot?" is never answered here: a person does.
  */
 import { db } from "@/lib/db";
-import { publicAppUrl } from "../../../scripts/crm/public-links";
-import { homePath } from "./home-path";
+import { askLinkFor } from "./home-path";
 import { appendTaskEvent, applyAnswer, brokerAnswers } from "./broker";
 import { createBrokerHome, keepOtherHome, type AskForHome } from "./broker-home";
 import { aboutMeMessage, availableAckMessage, clarifyMessage, needLines, needReplyMessage, needSummary, offersReplyMenu, otherHomeKeptMessage, priceNotedMessage, priceQuestionMessage, questionReplyMessage, reAskMessage, resendMessage, takenAckMessage, takenOtherAckMessage, tenantStatedBudget, timeAckMessage } from "./broker-message";
@@ -323,7 +322,7 @@ async function resendReply(ask: Ask, listingId: number, phone: string): Promise<
     db.listing.findUnique({ where: { id: listingId }, select: { photoUrls: true } }),
     db.broker.findFirst({ where: { phones: { hasSome: phoneVariants(phone) } }, select: { preferredLanguage: true } }),
   ]);
-  const link = `${publicAppUrl()}${homePath("en", listingId)}`;
+  const link = askLinkFor(listingId);
   const reply = await replyOnce(ask, "auto-resend", resendMessage(link, ask.id, broker?.preferredLanguage));
   return reply ? { ...reply, photoUrl: home?.photoUrls?.[0] ?? null } : null;
 }

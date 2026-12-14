@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import en from "@/components/internationalization/en.json";
 import { chatLink } from "@/components/agent/demand";
+import { askLinkFor } from "@/components/agent/home-path";
 import { formatWhatsApp, homeLines, refSourceOf, type WaDict } from "@/components/agent/whatsapp-format";
 import { markedLink, sourceOfVisit, withSourceMarker } from "@/lib/analytics/source";
 import { dmReply } from "@/components/agent/tiktok-channel-pure";
@@ -34,6 +35,10 @@ describe("links the line sends", () => {
     const dm = dmReply(reply([list]));
     expect(dm).not.toContain("wa-friend");
     expect(links(dm).map(visit)).toEqual(["tt-dm", "tt-dm"]);
+  });
+
+  it("marks a broker's home link apart, so brokers do not read as direct visitors", () => {
+    expect(visit(askLinkFor(7105))).toBe("broker");
   });
 
   it("asks to forward once: a later list has no forward line", () => {
