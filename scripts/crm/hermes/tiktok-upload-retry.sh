@@ -101,6 +101,8 @@ steps() {
   if [ "$UPTO" = spread ]; then run tt:render --slot || rc=4; fi
   run tt:upload --notify $UP_ARG
   local up=$?
+  # The cap below may stop the later steps: keep the upload's own result, so a kill is not read as a failed post.
+  echo "$up" >"$UPRC"
   # Posts out first, then the next slots' videos: up to 3 before a gap of an hour or more, 1 before
   # a half-hour one, none started within 20 minutes of the next slot.
   if [ "$UPTO" = spread ]; then run tt:render --ahead || rc=4; fi
@@ -111,6 +113,8 @@ steps() {
   return "$rc"
 }
 
+UPRC="$LOGDIR/.slot-upload-rc.$$"
+rm -f "$UPRC"
 # Job control: the steps get their own process group, so the cap can stop all of them.
 set -m
 steps &
@@ -120,6 +124,7 @@ watchdog=$!
 wait "$pid"
 code=$?
 kill -- "-$watchdog" 2>/dev/null
+uprc="$(cat "$UPRC" 2>/dev/null || true)"; rm -f "$UPRC"
 mins=$(( ($(date +%s) - started) / 60 ))
 
 case "$code" in
@@ -134,6 +139,11 @@ case "$code" in
      what="the $SLOT slot could not render its share (${free:-?} GiB free, floor ${TIKTOK_DISK_FLOOR_GIB:-4}; if that is above the floor the video tools failed — see post.err.log)"; lane_end fail "$what" ;;
   6) what="the $SLOT slot posted, but tt:buffer (tomorrow's videos) failed"; lane_end warn "$what" ;;
   5) what="the $SLOT slot could not add the evening's ads to today's queue"; lane_end warn "$what" ;;
+  143)
+    # The cap fired (2026-12-13: the post was out at minute 17 and the kill came while rendering tomorrow's videos).
+    if [ "$uprc" = 0 ]; then what="the $SLOT slot posted, then hit its ${MAX_MINUTES} min cap while rendering ahead"; lane_end warn "$what"
+    else what="the $SLOT slot was stopped at its ${MAX_MINUTES} min cap before its upload finished"; lane_end fail "$what"; fi ;;
+  124) what="the $SLOT slot's upload ran past its own limit (the piece stays for the next slot)"; lane_end fail "$what" ;;
   *) what="the $SLOT slot could not post (exit $code after ${mins} min)"; lane_end fail "$what" ;;
 esac
 # Sixteen slots a day: each failure reaches #mkan once a day, except a post that needs a look.

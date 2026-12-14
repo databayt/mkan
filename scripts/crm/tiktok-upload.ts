@@ -757,7 +757,8 @@ async function main(): Promise<void> {
   // The whole run has a clock (2026-12-14: an evening slot ran its 90 min and was killed, exit 143).
   // Past it the piece in flight is recorded failed — or left "clicked, unconfirmed" when Post was
   // already pressed — the tab closes and the run exits 124; the pieces stay unposted for the retry job.
-  const runMin = envMinutes(process.env.TIKTOK_UPLOAD_DEADLINE_MIN, 45, 5);
+  // A slot posts up to two pieces (MAX_PER_SLOT), each with its own 30 min limit: the run's limit sits above both, so it is the last resort.
+  const runMin = envMinutes(process.env.TIKTOK_UPLOAD_DEADLINE_MIN, 65, 5);
   armDeadline('tt:upload', runMin * 60_000, async (why) => {
     const piece = inFlight;
     if (dry || !piece) return;
