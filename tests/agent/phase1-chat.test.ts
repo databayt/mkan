@@ -79,7 +79,8 @@ describe("the list reads like WhatsApp (item 3)", () => {
 
   it("the /find link closes the message, once", () => {
     const out = formatWhatsApp(view([said("x"), list()], six), dict(en), "en", CHAT, APP);
-    expect(out.endsWith(CHAT)).toBe(true);
+    // After it only the forward line a first list carries (E2).
+    expect(out).toMatch(new RegExp(`${CHAT.replace(/[.?]/g, "\\$&")}\\n\\nKnow someone else looking\\?[^\\n]*\\n\\S+s=wa-friend$`));
     expect(out.split(CHAT)).toHaveLength(2);
   });
 

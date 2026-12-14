@@ -55,7 +55,8 @@ describe("formatWhatsApp", () => {
     expect(out).toContain("https://mkan.sd/en/listings/k1");
     expect(out).toContain("Home 2 ·");
     expect(out).not.toContain("Home 3");
-    expect(out.endsWith(CHAT)).toBe(true);
+    expect(out).toContain(`${CHAT}\n\nKnow someone else looking?`);
+    expect(out.endsWith(`${APP}/en/today?s=wa-friend`)).toBe(true);
   });
 
   it("prefers the reply the writer wrote, and offers the broker check only for unconfirmed leads", () => {

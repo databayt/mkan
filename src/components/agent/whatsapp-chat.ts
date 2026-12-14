@@ -54,6 +54,7 @@ import { postSlackCard } from "./whatsapp";
 import { cleanHandle, isTtPhone } from "./tiktok-channel-pure";
 import { driveTurn } from "./driver";
 import { driverEnabled, isSlotAgreement } from "./driver-pure";
+import { CHAT_SOURCE, markedLink } from "@/lib/analytics/source";
 
 const MAX_TEXT = 600;
 /** A WhatsApp chat is one search while it stays this fresh. */
@@ -418,7 +419,7 @@ export async function handleTenantWhatsApp(input: {
       // Two failed checks: the tenant is asked to send the number again — never a promise nobody keeps
       // (2026-11-08), and since 2026-11-14 never "a person will reply" either.
       if (!outcome) await handPickToPerson(taskId, item, "check-failed").catch(() => {});
-      const said = checkText(lang, outcome ?? "retry", title, outcome === "host" ? `${publicAppUrl()}${item.path}` : null);
+      const said = checkText(lang, outcome ?? "retry", title, outcome === "host" ? markedLink(`${publicAppUrl()}${item.path}`, CHAT_SOURCE) : null);
       // While the broker is asked, the tenant is asked when: their silence holds nothing up (pick-time.ts).
       const when = pickWaits(outcome) ? await askTimeAtPick(profile.waPhone ?? `+${digits}`, taskId, item.id, lang).catch(() => null) : null;
       return { reply: when ? `${said}\n\n${when}` : said, taskId };

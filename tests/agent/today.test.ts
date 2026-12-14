@@ -64,7 +64,7 @@ describe("WhatsApp renders today's homes", () => {
     expect(out).toContain("Home 2 ·");
     expect(out).not.toContain("Home 3");
     expect(out).toContain("3 more posted today");
-    expect(out.endsWith("https://mkan.sd/en/today")).toBe(true);
+    expect(out.endsWith("https://mkan.sd/en/today?s=wa-chat")).toBe(true);
     expect(out).not.toContain("/find?c=");
   });
   it("two or fewer: no count", () => {

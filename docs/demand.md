@@ -271,3 +271,47 @@ Read on the evening of 12-12, so the last day is not over.
   cannot tell which door closed. Some /k visits are probably people already chatting, opening links the line sent them.
 - **Nothing was changed for the drop.** There is no technical fault the data supports.
 - **Next reading:** on 12-20, with E1, compare views of posts at the same age.
+
+**E1 reading on 2026-12-14 (Monday).** Still too early (judged 12-20). The 7 days to now: 0 share taps, 0 `ref-k`
+visits, 0 `ref-k` people, 17 /k visitors (all `direct`). Its "move the button up" rule already looks likely, but it
+is E1's verdict to give on 12-20, so the button was not moved.
+
+### E2 · Forward today's homes — `?s=wa-friend` (lever 8 from WhatsApp, built 2026-12-14, issue #144)
+
+- **Why this one:** WhatsApp is where people arrive (14 of 17 this week) and someone hunting knows others who are.
+  It needs no person's time and writes to nobody first: the line is part of a reply the tenant asked for. It does
+  not touch the /k button, so E1 reads as before; it has its own marker.
+- **What:** under a chat's **first** list of homes, one line: "Know someone else looking? Forward them today's
+  homes:" with `/{lang}/today?s=wa-friend` (en, ar, rw, fr, sw). Once per chat; not on the today list, not in a
+  TikTok DM.
+- **Baseline:** 0 people, 0 visits from `wa-friend` (it did not exist). New people this week: 17 (web 3, WhatsApp
+  14), against 43 (8, 35) the week before. Shown → picked: 27% (§7).
+- **Counted as:** people with source `wa-friend` in the week's WhatsApp sources (it counts over the page marks);
+  `SiteSignal` rows with `source = 'wa-friend'` for visits and WhatsApp taps. Visits include the sender's own taps,
+  so judge on people.
+- **Guess:** 0–3 people a week.
+- **Judge:** the first Sunday at least 7 days after the deploy.
+  - **Keep** if one real `wa-friend` person arrived (a team test does not count).
+  - **Kill** after two Sundays with none, or sooner if shown → picked falls under 20%.
+
+### Marked links (2026-12-14)
+
+So a drop can be explained, every link Mkan sends out now says where it came from. Tested in
+`tests/analytics/sent-links.test.ts`.
+
+| Link | Marker |
+| --- | --- |
+| Home and today's-list links in a WhatsApp reply or alert | `?s=wa-chat` |
+| The chat's page (`/find?c=…`, where `s` is the signature) | `&m=wa-chat` |
+| The same home links in a TikTok DM | `?s=tt-dm` |
+| The forward line (E2) | `?s=wa-friend` |
+| "Send this home to a friend" on /k (E1) | `?s=ref-k` |
+| The TikTok profile's Website (typed by a person) | `https://mkan.rw/?s=tiktok_bio` |
+
+- Already marked: WhatsApp buttons on /k (`mkan.sd`), /today (`mkan_today`) and /tt (`tiktok_bio`).
+- Not marked: in-site links (the first-touch cookie covers them) and links to brokers and the team.
+- A `direct` visit from now on is mostly a typed address, a bookmark or a link someone copied without the marker.
+
+**Found on the way, not fixed (#145):** the `/en/listings/…` address of a published broker home
+(`tiktok:…`, `web:…`) answers 404 on production, and the sitemap lists about 1,050 of them. Anyone, or Google,
+that follows one gets nothing. It is the first job for lever 4.

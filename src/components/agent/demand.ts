@@ -21,6 +21,7 @@ import { DEMAND_TTL_DAYS, matchedText, pickBrokersForDemand } from "./demand-pur
 import { rankCandidates } from "./rank";
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements, type Requirements } from "./requirements";
 import { searchKigali, toShortlist } from "./search";
+import { CHAT_SOURCE } from "@/lib/analytics/source";
 import type { EventKind, ShortlistItem, StepStatus } from "./types";
 import { postSlackCard, sendMessages, type Outgoing } from "./whatsapp";
 import { ALERT_LABEL } from "../../../scripts/wa/outbox-pure";
@@ -32,7 +33,7 @@ export const demandLink = (token: string, lang = "en") => `${publicAppUrl()}/${w
 /** The chat's page, signed so the phone's own chat opens in any browser (chat-link.ts), read-only. */
 export const chatLink = (taskId: string, lang = "en") => {
   const sig = chatSig(taskId);
-  return `${publicAppUrl()}/${webLocale(lang)}/find?c=${taskId}${sig ? `&s=${sig}` : ""}`;
+  return `${publicAppUrl()}/${webLocale(lang)}/find?c=${taskId}${sig ? `&s=${sig}` : ""}&m=${CHAT_SOURCE}`;
 };
 
 /** Brokers loaded per request before scoring: the most recently active first. */

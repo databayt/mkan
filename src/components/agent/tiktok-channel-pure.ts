@@ -10,6 +10,7 @@
  * the prefix and queues the message for the DM instead of WhatsApp. The pseudo number's handle is remembered in
  * WaState `tt-handle:<digits>` (tiktok-channel.ts).
  */
+import { CHAT_SOURCE, FORWARD_SOURCE } from "@/lib/analytics/source";
 import { createHash } from "node:crypto";
 import { joinBurst, type BurstLine } from "../../../scripts/wa/tenant-pure";
 
@@ -76,8 +77,10 @@ export function turnOf(lines: readonly TtLine[], homes: ReadonlyMap<string, numb
 export function dmReply(reply: string): string {
   return reply
     .split(/\n{2,}/)
-    .filter((p) => !/\/find\?c=/.test(p))
+    // No "forward this" line in a DM (it would count as a WhatsApp friend), and its links are the DM's, not the line's.
+    .filter((p) => !/\/find\?c=/.test(p) && !p.includes(`s=${FORWARD_SOURCE}`))
     .join("\n\n")
+    .replaceAll(`s=${CHAT_SOURCE}`, "s=tt-dm")
     .trim();
 }
 

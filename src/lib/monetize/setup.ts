@@ -78,7 +78,7 @@ export const SETUP_STEPS: SetupStep[] = [
     key: "bioLink",
     title: "TikTok Website link",
     after: ["domain", "tiktokBusiness"],
-    ask: "Set the TikTok profile's Website to https://mkan.rw (Edit profile), then tick “TikTok Website link”.",
+    ask: "Set the TikTok profile's Website to https://mkan.rw/?s=tiktok_bio (Edit profile), then tick “TikTok Website link”.",
     followUp:
       "The TikTok profile links to mkan.rw. Make the daily TikTok stats read the profile's bio link and, when shown, its profile views into the post snapshot, and show the chats that came through the link (tagged tiktok_bio) on the TikTok tile.",
     doneWhen: "the snapshot carries the link and the tile shows the link's chats",

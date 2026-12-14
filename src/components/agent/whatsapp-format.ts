@@ -8,7 +8,7 @@
  * a numbered option with its digit: `readPick` turns that back into words the
  * agent's readers already understand, or into "check home N".
  */
-import { FRIEND_SOURCE } from "@/lib/analytics/source";
+import { CHAT_SOURCE, FORWARD_SOURCE, FRIEND_SOURCE, markedLink } from "@/lib/analytics/source";
 import { districtName } from "@/lib/geo/rwanda-places";
 import { KIGALI_ZONE_BY_SLUG, zoneLabel, zoneNamed } from "@/lib/geo/kigali-zones";
 import { forTenant } from "./home-path";
@@ -73,6 +73,8 @@ const COPY: Record<
     widened: string;
     /** The same tail, shorter, for a list that follows another list in the chat. */
     checkShort: string;
+    /** Under a chat's first homes: pass today's homes to someone else who is looking (E2). */
+    forward: string;
     /** The budget ask, once, before any homes: the most they can pay a month. */
     askBudget: string;
     /** A line that asks for the area and the size but never the budget — for a tenant who already gave one. */
@@ -103,6 +105,7 @@ const COPY: Record<
     closest: "Nothing at or under {budget} a month. The closest are a little above it:",
     widened: "Nothing matched every detail, so these are the closest:",
     checkShort: "Which one do you like?",
+    forward: "Know someone else looking? Forward them today's homes:",
     askBudget: "What's the most you can pay a month, in RWF?",
     otherKnownBudget: "Tell me the area and the size, and I'll look.",
   },
@@ -130,6 +133,7 @@ const COPY: Record<
     closest: "لا يوجد شيء بـ {budget} أو أقل في الشهر. هذه الأقرب، وهي أعلى قليلاً:",
     widened: "لم يطابق شيء كل التفاصيل، فهذه الأقرب:",
     checkShort: "أيّهما أعجبك؟",
+    forward: "تعرف شخصاً آخر يبحث عن سكن؟ أرسل له بيوت اليوم:",
     askBudget: "ما أقصى مبلغ تدفعه في الشهر بالفرنك الرواندي؟",
     otherKnownBudget: "أخبرني بالمنطقة وعدد الغرف وسأبحث لك.",
   },
@@ -157,6 +161,7 @@ const COPY: Record<
     closest: "Nta nzu iri kuri {budget} cyangwa munsi yayo ku kwezi. Izi ni zo zegereye, zirenga gato:",
     widened: "Nta nzu ihuje ibyo wavuze byose, none izi ni zo zegereye:",
     checkShort: "Ni iyihe wakunze?",
+    forward: "Uzi undi ushaka inzu? Mwoherereze inzu z'uyu munsi:",
     askBudget: "Wakwishyura angahe ku kwezi, ntarengwa? (mu mafaranga y'u Rwanda)",
     otherKnownBudget: "Mbwira agace n'ingano y'inzu, ndebe.",
   },
@@ -184,6 +189,7 @@ const COPY: Record<
     closest: "Rien à {budget} ou moins par mois. Les plus proches sont un peu au-dessus :",
     widened: "Rien ne correspond à tous les critères, voici les plus proches :",
     checkShort: "Lequel vous plaît ?",
+    forward: "Quelqu'un d'autre cherche ? Envoyez-lui les logements du jour :",
     askBudget: "Quel est votre budget maximum par mois, en RWF ?",
     otherKnownBudget: "Dites-moi le quartier et la taille, je cherche.",
   },
@@ -211,6 +217,7 @@ const COPY: Record<
     closest: "Hakuna kwa {budget} au chini kwa mwezi. Zilizo karibu zaidi ni juu kidogo:",
     widened: "Hakuna iliyolingana na kila kitu, hizi ndizo zilizo karibu zaidi:",
     checkShort: "Ipi umeipenda?",
+    forward: "Unamjua mwingine anayetafuta? Mtumie nyumba za leo:",
     askBudget: "Unaweza kulipa kiasi gani juu kabisa kwa mwezi, kwa RWF?",
     otherKnownBudget: "Niambie eneo na ukubwa, nitafute.",
   },
@@ -278,6 +285,8 @@ const TIKTOK_WORDS_RE =
  * caption asks viewers to send. No code: TikTok when the words say so, else organic.
  */
 export function refSourceOf(text: string, webRef: string | null): RefSource {
+  // A friend forwarded today's homes (E2): that is the sender's person, whichever page's button they tapped.
+  if (readShareMarker(text) === FORWARD_SOURCE) return FORWARD_SOURCE;
   if (/\btiktok_bio\b/i.test(text)) return "tiktok_bio";
   if (/\bmkan_today\b/i.test(text)) return "today";
   const hasCode = readHomeRef(text) != null;
@@ -372,7 +381,8 @@ export function homeLines(items: ShortlistItem[], lang: WaLang, appUrl: string):
     const head = [item.title.trim(), price, place(item, lang), status ? `(${status})` : null].filter(Boolean).join(" · ");
     // Never the broker's ad: its caption carries their number (forTenant, 2026-11-01).
     const link = absolute(forTenant(item, panelLocale(lang)).path, appUrl);
-    return link ? `${head}\n${link}` : head;
+    // Only Mkan's own pages carry the marker; another site's ad is left as it is.
+    return link ? `${head}\n${link.startsWith(appUrl) ? markedLink(link, CHAT_SOURCE) : link}` : head;
   });
 }
 
@@ -539,8 +549,10 @@ export function formatWhatsApp(view: AgentTaskView, d: WaDict, lang: WaLang, cha
   // Today's homes end on the /today page, where every video is (2026-11-15); any other list on the chat's cards.
   if (m.kind === "shortlist" && m.today) {
     const more = view.shortlist.length - MAX_HOMES;
-    parts.push(`${more > 0 ? fill(c.todayMore, { n: more }) : c.todayAll}\n${appUrl}/${panelLocale(lang)}/today`);
+    parts.push(`${more > 0 ? fill(c.todayMore, { n: more }) : c.todayAll}\n${markedLink(`${appUrl}/${panelLocale(lang)}/today`, CHAT_SOURCE)}`);
   } else if (m.kind === "shortlist" || m.kind === "none") parts.push(`${c.seeAll}\n${chatUrl}`);
+  // E2 (2026-12-14): once, under a chat's first homes, a line the tenant can pass to someone else who is looking.
+  if (m.kind === "shortlist" && !m.same && !m.today && !earlierList(view)) parts.push(`${c.forward}\n${markedLink(`${appUrl}/${panelLocale(lang)}/today`, FORWARD_SOURCE)}`);
   return parts.filter((p) => p.trim()).join("\n\n");
 }
 

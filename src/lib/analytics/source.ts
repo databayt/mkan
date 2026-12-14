@@ -22,6 +22,20 @@ export const FRIEND_SOURCE = "ref-k";
 /** The link a visitor sends a friend: the home's page with the friend marker, nothing else from their visit. */
 export const friendLink = (origin: string, lang: string, code: string): string => `${origin}/${lang}/k/${encodeURIComponent(code)}?s=${FRIEND_SOURCE}`;
 
+/**
+ * E2 (2026-12-14, docs/demand.md): the line under a WhatsApp chat's first homes that asks the tenant to
+ * forward today's homes. Like `ref-k` it names a person who sent a person, so it counts over the page marks.
+ */
+export const FORWARD_SOURCE = "wa-friend";
+
+/** Every other link the line sends a tenant (a home, today's page, the chat's page): so a visit from a reply is not "direct". */
+export const CHAT_SOURCE = "wa-chat";
+
+/** `url` with `?s=<marker>`; untouched when it already carries one. For links Mkan itself puts out, never in-site ones. */
+export function markedLink(url: string, marker: string): string {
+  return /[?&]s=/.test(url) ? url : `${url}${url.includes("?") ? "&" : "?"}s=${marker}`;
+}
+
 /** A source marker as the route stores it: lowercase, [a-z0-9-_], 1 to 32 characters; else null. */
 export function sanitizeSource(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
@@ -73,8 +87,8 @@ export function classifyReferrer(referrer: string | null | undefined, ownHost?: 
 export function sourceOfVisit(input: { search?: string | null; referrer?: string | null; ownHost?: string | null }): string {
   try {
     const q = new URLSearchParams(input.search ?? "");
-    // /find?c=<chat>&s=<signature> is a signed chat link (chat-link.ts), not a share marker.
-    const marker = q.has("c") ? null : sanitizeSource(q.get("s"));
+    // /find?c=<chat>&s=<signature> is a signed chat link (chat-link.ts): its `s` is the signature, so its marker is `m`.
+    const marker = sanitizeSource(q.get(q.has("c") ? "m" : "s"));
     if (marker) return marker;
   } catch {
     // fall through to the referrer

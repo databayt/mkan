@@ -22,6 +22,7 @@ process.env.PRISMA_QUIET ??= "1";
 
 import { refuseUnattended } from "../unattended";
 import { maskPhone } from "../../src/lib/redact";
+import { CHAT_SOURCE, markedLink } from "../../src/lib/analytics/source";
 
 const APPLY = process.argv.includes("--apply");
 const DAYS = Number(process.argv.find((a) => a.startsWith("--days="))?.slice(7)) || 7;
@@ -122,7 +123,7 @@ async function main() {
       if (sheet) done += 1;
       continue;
     }
-    const body = `${lateLead(lang)}\n\n${checkText(lang, outcome, title, outcome === "host" && item.path ? `${publicAppUrl()}${item.path}` : null)}`;
+    const body = `${lateLead(lang)}\n\n${checkText(lang, outcome, title, outcome === "host" && item.path ? markedLink(`${publicAppUrl()}${item.path}`, CHAT_SOURCE) : null)}`;
     await sendMessages([{ kind: "TENANT_ALERT", to, body, label: ALERT_LABEL.brokerAnswer }], `Stranded pick → tenant (home #${r.listingId})`);
     // Their answer ("2", "tomorrow 10am") continues this chat (a WhatsApp chat is one search for 24 h).
     await db.agentTask.update({ where: { id: task.id }, data: { updatedAt: new Date() } }).catch(() => {});
