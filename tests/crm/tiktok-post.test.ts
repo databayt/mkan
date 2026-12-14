@@ -38,6 +38,7 @@ import {
   pickToday,
   pickFresh,
   slotQuota,
+  runOutcome,
   dayPieces,
   fetchFailure,
   bufferPlan,
@@ -772,6 +773,26 @@ describe('a rejected render rests', () => {
     const rejected: Ledger = { K1: { ...queued.K1!, rejectedAt: daysAgo(5) } };
     expect(pickToday([row({ id: 1 })], queued, new Set(), 3, NOW)).toHaveLength(1);
     expect(pickToday([row({ id: 1 })], rejected, new Set(), 3, NOW)).toHaveLength(0);
+  });
+});
+
+describe('runOutcome', () => {
+  const n = { picked: 2, queued: 7, rendered: 0, rejected: 0, failed: 0, sent: 0, slot: true };
+
+  it('keeps the run good when the cleaning refused homes and nothing broke', () => {
+    const r = runOutcome({ ...n, rejected: 3 });
+    expect(r.ok).toBe(true);
+    expect(r.detail).toBe("2 picked (7 in today's queue), 0 rendered, 3 rejected, 0 failed, 0 sent · the rest render in the day's slots");
+  });
+
+  it('fails the run when a render broke, whatever else went well', () => {
+    const r = runOutcome({ ...n, rendered: 1, rejected: 1, failed: 1, sent: 1 });
+    expect(r.ok).toBe(false);
+    expect(r.detail).toContain('1 rejected, 1 failed, 1 sent');
+  });
+
+  it('leaves the refused count out when there is none, and the slot note out of a whole-day run', () => {
+    expect(runOutcome({ ...n, rendered: 2, sent: 2, slot: false })).toEqual({ ok: true, detail: "2 picked (7 in today's queue), 2 rendered, 0 failed, 2 sent" });
   });
 });
 

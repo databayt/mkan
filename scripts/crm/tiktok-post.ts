@@ -131,6 +131,7 @@ import {
   waLink,
   errorText,
   pageStatsLine,
+  runOutcome,
   type Ledger,
   type PageVideo,
   type PostRow,
@@ -1317,8 +1318,10 @@ async function renderOne(r: PostRow, dir: string, phone: string): Promise<{ out:
   }
 }
 
-/** Renders of the day's queue that failed in this run: the run's record counts them. */
+/** Renders of the day's queue that broke or waited for the network in this run: they make the run's record a failed one. */
 let renderFailures = 0;
+/** Homes the cleaning refused in this run (text that cannot be cleared, a video that is gone): counted, and the run stays good. */
+let renderRejects = 0;
 
 /**
  * A queued home that will not render today. `<ref>.rejected` takes it out of the day's count, so
@@ -1432,7 +1435,8 @@ async function render(given?: PostRow[], limit = Infinity): Promise<string[]> {
         continue;
       }
       if (real) {
-        renderFailures += 1;
+        if (e instanceof Rejected) renderRejects += 1;
+        else renderFailures += 1;
         markFailed(dir, refOf(r), e instanceof Rejected ? 'rejected' : 'error', why);
       }
       if (r.postId && !id) await ledgerRow('rejected', (db) => db.tikTokPost.update({ where: { id: r.postId! }, data: { status: 'REJECTED', reason: why.slice(0, 500) }, select: { id: true } }));
@@ -2210,8 +2214,8 @@ async function main(): Promise<void> {
         }
         const sent = outs.length ? await card() : 0;
         if (!queued && flag('notify')) await postToMkan(`🎬 TikTok @${PAGE}: nothing to post today — brokers to ask: \`pnpm tt:ask\``);
-        const later = slot ? ` · the rest render in the day's slots` : '';
-        await recordRun('tiktok-post', renderFailures === 0, `${picked.length} picked (${queued} in today's queue), ${outs.length} rendered, ${renderFailures} failed, ${sent} sent${later}`);
+        const went = runOutcome({ picked: picked.length, queued, rendered: outs.length, rejected: renderRejects, failed: renderFailures, sent, slot });
+        await recordRun('tiktok-post', went.ok, went.detail);
       } catch (e) {
         if (!dry) await recordRun('tiktok-post', false, (e as Error).message);
         throw e;

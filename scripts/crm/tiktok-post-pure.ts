@@ -336,6 +336,19 @@ export function slotQuota(total: number, out: number, minute: number, slots: rea
 }
 
 /**
+ * How a run of the day's renders went, for the run record. A home the cleaning refused (added text
+ * that cannot be cleared, a video that is gone, a broker without a YES) is the line doing its work:
+ * it is counted and named, and the run is still good. Only a render that broke, or one that waits
+ * for the network, makes the run a failed one. Before 2026-12-14 a refused home counted as failed,
+ * so the job read red on days when every post went out (12-14: 3 refused, 1 of 1 posted).
+ */
+export function runOutcome(n: { picked: number; queued: number; rendered: number; rejected: number; failed: number; sent: number; slot: boolean }): { ok: boolean; detail: string } {
+  const rejected = n.rejected ? `, ${n.rejected} rejected` : '';
+  const later = n.slot ? ` · the rest render in the day's slots` : '';
+  return { ok: n.failed === 0, detail: `${n.picked} picked (${n.queued} in today's queue), ${n.rendered} rendered${rejected}, ${n.failed} failed, ${n.sent} sent${later}` };
+}
+
+/**
  * The cadence cap (2026-11-15). On the page's own posts (n=59, at least a day old), a post with 0–5
  * posts in the 24 h before it got a median ~140 views (14 of 14 reached 50); one with 6+ got ~6
  * (0 of 45 reached 50), and the over-posting also suppressed the next day's first posts. So at most
