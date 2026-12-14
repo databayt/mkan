@@ -45,7 +45,8 @@ import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, wr
 import { basename, dirname, join } from 'node:path';
 import type { Page, Response } from 'playwright';
 import { postToMkan, recordRun } from './notify';
-import { TT_CDP, cdpUp, isVault, loginState, openTikTok, requireLogin, ttPage } from './tiktok-browser';
+import { TT_CDP, armDeadline, cdpUp, closeStaleTabs, isVault, loginState, openTikTok, requireLogin, ttPage } from './tiktok-browser';
+import { DeadlineError, envMinutes, withDeadline } from './tiktok-guard-pure';
 import { CADENCE, clock, dayPieces, errorText, kigaliMinute, postsInWindow, refInText, settlePending, slotQuota, studioLostTheForm, uploadInProgress, uploadTimeoutMs, windowRoom, type Ledger, type PagePost, type Settled } from './tiktok-post-pure';
 import { readPage } from './tiktok-page-read';
 import { ownTikTok } from './tiktok-pure';
@@ -90,6 +91,8 @@ interface Piece {
 
 /** Post was clicked in this run: from then on a failure may still be a live post (foreignMain reports it as unknown). */
 let clicked = false;
+/** The piece being posted right now (the run's deadline records it). */
+let inFlight: Piece | null = null;
 
 /**
  * A confirmed post no longer needs its render leftovers (2026-11-29: the Mac sat at 10 GB free): the
@@ -458,6 +461,9 @@ async function postOne(p: Page, piece: Piece): Promise<{ result: string; url?: s
   return { result: `${where ? `posted — ${where.url}` : 'posted (URL not shown yet — tt:stats fills it in)'}; ${sound}`, ...(where ?? {}) };
 }
 
+/** Post was clicked for this piece and nothing has confirmed or cleared it (pending.json is written just before the click). */
+const unconfirmedNow = (piece: Piece): boolean => !!readJson<Record<string, string>>(PENDING, {})[piece.key];
+
 /** The home's TikTokPost row, written without ever stopping the upload. */
 async function markRow(piece: Piece, data: Record<string, unknown>): Promise<void> {
   if (!piece.postId || dry) return;
@@ -744,7 +750,21 @@ async function main(): Promise<void> {
     process.exitCode = 77; // needs Abdout: one #mkan line went out, nothing re-runs it
     return;
   }
-  for (const old of context.pages()) if (old.url().includes('tiktokstudio/upload')) await old.close().catch(() => {});
+  // Tabs left by a job that died (a kill skips its finally) — never a live job's: the inbox pass and this
+  // upload each close only the tab they opened (the registry in tiktok-browser.ts).
+  const swept = await closeStaleTabs(browser).catch(() => 0);
+  if (swept) console.log(`  … ${swept} tab(s) left by a dead job closed`);
+  // The whole run has a clock (2026-12-14: an evening slot ran its 90 min and was killed, exit 143).
+  // Past it the piece in flight is recorded failed — or left "clicked, unconfirmed" when Post was
+  // already pressed — the tab closes and the run exits 124; the pieces stay unposted for the retry job.
+  const runMin = envMinutes(process.env.TIKTOK_UPLOAD_DEADLINE_MIN, 45, 5);
+  armDeadline('tt:upload', runMin * 60_000, async (why) => {
+    const piece = inFlight;
+    if (dry || !piece) return;
+    if (unconfirmedNow(piece)) await markRow(piece, { reason: `Post clicked, never confirmed: ${why}`.slice(0, 500) });
+    else await markRow(piece, { status: 'FAILED', reason: why.slice(0, 500) });
+    await recordRun('tiktok-upload', false, `${piece.key}: ${why}`.slice(0, 300));
+  }, () => (inFlight && unconfirmedNow(inFlight) ? 77 : 124));
   // Hidden, desktop-width (Studio hides the post form's side panel below it).
   const page = await ttPage(browser);
   const ledger = readJson<Ledger>(LEDGER, {});
@@ -755,7 +775,11 @@ async function main(): Promise<void> {
       // A person doesn't post three videos in the same minute.
       if (i > 0 && !dry) await page.waitForTimeout(90_000 + Math.random() * 120_000);
       try {
-        const r = await postOne(page, piece);
+        inFlight = piece;
+        // One piece never waits unbounded: the upload's own limit (≤ 15 min) plus the form and the confirmation.
+        const pieceMin = envMinutes(process.env.TIKTOK_PIECE_DEADLINE_MIN, 30, 5);
+        const r = await withDeadline(postOne(page, piece), pieceMin * 60_000, piece.key);
+        inFlight = null;
         console.log(`  ✅ ${piece.key}: ${r.result}`);
         if (dry) continue;
         ok += 1;
@@ -772,11 +796,18 @@ async function main(): Promise<void> {
         lines.push(`• ${piece.key}${r.url ? ` — ${r.url}` : ''}${piece.aigc ? ' (AI label on)' : ''}${piece.v2 ? ` · ${r.result.split('; ').slice(1).join('; ')}` : ''}`);
       } catch (e) {
         const why = (e as Error).message;
+        inFlight = null;
         console.warn(`  ! ${piece.key}: ${why}`);
         lines.push(`• ⚠️ ${piece.key} not posted: ${why.slice(0, 200)}`);
         // Clicked but unconfirmed stays as it was (it may well be up); anything else failed.
         if (!dry && !readJson<Record<string, string>>(PENDING, {})[piece.key]) await markRow(piece, { status: 'FAILED', reason: why.slice(0, 500) });
         else if (!dry) await markRow(piece, { reason: `Post clicked, never confirmed: ${why.slice(0, 400)}` });
+        // A step that blew its deadline may still be running on the page: close it so it cannot click later,
+        // and stop — the rest stay unposted for the next slot.
+        if (e instanceof DeadlineError) {
+          await page.close().catch(() => {});
+          break;
+        }
       }
     }
   } finally {

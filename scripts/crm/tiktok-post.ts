@@ -135,6 +135,7 @@ import {
   type PageVideo,
   type PostRow,
 } from './tiktok-post-pure';
+import { envMinutes, isVisionFailure, mayStartRender } from './tiktok-guard-pure';
 import { shortCodeFor, loadPool } from './tiktok-short-code';
 import { shortCodeOn, shortLabel } from './tiktok-short-code-pure';
 import { cardStills } from './tiktok-v2-card';
@@ -900,6 +901,10 @@ for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => {
   process.exit(sig === 'SIGINT' ? 130 : 143);
 });
 
+const PROCESS_START = Date.now();
+/** Minutes of rendering one tt:render / tt:buffer / tt:run process may spend before it starts no new home. */
+const RENDER_BUDGET_MIN = envMinutes(process.env.TIKTOK_RENDER_BUDGET_MIN, 40, 5);
+
 const freeGiB = (): number => Number(execFileSync('df', ['-g', homedir()], { encoding: 'utf8' }).trim().split('\n').pop()!.trim().split(/\s+/)[3]) || 0;
 
 /**
@@ -1025,8 +1030,29 @@ function normalizeSource(src: string, work: string): { path: string; w: number; 
   return { path: out, w: n.w, h: n.h, dur: n.dur };
 }
 
+/**
+ * 10 min, not the pipeline's 30: a measure is a few minutes of work, and 2026-12-13 two renders in a
+ * row sat out the whole 30 min on a Vision reader that was down (K7387, K7399: errors 20:24Z and
+ * 20:54Z), which with the rest of the slot's work ran into its 90-minute cap and a kill. The Swift
+ * tool now gives up early when Vision reads nothing (video/Measure.swift); a text-read failure is
+ * tried once more after a pause — Vision's start failures are load, not the video.
+ */
 function measureVideo(video: string, w: number, h: number, out: string): Measure {
-  pipeline(`${q(FF)} -hide_banner -loglevel error -i ${q(video)} -f rawvideo -pix_fmt bgra - | ${q(videoTool())} measure --w=${w} --h=${h} --fps=30 --out=${q(out)}`);
+  const cmd = `${q(FF)} -hide_banner -loglevel error -i ${q(video)} -f rawvideo -pix_fmt bgra - | ${q(videoTool())} measure --w=${w} --h=${h} --fps=30 --out=${q(out)}`;
+  try {
+    pipeline(cmd, 600_000);
+  } catch (e) {
+    if (!isVisionFailure(errorText(e))) throw e;
+    console.warn(`  … text reader failed (${errorText(e).slice(0, 120)}) — once more in 60 s`);
+    execFileSync('sleep', ['60']);
+    try {
+      pipeline(cmd, 600_000);
+    } catch (e2) {
+      // 12-13/14: every e5rt failure sat at 3–8 GiB free — the Neural Engine compile wants scratch space (inferred).
+      const free = freeGiB();
+      throw new Error(`${errorText(e2)}${free < 10 ? ` — disk is at ${free} GiB free; Vision's compiled-model cache may not fit` : ''}`);
+    }
+  }
   return JSON.parse(readFileSync(out, 'utf8')) as Measure;
 }
 
@@ -1381,6 +1407,11 @@ async function render(given?: PostRow[], limit = Infinity): Promise<string[]> {
   for (const r of rows) {
     // A slot that loses a render to the strip tries the next home, at most two extra.
     if (outs.length >= want || tried >= want + 2) break;
+    // This process's own clock: a run of failing renders must not eat the slot (and the upload after it).
+    if (!mayStartRender(Date.now() - PROCESS_START, RENDER_BUDGET_MIN * 60_000, 16 * 60_000) && outs.length + tried > 0) {
+      console.log(`  … stopping: ${RENDER_BUDGET_MIN} min of rendering spent in this run (TIKTOK_RENDER_BUDGET_MIN) — the rest wait for the next slot`);
+      break;
+    }
     // Rendering ahead never runs into the next slot: a render takes up to ~16 minutes.
     if (kigaliMinute() > lastStart) {
       console.log(`  … stopping: the next slot is under ${AHEAD_MARGIN_MIN} min away`);

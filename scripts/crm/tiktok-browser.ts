@@ -17,10 +17,11 @@
  * http://127.0.0.1:9223. The vault (:9222) is refused: that is a person's browser.
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { staleTabs, withTab, withoutTabs, type TabEntry } from './tiktok-guard-pure';
 
 export const TT_CDP =
   [process.env.TIKTOK_CDP, process.env.TIKTOK_UPLOAD_CDP, process.env.TIKTOK_INBOX_CDP, process.env.TIKTOK_CDP_URL]
@@ -108,18 +109,32 @@ async function pageOfTarget(context: BrowserContext, targetId: string, waitMs = 
 export async function ttPage(browser: Browser, { width = 1440, height = 900 } = {}): Promise<Page> {
   const context = browser.contexts()[0]!;
   let page: Page | null = null;
+  let own: string | null = null;
   const cdp = await browser.newBrowserCDPSession();
   for (const params of [{ url: 'about:blank', hidden: true }, { url: 'about:blank', background: true }]) {
     try {
       const { targetId } = (await cdp.send('Target.createTarget', params as never)) as { targetId: string };
       page = await pageOfTarget(context, targetId);
-      if (page) break;
+      if (page) {
+        own = targetId;
+        break;
+      }
       await cdp.send('Target.closeTarget', { targetId }).catch(() => {});
     } catch {
       page = null;
     }
   }
-  if (!page) page = await context.newPage();
+  if (!page) {
+    page = await context.newPage();
+    try {
+      const s = await context.newCDPSession(page);
+      own = ((await s.send('Target.getTargetInfo')) as { targetInfo: { targetId: string } }).targetInfo.targetId;
+      await s.detach().catch(() => {});
+    } catch {
+      /* an unregistered tab is closed by its own page.close() only */
+    }
+  }
+  if (own) registerTab(browser, page, own);
   await page.setViewportSize({ width, height });
   try {
     const s = await context.newCDPSession(page);
@@ -161,4 +176,104 @@ export async function requireLogin(context: BrowserContext, job: string): Promis
 /** Clear the alert stamp once signed in again, so the next logout alerts at once. */
 export function clearLoginAlert(): void {
   if (existsSync(ALERT_STATE)) writeFileSync(ALERT_STATE, JSON.stringify({ clearedAt: new Date().toISOString() }, null, 2));
+}
+
+// ── tab ownership ───────────────────────────────────────────────────────────────────────────────
+// Each job closes only the tabs it opened. A tab is recorded (target id + pid) when ttPage makes it, so
+// (1) a TERM closes this process's own tabs before it exits (exit 143 used to leave the form open),
+// and (2) a job that finds tabs whose opener is dead can sweep them — never a live job's tab (the
+// upload used to close every Studio upload page it found, which could be another job's).
+const TABS = join(__dirname, '.data', 'tiktok', 'tabs.json');
+const ownTabs = new Map<string, Browser>();
+let signalsOn = false;
+
+function readTabs(): TabEntry[] {
+  try {
+    const raw = JSON.parse(readFileSync(TABS, 'utf8')) as unknown;
+    return Array.isArray(raw) ? (raw as TabEntry[]).filter((e) => e && typeof e.targetId === 'string' && Number.isFinite(e.pid) && Number.isFinite(e.at)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Read-modify-write through a rename, so two jobs never read a half-written file. A lost race only delays a sweep. */
+function writeTabs(next: TabEntry[]): void {
+  try {
+    mkdirSync(dirname(TABS), { recursive: true });
+    const tmp = `${TABS}.${process.pid}`;
+    writeFileSync(tmp, JSON.stringify(next));
+    renameSync(tmp, TABS);
+  } catch {
+    /* the registry is a safety net, never a reason to stop a job */
+  }
+}
+
+function registerTab(browser: Browser, page: Page, targetId: string): void {
+  ownTabs.set(targetId, browser);
+  writeTabs(withTab(readTabs(), { targetId, pid: process.pid, at: Date.now() }));
+  page.once('close', () => {
+    ownTabs.delete(targetId);
+    writeTabs(withoutTabs(readTabs(), [targetId]));
+  });
+  if (!signalsOn) {
+    signalsOn = true;
+    for (const [sig, code] of [['SIGTERM', 143], ['SIGINT', 130], ['SIGHUP', 129]] as const) {
+      process.once(sig, () => {
+        console.error(`  ! ${sig}: closing this job's own tab(s) before exit`);
+        void closeOwnTabs().finally(() => process.exit(code));
+      });
+    }
+  }
+}
+
+async function closeTarget(browser: Browser, targetId: string): Promise<void> {
+  try {
+    const cdp = await browser.newBrowserCDPSession();
+    await cdp.send('Target.closeTarget', { targetId });
+    await cdp.detach().catch(() => {});
+  } catch {
+    /* already gone, or the Chrome is */
+  }
+}
+
+/** Close every tab this process opened (bounded: 4 s), and take them off the registry. */
+export async function closeOwnTabs(): Promise<void> {
+  const mine = [...ownTabs.entries()];
+  ownTabs.clear();
+  await Promise.race([Promise.all(mine.map(([id, b]) => closeTarget(b, id))), new Promise((r) => setTimeout(r, 4_000))]);
+  writeTabs(withoutTabs(readTabs(), mine.map(([id]) => id)));
+}
+
+const alive = (pid: number): boolean => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+};
+
+/** Close the tabs whose opener is gone (or older than 3 h). Returns how many. A live job's tab is never touched. */
+export async function closeStaleTabs(browser: Browser): Promise<number> {
+  const all = readTabs();
+  const stale = staleTabs(all, (pid) => pid === process.pid || alive(pid), Date.now(), 3 * 3_600_000);
+  for (const e of stale) await closeTarget(browser, e.targetId);
+  if (stale.length) writeTabs(withoutTabs(readTabs(), stale.map((e) => e.targetId)));
+  return stale.length;
+}
+
+/**
+ * A wall-clock cap on a whole job: when it passes, `onExpire` records why (bounded: 10 s), the job's own
+ * tabs close, and the process exits with `code` — a clean non-zero exit instead of a kill from outside.
+ * The timer does not keep a finished job alive.
+ */
+export function armDeadline(job: string, ms: number, onExpire?: (why: string) => Promise<void> | void, code: number | (() => number) = 124): void {
+  const timer = setTimeout(() => {
+    const why = `${job} ran past its ${Math.round(ms / 60_000)}-minute limit — stopped`;
+    console.error(`\n❌ ${why}`);
+    void Promise.race([Promise.resolve(onExpire?.(why)).catch(() => {}), new Promise((r) => setTimeout(r, 10_000))])
+      .then(() => closeOwnTabs())
+      .finally(() => process.exit(typeof code === 'function' ? code() : code));
+  }, ms);
+  timer.unref();
 }

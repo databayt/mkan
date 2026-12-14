@@ -193,6 +193,9 @@ func measure(_ o: MeasureOpts) throws {
       } catch {
         ocrFailures += 1
         warn("measure: frame \(f) unread (\(error))")
+        // Vision is down, not busy: nothing has been read yet and each failure costs readText's ~2 min of
+        // retries (12-13: 14 frames, then the caller's 30 min timeout, twice). Fail now; the caller retries later.
+        if ocrFailures >= 3 && ocrFailures == ocrFrames { throw ToolError("text read failed on the first \(ocrFailures) frames — Vision is not reading (\(error))") }
       }
     }
     if f % o.regStep == 0 {

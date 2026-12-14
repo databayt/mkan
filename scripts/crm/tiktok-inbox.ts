@@ -30,7 +30,8 @@ process.env.PRISMA_QUIET ??= '1';
 
 import { execFileSync, execSync } from 'node:child_process';
 import type { Page } from 'playwright';
-import { isVault, openTikTok, requireLogin, TT_CDP, ttPage } from './tiktok-browser';
+import { armDeadline, isVault, openTikTok, requireLogin, TT_CDP, ttPage } from './tiktok-browser';
+import { envMinutes } from './tiktok-guard-pure';
 import { ownTikTok } from './tiktok-pure';
 import { COMMENTS_KEY, COMMENT_POSTS, afterReply, commentRoom, commentsOn, emptyCommentState, planReplies, type CommentState, type SeenComment } from './tiktok-comments-pure';
 import { liveCodeOf, shortCodeOn, type ShortPool } from './tiktok-short-code-pure';
@@ -249,6 +250,8 @@ async function main(): Promise<void> {
       process.exitCode = 77; // needs Abdout: one #mkan line went out
       return;
     }
+    // The pass has a clock too: past it, its own tab closes and it exits 124 — never held open for the upload's sake or against it.
+    armDeadline('tt:inbox', envMinutes(process.env.TIKTOK_INBOX_DEADLINE_MIN, 25, 3) * 60_000);
     const page = await ttPage(browser);
     const out = { answered: 0, held: 0, sent: 0, accepted: 0, skipped: 0 };
     try {
