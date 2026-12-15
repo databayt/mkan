@@ -40,6 +40,9 @@ export interface AskHome {
   booked: boolean;
 }
 
+/** Where a yes or an ask stopped on its way to a booked viewing. */
+export type AskStop = "noTime" | "tenantSilent" | "brokerUnconfirmed" | "undecided" | "timePassed" | "held" | "homeTaken";
+
 export type AskNext = "yourYes" | "newTime" | "homeTaken" | "tenantAnswer" | "brokerTime" | "brokerSilent" | "freeCheck" | "pickTime";
 
 export interface AskRow {
@@ -48,6 +51,7 @@ export interface AskRow {
   /** The newest chat of the merged ones. */
   taskId: string;
   next: AskNext;
+  stop: AskStop;
   time: string | null;
   timeBy: "tenant" | "offer" | null;
   passed: boolean;
@@ -86,7 +90,15 @@ function draftFor(next: AskNext, lang: FollowUpLang, ref: string, time: string |
   return null;
 }
 
-export function buildAskBoard(signals: AskSignal[], chats: ReadonlyMap<string, AskChat>, homes: AskHome[], now = new Date()): AskBoard {
+/** Messages the line queued and never sent (viewing-asks.ts): a broker's time ask by home, a tenant's deal sheet by number. */
+export interface HeldSends {
+  homes: ReadonlySet<number>;
+  phones: ReadonlySet<string>;
+}
+
+const NOTHING_HELD: HeldSends = { homes: new Set(), phones: new Set() };
+
+export function buildAskBoard(signals: AskSignal[], chats: ReadonlyMap<string, AskChat>, homes: AskHome[], now = new Date(), held: HeldSends = NOTHING_HELD): AskBoard {
   const groups = new Map<string, AskSignal[]>();
   for (const s of signals) {
     const person = chats.get(s.taskId)?.person ?? s.taskId;
@@ -118,19 +130,29 @@ export function buildAskBoard(signals: AskSignal[], chats: ReadonlyMap<string, A
     const broker = facts.find((h) => h.taskId === latest.taskId)?.broker ?? facts.find((h) => h.broker)?.broker ?? null;
     let next: AskNext;
     if (broker === "RENTED") next = "homeTaken";
-    else if (passed) next = "newTime";
+    // Only a time the tenant named (or a broker's counter) "passed": a time the line merely offered was never
+    // theirs, so they still owe a time, not a new one.
+    else if (passed && (countered || pick?.by === "tenant")) next = "newTime";
     else if (list.some((s) => s.source === "decision")) next = "yourYes";
-    else if (countered || pick?.by === "offer" || !time) next = countered ? "tenantAnswer" : "pickTime";
+    else if (countered || pick?.by === "offer" || !time) next = countered && !passed ? "tenantAnswer" : "pickTime";
     else if (broker === "AVAILABLE" || list.some((s) => s.source === "broker-time")) next = "brokerTime";
     else if (broker === "NO_REPLY") next = "brokerSilent";
     else next = "freeCheck";
     const since = list.reduce((a, s) => (Date.parse(s.heardAt) < Date.parse(a) ? s.heardAt : a), latest.heardAt);
     if (now.getTime() - Date.parse(latest.heardAt) > ASK_WINDOW_MS) continue;
+    let stop: AskStop;
+    if (broker === "RENTED") stop = "homeTaken";
+    else if (list.some((s) => s.source === "decision") && !passed) stop = "undecided";
+    else if ((pick?.by === "tenant" && !countered && held.homes.has(listingId)) || (!time && !!chat.phone && held.phones.has(chat.phone.replace(/\D/g, "")))) stop = "held";
+    else if (!time) stop = "noTime";
+    else if (countered || pick?.by !== "tenant") stop = "tenantSilent";
+    else stop = passed ? "timePassed" : "brokerUnconfirmed";
     open.push({
       key,
       listingId,
       taskId: latest.taskId,
       next,
+      stop,
       time,
       timeBy: time ? (pick!.by ?? "offer") : null,
       passed,

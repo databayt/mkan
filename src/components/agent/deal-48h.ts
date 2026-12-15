@@ -15,9 +15,10 @@ import { scrubTitle } from "@/lib/redact";
 import { ALERT_LABEL, inSendWindow, phoneKey } from "../../../scripts/wa/outbox-pure";
 import { viewingRep } from "./broker-message";
 import { lastTenantAt, reachedAt, TENANT_REACH } from "./broker-gate";
-import { sendDealSheet, readViewingAsk } from "./deal";
-import { dealNudgeMessage, type DealLang } from "./deal-pure";
-import { asOn, DEAL_48H_KEY, plan48h, RULE_WINDOW_MS, selectAsks } from "./deal-48h-pure";
+import { sendDealSheet, readViewingAsk, slotsAskLineFor } from "./deal";
+import { dealNudgeMessage } from "./deal-pure";
+import { asOn, DEAL_48H_KEY, plan48h, RULE_WINDOW_MS, selectAsks, sheetSentAt, sheetSentKey } from "./deal-48h-pure";
+import { langFor } from "./prefer-lang";
 import type { ShortlistItem } from "./types";
 import { readState, writeState } from "./wa-state";
 import { sendMessages } from "./whatsapp";
@@ -61,15 +62,16 @@ export async function fortyEightSweep(now = new Date()): Promise<number> {
     const to = reached.profile.waPhone;
     if (!to) continue;
     const done = await readState<Done>(doneKey(r.id), {});
-    const [deal, ask, sheetRow] = await Promise.all([
+    const [deal, ask, sheetRow, marked] = await Promise.all([
       db.deal.findFirst({ where: { taskId: task.id, listingId: r.listingId }, select: { id: true } }),
       readViewingAsk(to),
       db.outboundMessage.findFirst({
         where: { to: { in: [`+${phoneKey(to)}`, phoneKey(to)] }, label: ALERT_LABEL.dealSheet, status: { in: ["SENT", "QUEUED"] }, createdAt: { gte: answeredAt } },
         select: { createdAt: true },
       }),
+      readState<{ at?: string }>(sheetSentKey(task.id, r.listingId), {}),
     ]);
-    const sheetAt = done.sheetAt ? new Date(done.sheetAt) : (sheetRow?.createdAt ?? null);
+    const sheetAt = done.sheetAt ? new Date(done.sheetAt) : sheetSentAt(marked.at, sheetRow?.createdAt, answeredAt);
     const wrote = lastTenantAt(task.messages);
     const plan = plan48h({
       on: true,
@@ -88,9 +90,12 @@ export async function fortyEightSweep(now = new Date()): Promise<number> {
       }
     } else if (plan.do === "nudge") {
       const item = ((task.shortlist as ShortlistItem[] | null) ?? []).find((s) => s.id === r.listingId);
-      const lang: DealLang = task.locale === "ar" || task.locale === "rw" ? task.locale : "en";
+      const lang = await langFor({ address: to, task });
       const title = scrubTitle(item?.title) || `K${r.listingId}`;
-      await sendMessages([{ kind: "TENANT_ALERT", to, body: dealNudgeMessage(lang, title, viewingRep()), label: ALERT_LABEL.dealNudge }], `48 h nudge → tenant (home #${r.listingId})`);
+      // Two fresh times, so a bare "yes" books one: the sheet's own times have passed by now. A time the tenant
+      // already gave (waiting on a broker) is never overwritten.
+      const slots = ask?.wanted ? null : await slotsAskLineFor(to, task.id, r.listingId, lang).catch(() => null);
+      await sendMessages([{ kind: "TENANT_ALERT", to, body: dealNudgeMessage(lang, title, viewingRep(), slots), label: ALERT_LABEL.dealNudge }], `48 h nudge → tenant (home #${r.listingId})`);
       await writeState(doneKey(r.id), { ...done, nudgeAt: now.toISOString() });
       n += 1;
     }

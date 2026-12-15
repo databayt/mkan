@@ -1,8 +1,8 @@
 /** The 48-hour rule: the plan, who the sweep looks at, the nudge's words, "signed", and the second try. */
 import { describe, expect, it } from "vitest";
 
-import { asOn, plan48h, selectAsks, RULE_WINDOW_MS, NUDGE_AFTER_MS, type AskRow } from "@/components/agent/deal-48h-pure";
-import { dealNudgeMessage } from "@/components/agent/deal-pure";
+import { asOn, plan48h, selectAsks, sheetSentAt, sheetSentKey, takenBeforeViewing, RULE_WINDOW_MS, NUDGE_AFTER_MS, type AskRow } from "@/components/agent/deal-48h-pure";
+import { dealNudgeMessage, dealSlotsAskLine } from "@/components/agent/deal-pure";
 import { dueFollowUps, followUpTenantMessage, readTenantFollowUp, saysSigned } from "@/components/agent/intro-pure";
 
 // These pin the Mkan-person wording: that is MKAN_VIEWING_MODE=rep (free is the default since 2026-12-09).
@@ -72,6 +72,38 @@ describe("dealNudgeMessage", () => {
     expect(dealNudgeMessage("en", "x", "O")).toMatch(/still free/);
     expect(dealNudgeMessage("ar", "x", "O")).toMatch(/متاح/);
     expect(dealNudgeMessage("rw", "x", "O")).toMatch(/iracyahari/);
+  });
+});
+
+describe("a sheet already queued", () => {
+  it("knows a TikTok sheet by its note, so the sweep does not send it twice", () => {
+    expect(sheetSentAt(at(1).toISOString(), null, t0)).toEqual(at(1));
+    expect(plan48h({ ...base, sheetSent: sheetSentAt(at(1).toISOString(), undefined, t0) != null })).toEqual({ do: "none", why: "too-early" });
+    expect(sheetSentKey("t1", 7)).toBe("deal-sheet:t1:7");
+  });
+  it("ignores a note from before this yes, and falls back to the outbox row", () => {
+    expect(sheetSentAt(at(-48).toISOString(), null, t0)).toBeNull();
+    expect(sheetSentAt(null, at(2), t0)).toEqual(at(2));
+    expect(sheetSentAt(undefined, undefined, t0)).toBeNull();
+  });
+});
+
+describe("the nudge with times", () => {
+  it("closes on two times a bare yes can take, in the tenant's language", () => {
+    const line = dealSlotsAskLine("en", ["Wed 9 Dec, 09:00", "Thu 10 Dec, 09:00"], "Osman");
+    const m = dealNudgeMessage("en", "x", "Osman", line);
+    expect(m).toContain("still free");
+    expect(m).toContain("Say yes for the first");
+    expect(m).not.toContain("Tell me a day and time");
+    expect(dealNudgeMessage("rw", "x", "Osman", "…")).toMatch(/iracyahari\./);
+  });
+});
+
+describe("a home taken before its viewing", () => {
+  it("stops the reminders, but not after a viewing that happened", () => {
+    expect(takenBeforeViewing(at(1), at(3))).toBe(true);
+    expect(takenBeforeViewing(at(5), at(3))).toBe(false);
+    expect(takenBeforeViewing(null, at(3))).toBe(false);
   });
 });
 

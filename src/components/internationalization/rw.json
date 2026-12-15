@@ -7035,6 +7035,16 @@
         "open": "Fungura ikiganiro n'ubu butumwa",
         "team": "Ntibibarwa, ibiganiro by'ikipe cyangwa igerageza: {n} ({homes})",
         "gone": "Ntibibarwa, ibiganiro bitakiriho (igerageza): {n} ({homes})",
+        "stoppedAt": "Byahagaze kuri: {step}",
+        "stop": {
+          "noTime": "nta gihe cyasabwe",
+          "tenantSilent": "umukiriya ntarasubiza",
+          "brokerUnconfirmed": "komisiyoneri ntaremeza igihe",
+          "undecided": "bitegereje icyemezo cyawe",
+          "timePassed": "igihe cyararenze",
+          "held": "ubutumwa bwacu bwarahagaritswe ntibwoherezwa",
+          "homeTaken": "inzu yamaze gufatwa"
+        },
         "next": {
           "yourYes": "Bitegereje Yego yawe hepfo",
           "newTime": "Igihe cyarenze: saba umukiriya ikindi",

@@ -709,7 +709,12 @@ export const viewingReminderMessage = (lang: Lang, v: { title: string; label: st
   phrase(which === "2h" ? "reminder2h" : "reminderDay", lang, { home: v.title, when: v.label, day });
 
 /** The 48-hour rule's one nudge, a day after the broker said yes and the tenant has not named a time. */
-export function dealNudgeMessage(lang: DealLang, title: string, rep: string): string {
+export function dealNudgeMessage(lang: Lang, title: string, rep: string, slotsLine?: string | null): string {
+  // With times to offer the line asks "which suits you?" (dealSlotsAskLine, which names the person itself).
+  if (slotsLine) {
+    const free = { ar: `«${title}» ما زال متاحاً.`, rw: `"${title}" iracyahari.`, fr: `« ${title} » est toujours libre.`, sw: `"${title}" bado ipo.`, en: `"${title}" is still free.` };
+    return `${(free as Partial<Record<Lang, string>>)[lang] ?? free.en}\n${slotsLine}`;
+  }
   // The line confirms the time with the broker itself now (viewing-loop.ts); the person from Mkan comes to the viewing.
   const free = isFreeMode();
   if (lang === "ar") return `«${title}» ما زال متاحاً. أخبرني باليوم والساعة المناسبين لك وأؤكد المعاينة مع الوسيط.${free ? "" : ` يحضر ${rep} من مكان معك.`}`;

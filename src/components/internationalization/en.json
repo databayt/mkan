@@ -7127,6 +7127,16 @@
         "open": "Open the chat with this message",
         "team": "Left out, team or test chats: {n} ({homes})",
         "gone": "Left out, chats that no longer exist (test runs): {n} ({homes})",
+        "stoppedAt": "Stopped at: {step}",
+        "stop": {
+          "noTime": "no time asked",
+          "tenantSilent": "tenant has not answered",
+          "brokerUnconfirmed": "broker has not confirmed the time",
+          "undecided": "waiting for your decision",
+          "timePassed": "the time passed",
+          "held": "our message was held and never sent",
+          "homeTaken": "the home was taken"
+        },
         "next": {
           "yourYes": "Waiting for your Yes below",
           "newTime": "Time passed: ask the tenant for a new one",

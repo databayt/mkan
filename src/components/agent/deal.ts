@@ -66,11 +66,12 @@ import {
   type DealLang,
   type ShareAgreement,
 } from "./deal-pure";
+import { sheetSentKey, takenBeforeViewing } from "./deal-48h-pure";
 import type { ShortlistItem } from "./types";
 import { postSlackCard, sendMessages } from "./whatsapp";
 import { scrubTitle } from "@/lib/redact";
 import { chatLink } from "./demand";
-import { readState } from "./wa-state";
+import { readState, writeState } from "./wa-state";
 import { ALERT_LABEL, afterViewingAt, inSendWindow, phoneKey, reminderLabel } from "../../../scripts/wa/outbox-pure";
 
 /** The number said STOP on WhatsApp (wa-tenant.ts keeps the list). */
@@ -217,6 +218,8 @@ export async function sendDealSheet(task: DealTask, listingId: number): Promise<
   if (!sheet) return false;
   // Labelled as a deal sheet: it may go until 22:00, the answer to the tenant's own pick (outbox-pure.ts).
   await sendMessages([{ kind: "TENANT_ALERT", to: sheet.to, body: sheet.body, label: ALERT_LABEL.dealSheet }], `Deal sheet → tenant (home #${listingId})`);
+  // A TikTok sheet waits in `tt-outbox`, not OutboundMessage: the 48-hour sweep reads this to know one went (deal-48h.ts).
+  await writeState(sheetSentKey(task.id, listingId), { at: new Date().toISOString() }).catch(() => {});
   return true;
 }
 
@@ -488,7 +491,7 @@ export async function viewingReminders(now = new Date()): Promise<number> {
   const visits = await db.listingVisit.findMany({
     // 18 h back: an evening viewing's "how did it go?" is queued the next morning.
     where: { outcome: "Scheduled", taskId: { not: null }, scheduledFor: { gte: new Date(now.getTime() - 18 * 3_600_000), lte: new Date(now.getTime() + 25 * 3_600_000) } },
-    select: { id: true, listingId: true, scheduledFor: true, contactPhone: true, reminders: true, repName: true, meetingPoint: true, taskId: true, listing: { select: { title: true } } },
+    select: { id: true, listingId: true, scheduledFor: true, contactPhone: true, reminders: true, repName: true, meetingPoint: true, taskId: true, listing: { select: { title: true, lostAt: true } } },
   });
   let sent = 0;
   for (const v of visits) {
@@ -502,6 +505,8 @@ export async function viewingReminders(now = new Date()): Promise<number> {
             ? "after"
             : null;
     if (!mark || v.reminders.some((r) => r === mark || r.startsWith(`${mark}:`))) continue;
+    // The tenant was already told it is taken (K7409, 2026-12-14: reminded 25 minutes later, then asked how it went).
+    if (takenBeforeViewing(v.listing.lostAt, v.scheduledFor)) continue;
     // "Your viewing is in 2 h" queued in quiet hours could only arrive late: a pass in the window sends it.
     if (mark === "2h" && !inSendWindow(now)) continue;
     const task = v.taskId ? await db.agentTask.findUnique({ where: { id: v.taskId }, select: { locale: true } }) : null;

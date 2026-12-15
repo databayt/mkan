@@ -10,6 +10,18 @@
  * The switch is WaState `deal-48h` and reads as OFF when the row is missing or unreadable.
  */
 export const DEAL_48H_KEY = "deal-48h";
+/** When a chat's sheet for one home was queued, on any channel (deal.ts sendDealSheet). */
+export const sheetSentKey = (taskId: string, listingId: number): string => `deal-sheet:${taskId}:${listingId}`;
+
+/**
+ * The sheet already queued for this yes, else null. A sheet from before the yes does not count. `marked` is
+ * sendDealSheet's own note, the only trace of a TikTok one; `outbox` is the WhatsApp row.
+ */
+export function sheetSentAt(marked: string | null | undefined, outbox: Date | null | undefined, answeredAt: Date): Date | null {
+  const at = marked ? new Date(marked) : null;
+  if (at && at.getTime() >= answeredAt.getTime()) return at;
+  return outbox ?? null;
+}
 export const NUDGE_AFTER_MS = 24 * 3_600_000;
 export const RULE_WINDOW_MS = 48 * 3_600_000;
 
@@ -41,6 +53,9 @@ export function plan48h(i: {
   if (age >= NUDGE_AFTER_MS && !i.nudged) return { do: "nudge" };
   return { do: "none", why: i.nudged ? "done" : "too-early" };
 }
+
+/** A home its broker called taken before the viewing's time: no reminder and no "how did it go?" for it. */
+export const takenBeforeViewing = (lostAt: Date | null | undefined, scheduledFor: Date): boolean => !!lostAt && lostAt.getTime() < scheduledFor.getTime();
 
 /** A BrokerRequest, as far as the 48-hour sweep reads it. */
 export type AskRow = {

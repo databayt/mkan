@@ -172,6 +172,7 @@ function ViewingAsks({ board, labels, locale, timeOf }: { board: AskBoard; label
                 {a.passed ? ` · ${L.passed}` : ""} · {L.tenant}: {a.phone ?? labels.deals.none} · {fill(L.chat, { id: a.taskId.slice(-6) })}
                 {a.merged > 1 || a.chats > 1 ? ` · ${fill(L.merged, { n: formatNumber(a.merged, locale), chats: formatNumber(a.chats, locale) })}` : ""}
               </p>
+              <p className={cn("mt-1 text-xs", MUTED)}>{fill(L.stoppedAt, { step: L.stop[a.stop] })}</p>
               {a.followUp && a.phone && (
                 <details className="mt-2">
                   <summary className={cn("cursor-pointer text-xs underline", INK)}>{L.draft}</summary>

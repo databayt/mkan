@@ -60,6 +60,26 @@ describe("the viewing asks on /monetize", () => {
     expect(next({ source: "broker-yes", time: null, by: undefined }, { broker: "AVAILABLE" })).toBe("pickTime");
   });
 
+  it("never calls a time the line only offered 'passed': the tenant still owes one", () => {
+    const offered = sig({ source: "tenant-ask", time: "2026-11-19T08:00:00Z", by: "offer" });
+    const row = buildAskBoard([offered], chats({ a: chat() }), [home({ broker: "AVAILABLE" })], NOW).open[0]!;
+    expect(row).toMatchObject({ next: "pickTime", stop: "tenantSilent" });
+    expect(row.followUp).toContain("Do you still want to see K6619?");
+  });
+
+  it("names where each yes stopped", () => {
+    const stop = (s: Partial<AskSignal>, h: Partial<AskHome> = {}, held?: { homes: Set<number>; phones: Set<string> }) =>
+      buildAskBoard([sig(s)], chats({ a: chat() }), [home(h)], NOW, held).open[0]!.stop;
+    const noTime = { source: "broker-yes" as const, time: null, by: undefined };
+    expect(stop(noTime, { broker: "AVAILABLE" })).toBe("noTime");
+    expect(stop(noTime, { broker: "AVAILABLE" }, { homes: new Set(), phones: new Set(["250700000012"]) })).toBe("held");
+    expect(stop({}, { broker: "AVAILABLE" })).toBe("brokerUnconfirmed");
+    expect(stop({}, { broker: "AVAILABLE" }, { homes: new Set([6619]), phones: new Set() })).toBe("held");
+    expect(stop({ time: "2026-11-19T08:00:00Z" }, { broker: "AVAILABLE" })).toBe("timePassed");
+    expect(stop({ source: "decision" })).toBe("undecided");
+    expect(stop({}, { broker: "RENTED" })).toBe("homeTaken");
+  });
+
   it("counts team chats and deleted chats apart, so only real tenants are decided", () => {
     const board = buildAskBoard(
       [sig({ taskId: "t" }), sig({ taskId: "x" }), sig({ taskId: "y" }), sig({ taskId: "z", listingId: 6668 })],

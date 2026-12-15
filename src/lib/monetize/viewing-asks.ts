@@ -5,6 +5,7 @@ import { Prisma } from "@prisma/client";
 import { viewingTimeKey, type ViewingTimeAsk } from "@/components/agent/viewing-loop-pure";
 import { db } from "@/lib/db";
 
+import { ALERT_LABEL } from "../../../scripts/wa/outbox-pure";
 import { REAL_PERSON } from "./team";
 import { ASK_WINDOW_MS, buildAskBoard, type AskBoard, type AskChat, type AskHome, type AskSignal } from "./viewing-asks-pure";
 import { followUpLang } from "./viewing-followup";
@@ -12,17 +13,28 @@ import { followUpLang } from "./viewing-followup";
 const iso = (v: unknown): string | null => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null);
 const digits = (p: string) => p.replace(/\D/g, "");
 const TIME_PREFIX = viewingTimeKey("");
+/** viewing-loop.ts brokerLabel("ask", id). */
+const TIME_ASK_LABEL = "auto-viewing-ask:";
 
 /** Reads only, for an admin (page.tsx): the rows carry phone numbers and are never cached. */
 export async function loadViewingAsks(now = new Date()): Promise<AskBoard> {
   const from = new Date(now.getTime() - ASK_WINDOW_MS);
-  const [events, states, yes] = await Promise.all([
+  const [events, states, yes, sends] = await Promise.all([
     db.agentEvent.findMany({ where: { kind: "viewing_proposed", createdAt: { gte: from } }, select: { taskId: true, createdAt: true, payload: true } }),
     db.waState.findMany({
       where: { OR: [{ key: { startsWith: "viewing-ask:" } }, { key: { startsWith: TIME_PREFIX } }, { key: { startsWith: "decision:" } }, { key: "tenant-stop" }] },
       select: { key: true, value: true },
     }),
-    db.brokerRequest.findMany({ where: { status: "AVAILABLE", respondedAt: { gte: from }, taskId: { not: null } }, select: { taskId: true, listingId: true, respondedAt: true } }),
+    // A tenant who joined another's ask has no respondedAt of their own: their yes is the row's.
+    db.brokerRequest.findMany({
+      where: { status: "AVAILABLE", taskId: { not: null }, OR: [{ respondedAt: { gte: from } }, { respondedAt: null, createdAt: { gte: from } }] },
+      select: { taskId: true, listingId: true, respondedAt: true, createdAt: true },
+    }),
+    db.outboundMessage.findMany({
+      where: { createdAt: { gte: from }, OR: [{ label: ALERT_LABEL.dealSheet }, { label: { startsWith: TIME_ASK_LABEL } }] },
+      orderBy: { createdAt: "asc" },
+      select: { to: true, label: true, status: true },
+    }),
   ]);
   const signals: AskSignal[] = [];
   for (const e of events) {
@@ -31,7 +43,7 @@ export async function loadViewingAsks(now = new Date()): Promise<AskBoard> {
     const time = iso(p?.at);
     if (p?.listingId && time) signals.push({ source: "pick", taskId: e.taskId, listingId: p.listingId, heardAt: e.createdAt.toISOString(), time, by: "tenant" });
   }
-  for (const y of yes) signals.push({ source: "broker-yes", taskId: y.taskId!, listingId: y.listingId, heardAt: y.respondedAt!.toISOString(), time: null });
+  for (const y of yes) signals.push({ source: "broker-yes", taskId: y.taskId!, listingId: y.listingId, heardAt: (y.respondedAt ?? y.createdAt).toISOString(), time: null });
   const stopped = new Set<string>();
   for (const s of states) {
     if (s.key === "tenant-stop") {
@@ -93,5 +105,12 @@ export async function loadViewingAsks(now = new Date()): Promise<AskBoard> {
   // Oldest first, so the newest broker answer for a chat and home is the one kept.
   for (const r of requests) home(r.taskId!, r.listingId).broker = r.status;
   for (const v of visits) home(v.taskId!, v.listingId).booked = true;
-  return buildAskBoard(signals, chats, [...homes.values()], now);
+  // Oldest first: the newest send per home (time ask) or number (sheet) decides whether it ever left.
+  const last = new Map<string, boolean>();
+  for (const m of sends) last.set(m.label?.startsWith(TIME_ASK_LABEL) ? `h:${m.label.slice(TIME_ASK_LABEL.length)}` : `p:${digits(m.to)}`, m.status === "SKIPPED" || m.status === "FAILED");
+  const unsent = [...last].filter(([, never]) => never).map(([k]) => k);
+  return buildAskBoard(signals, chats, [...homes.values()], now, {
+    homes: new Set(unsent.filter((k) => k.startsWith("h:")).map((k) => Number(k.slice(2)))),
+    phones: new Set(unsent.filter((k) => k.startsWith("p:")).map((k) => k.slice(2))),
+  });
 }
