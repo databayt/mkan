@@ -192,8 +192,12 @@ export async function loadScoreQueries(now = Date.now()): Promise<ScoreQueries> 
   ]);
   const b = brokers[0]!;
   const f = feedback[0]!;
+  const posted7 = await db.tikTokPost
+    .count({ where: { status: "POSTED", postedAt: { gte: new Date(now - 7 * DAY), lte: new Date(now) } } })
+    .catch(() => null);
   return {
     post30,
+    posted7,
     people30: people[0]?.people ?? 0,
     returning30: people[0]?.returning ?? 0,
     tiktokPeople30: tiktok[0]?.n ?? 0,

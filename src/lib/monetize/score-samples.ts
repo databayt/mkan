@@ -20,6 +20,8 @@ export interface ScoreRaw {
   now: number;
   /** Post snapshots, oldest first, the last ~14 days. */
   post: PostPoint[];
+  /** Videos posted in the last 7 days, counted from the TikTokPost records (POSTED, postedAt). Absent: not readable, so the page snapshots stand in. */
+  posted7?: number | null;
   /** The post snapshot nearest before 30 days ago (null: the page is younger than that). */
   post30: PostPoint | null;
   /** People who wrote in 30 days (the team and Abdout's own contacts left out: team.ts), and those who wrote on 2+ days. */
@@ -98,7 +100,8 @@ export function buildSamples(r: ScoreRaw): {
   const views30 = latest?.views != null ? latest.views - (r.post30?.views ?? 0) : null;
   const w = r.week;
   const samples: Record<string, Sample> = {
-    postsPerDay: growth(r.post, (p) => p.posts, r.now, 7, 1),
+    // From our own post records: the page read stops at 60 videos, so its count stopped growing (2026-12-07, issue #123).
+    postsPerDay: r.posted7 != null ? { value: r.posted7 / 7, n: 7 } : growth(r.post, (p) => p.posts, r.now, 7, 1),
     followersWeek: growth(r.post, (p) => p.followers, r.now, 7, 7),
     viewsWeek: growth(r.post, (p) => p.views, r.now, 7, 7),
     // No likes on record is "not read yet", never 0%.

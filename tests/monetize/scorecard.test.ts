@@ -72,6 +72,15 @@ describe("scorecard", () => {
     expect(view.funnel.steps.map((s) => s.count)).toEqual([17, 2248, 20, 18, 12, 0, 0, 0]);
   });
 
+  it("counts posts a day from the post records, not from the page read that stops at 60 videos", () => {
+    // The page snapshots say 0 new videos (count stuck at 60); the records say 20 posted in 7 days.
+    const stuck = [{ at: NOW - 6 * DAY, posts: 60, views: 0, followers: 0 }, { at: NOW, posts: 60, views: 0, followers: 0 }];
+    const s = buildSamples(raw({ post: stuck, posted7: 20 })).samples;
+    expect(s.postsPerDay).toEqual({ value: 20 / 7, n: 7 });
+    expect(buildSamples(raw({ post: stuck })).samples.postsPerDay!.value).toBe(0);
+    expect(buildSamples(raw({ post: stuck, posted7: 0 })).samples.postsPerDay!.value).toBe(0);
+  });
+
   it("reads posts a day and followers a week from the hourly post snapshots", () => {
     const r = raw();
     // 12 posts over 4 days: 3 a day; 10 followers over 4 days: 17.5 a week.
