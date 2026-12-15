@@ -109,3 +109,16 @@ describe("the driver never guesses the way there", () => {
   it.each(["The route shows 7 minutes by foot.", "It's 4.1 km away.", "Take a moto, it's quick.", "You're close now.", "Is the red pin the house?"])("refuses '%s'", (t) => expect(guardDriverText(t, ctx).ok).toBe(false));
   it.each(["We're sorry. We don't have the exact place yet, so please wait for it.", "It's 150k a month in Kimironko."])("lets '%s' through", (t) => expect(guardDriverText(t, { ...ctx, allowed: guardNumbers("150k") }).ok).toBe(true));
 });
+
+describe("a day turned down is not a booking", () => {
+  const NOW = new Date("2026-12-15T15:10:00Z"); // Tuesday 17:10 in Kigali
+  it.each(["Alright but I’ll need to rest tomorrow", "I can't tomorrow", "ok but not tomorrow", "Tomorrow at 10 is not possible", "I am busy on Friday", "demain impossible"])("%s", (t) => {
+    const r = readViewingTime(t, NOW);
+    expect(r && "at" in r ? r.at.toISOString() : r).toBeNull();
+  });
+  it("the other day they name is", () => {
+    expect(readViewingTime("I can't tomorrow, Friday at 10am", NOW)).toEqual({ at: new Date("2026-12-18T08:00:00Z") });
+    expect(readViewingTime("Why not tomorrow at 10am", NOW)).toEqual({ at: new Date("2026-12-16T08:00:00Z") });
+    expect(readViewingTime("Can't wait, tomorrow at 10am", NOW)).toEqual({ at: new Date("2026-12-16T08:00:00Z") });
+  });
+});

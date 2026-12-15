@@ -274,7 +274,16 @@ export type ViewingTime = { at: Date } | { day: Date; needTime: true };
  * between 07:00 and 19:00 that has not passed. A day with no time asks for one;
  * anything else is not a time (null).
  */
-export function readViewingTime(text: string, now: Date): ViewingTime | null {
+const DAY_WORD = "(?:day after tomorrow|tomorrow|tmrw|tomorow|tommorow|today|tonight|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|demain|aujourd'hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ejobundi|ejo)";
+const REFUSED = "(?:can'?t(?! wait)|cannot|can not|won'?t|not|unable|busy|rest(?:ing)?|resto|unavailable|travell?ing|sinzaboneka|sinshobora|pas|impossible)";
+/** "I can't tomorrow", "I need to rest tomorrow", "tomorrow is not possible": a day turned down is never the day to book. */
+const REFUSED_DAY = new RegExp(`(?<!why )\\b${REFUSED}\\b[^,.;!?\\n]{0,25}?\\b${DAY_WORD}\\b|\\b${DAY_WORD}\\b[^,.;!?\\n\\d]{0,14}\\b${REFUSED}\\b|\\b${DAY_WORD}\\b[^,.;!?\\n]{0,20}\\b(?:is not|isn'?t|is impossible|won'?t|doesn'?t|does not)\\b`, "gi");
+
+export function readViewingTime(said: string, now: Date): ViewingTime | null {
+  const plain = said.replace(/[’`´]/g, "'");
+  const text = plain.replace(REFUSED_DAY, " ; ");
+  // Only the refused day was named: the hour beside it belongs to nothing.
+  if (text !== plain && !new RegExp(`\\b${DAY_WORD}\\b`, "i").test(text) && !MONTH_RE.test(text)) return null;
   // "Tuesday 9:00 would work but preferably tonight", "today at 5pm or tomorrow at 9": each half is read alone and the
   // first that names its own day and hour wins — a word of one half never moves the hour of the other (2026-12-07).
   const parts = text.split(/\b(?:or|but|otherwise|preferably|cyangwa|ou bien|ou|lakini)\b|[;\n]|\sأو\s/i).filter((s) => s.trim());
