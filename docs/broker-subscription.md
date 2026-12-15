@@ -1,5 +1,7 @@
 # Broker lead subscription — price and first offer (draft, 2026-11-05)
 
+**PARKED on 2026-12-15 (Abdout): Mkan is free for both sides for now.** Nothing here is offered or sent, and `pnpm sub sends on` stays off. Suggested signal to reopen it, his decision: 20 real viewings held in 30 days with mostly 👍 from brokers. Only brokers will ever pay.
+
 **Current offer: "10 offers, 2 free tenants (2026-12-11)" at the end of this file.** It replaces the
 first-month-free text and the two earlier batches below.
 

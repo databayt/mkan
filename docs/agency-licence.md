@@ -1,5 +1,7 @@
 # Agency licence: your homes answered on WhatsApp, day and night (draft, updated 2026-12-15)
 
+**PARKED on 2026-12-15 (Abdout): Mkan is free for both sides for now.** Nothing here is offered or sent.
+
 **Status: DRAFT. Nothing has been sent and nobody has been contacted.** Abdout approves the price first.
 
 ## The offer
@@ -32,9 +34,9 @@ Facebook and status. The page's WhatsApp button opens a chat that names the home
 | Fixed bills (Cloudflare, database, WhatsApp line, Mac and internet; estimates) | 79,978 |
 | Full month at this month's run rate, model spend included (15 Dec), the break-even | 100,200 |
 | Spent so far this month (15 Dec) | 47,356 |
-| Received this month (one commission) | 10,000 |
+| Received this month | 0 (the 10,000 once shown was a test, removed 2026-12-15) |
 | One licence | 60,000 |
-| Two licences | 120,000, covers the full month (one licence plus the 10,000 received is 70,000, about 70% of it) |
+| Two licences | 120,000, covers the full month (one licence alone is 60,000) |
 
 - **Cost to serve:** at most about RWF 410 a chat (all of this month's variable spend, RWF 9,531, divided by only the last 7 days' 23 chats). 100 chats would be at most RWF 41,000.
 - **Value to the agency:** one extra signed home at RWF 400,000 rent is about RWF 110,000 of commission (27.5%), more than the price.

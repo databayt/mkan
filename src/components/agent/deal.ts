@@ -791,7 +791,10 @@ export async function setDealStatus(
     const ref = `K${deal.listingId}`;
     const title = scrubTitle(before.listing.title) || `#${deal.listingId}`;
     const fee = before.viewingFeePaid ?? 0;
-    if (status === "SIGNED" && share != null) {
+    // Mkan is free for now (databayt/mkan#152): a signed home asks the broker for nothing, and no invoice is drafted.
+    if (status === "SIGNED" && viewingMode() === "free") {
+      await postSlackCard(`✍️ *Signed* ${ref} (${title}) — a home found through Mkan, free for both sides.`).catch(() => {});
+    } else if (status === "SIGNED" && share != null) {
       const phone = before.broker?.whatsapp ?? before.broker?.phones?.[0] ?? null;
       const payout = payoutLine();
       const draft = invoiceDraft({ broker: before.broker?.contactName?.trim() || before.broker?.name || null, amount: share, ref, title, payout });
