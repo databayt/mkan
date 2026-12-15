@@ -24,6 +24,13 @@ export const BRIEF_BROKERS = 5;
 export const BRIEF_BELOW = 2;
 /** The same broker (or tenant) is not briefed again within this many hours. */
 export const BRIEF_GAP_HOURS = 72;
+/**
+ * The gap for a broker who answers (answered an ask, and not silent on the last two): a day, not three. Of 82 asks
+ * in 30 days only 18 brokers ever answered, and a tenant's earlier ask to one of them kept the brief away for
+ * three days, so the brief went to brokers who do not answer (2026-12-15). The outbox's one message a Kigali day
+ * and its weekly rest still bound it.
+ */
+export const BRIEF_ANSWERING_GAP_HOURS = 24;
 /** Sent asks without one answer before a broker is never briefed (the same line as recency-pure.ts SILENT_ASKS). */
 export const BRIEF_SILENT_ASKS = 3;
 /** Outbox labels: `brief:<name>`, so the Slack fallback card and the inbox can tell it from an availability ask. */
@@ -63,7 +70,8 @@ export function briefBlock(b: BriefBroker, now: Date): "opted-out" | "paused" | 
   if (b.relationship === "PAUSED" || b.relationship === "DO_NOT_CONTACT") return "paused";
   if (b.phones.length === 0) return "no-number";
   if (b.heldToday) return "today";
-  if (b.lastContactAt && now.getTime() - b.lastContactAt.getTime() < BRIEF_GAP_HOURS * 3_600_000) return "recent";
+  const gap = b.answeredLong > 0 && !b.lastTwoSilent ? BRIEF_ANSWERING_GAP_HOURS : BRIEF_GAP_HOURS;
+  if (b.lastContactAt && now.getTime() - b.lastContactAt.getTime() < gap * 3_600_000) return "recent";
   if (b.askedLong >= BRIEF_SILENT_ASKS && b.answeredLong === 0) return "silent";
   // The outbox would only hold it until it went stale (outbox-pure.ts): the place goes to another broker.
   if (brokerRest(b.sentAts ?? [], b.lastReplyAt ?? null, now)) return "resting";

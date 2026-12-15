@@ -48,6 +48,19 @@ describe("when a brief is due", () => {
 });
 
 describe("who is briefed", () => {
+  it("a broker who answers is briefed a day after the last message; one who has not waits three days", () => {
+    const answers = { askedLong: 4, answeredLong: 2 };
+    expect(briefBlock(broker("1", { ...answers, lastContactAt: hoursAgo(25) }), now)).toBeNull();
+    expect(briefBlock(broker("1", { ...answers, lastContactAt: hoursAgo(23) }), now)).toBe("recent");
+    expect(briefBlock(broker("1", { ...answers, lastTwoSilent: true, lastContactAt: hoursAgo(25) }), now)).toBe("recent");
+    expect(briefBlock(broker("1", { askedLong: 1, answeredLong: 0, lastContactAt: hoursAgo(25) }), now)).toBe("recent");
+    expect(briefBlock(broker("1", { ...answers, heldToday: true, lastContactAt: hoursAgo(25) }), now)).toBe("today");
+  });
+  it("a broker asked yesterday who answers is briefed ahead of one who never has", () => {
+    const yes = broker("1", { askedLong: 4, answeredLong: 2, lastContactAt: hoursAgo(30) });
+    const never = broker("2", { askedLong: 0, answeredLong: 0 });
+    expect(pickBriefBrokers([never, yes], req, now).map((b) => b.id)).toEqual(["1", "2"]);
+  });
   it("never a broker messaged in the last 72 h, nor one holding today's message, nor one who never answers", () => {
     expect(briefBlock(broker("1", { lastContactAt: hoursAgo(71) }), now)).toBe("recent");
     expect(briefBlock(broker("1", { lastContactAt: hoursAgo(73) }), now)).toBeNull();
