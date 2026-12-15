@@ -140,10 +140,12 @@ import { envMinutes, isVisionFailure, mayStartRender } from './tiktok-guard-pure
 import { shortCodeFor, loadPool } from './tiktok-short-code';
 import { shortCodeOn, shortLabel } from './tiktok-short-code-pure';
 import { cardStills } from './tiktok-v2-card';
-import { CARD, CARD_V3, TAKEN, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, cardV4On, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, quantile, type CardGeom, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
+import { CARD, CARD_V3, TAKEN, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, cardV4On, cardV5On, companyCardLine, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, quantile, type CardGeom, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
 import { cardStillsV3 } from './tiktok-v3-card';
 import { cardStillsV4 } from './tiktok-v4-card';
 import { cardLinesV4, graphV4 } from './tiktok-v4-pure';
+import { cardStillsV5 } from './tiktok-v5-card';
+import { graphV5, timingV5 } from './tiktok-v5-pure';
 
 const argv = (n: string, d = ''): string => {
   const h = process.argv.find((a) => a.startsWith(`--${n}=`));
@@ -194,6 +196,7 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
     where: { rentPeriod: 'MONTHLY', location: { country: 'Rwanda' }, ...where },
     select: {
       id: true, code: true, source: true, priceMonth: true, bedrooms: true, bathrooms: true, propertyType: true, photoUrls: true, amenities: true,
+      ...(cardV5On() ? { furnished: true } : {}),
       postedDate: true, createdAt: true, lostAt: true,
       location: { select: { address: true, state: true } },
       host: { select: { sourceHostId: true } },
@@ -209,6 +212,8 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
     propertyType: r.propertyType,
     photoUrls: r.photoUrls,
     kitchen: r.amenities.includes('Kitchen'),
+    // Card v5 names a furnished home; the column is read only under v5, so v4's rows (and queue.json) stay as they were.
+    ...(cardV5On() ? { furnished: (r as { furnished?: boolean | null }).furnished ?? null } : {}),
     area: r.location?.address ?? null,
     district: r.location?.state || null,
     hostSourceId: r.host?.sourceHostId ?? null,
@@ -1171,15 +1176,28 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   // glass at the top whose white veil follows the darkest tenth and the middle of what is under it.
   // v4 (TIKTOK_CARD=v4): the reference banner's place, low in the frame with the corner bracket, in v3's light glass
   // (tiktok-v4-card.ts); its veil follows what is under its own box, measured once the text has set the box's height.
+  // v5 (TIKTOK_CARD=v5): a flat white box on the safe line, two lines of one size, the title then the facts (tiktok-v5-card.ts).
+  const v5 = cardV5On();
   const v4 = cardV4On();
   const v3 = !v4 && cardV3On();
   const codeLabel = short != null ? shortLabel(short) : undefined;
   let geom: CardGeom = v3 ? CARD_V3 : CARD;
   let tint: number;
-  let stills: Awaited<ReturnType<typeof cardStills>>;
+  let stills: Awaited<ReturnType<typeof cardStills>> | undefined;
   let graph: string;
   let bracket: string | null = null;
-  if (v4) {
+  // v5's layers: the flat box, the title's text, the facts' text (each a looped still the box's size, input 1..3).
+  let layers: string[] | null = null;
+  let faces: EditFace[];
+  if (v5) {
+    const s5 = await cardStillsV5(work, r);
+    const t5 = timingV5(dur);
+    layers = [s5.box, s5.title, s5.facts];
+    faces = [{ file: s5.box, at: t5.inAt }, { file: s5.title, at: t5.inAt, until: t5.switchAt }, { file: s5.facts, at: t5.switchAt }];
+    geom = s5.geom;
+    tint = 0; // a flat box: nothing under it is measured
+    graph = graphV5(s5.geom, t5);
+  } else if (v4) {
     const s4 = await cardStillsV4(work, cardLinesV4(r, phone, codeLabel), async (box) => {
       const lums = await underCardLums(body, dur, work, box);
       return cardTintV3(quantile(lums, 0.1), quantile(lums, 0.5));
@@ -1189,28 +1207,30 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
     geom = s4.geom;
     tint = s4.tint;
     graph = graphV4(s4.shadowPad, s4.geom);
+    faces = [{ file: stills.face }];
   } else if (v3) {
     const lums = await underCardLums(body, dur, work, CARD_V3);
     tint = cardTintV3(quantile(lums, 0.1), quantile(lums, 0.5));
     stills = await cardStillsV3(work, cardLinesV3(r, phone, codeLabel), tint);
     graph = glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad: stills.shadowPad, sat: 1.25, bright: 0.04 }, CARD_V3);
+    faces = [{ file: stills.face }];
   } else {
     tint = cardTint(await underCard(body, dur, work));
     stills = await cardStills(work, cardLines(r, phone, codeLabel), tint);
     graph = glassGraph({ shadow: 1, dx: 2, dy: 3, mask: 4, face: 5, shadowPad: stills.shadowPad });
+    faces = [{ file: stills.face }];
   }
   const mezz = join(work, 'carded.mp4');
   ffmpeg([
     '-i', body,
-    '-loop', '1', '-i', stills.shadow, '-loop', '1', '-i', stills.dx, '-loop', '1', '-i', stills.dy, '-loop', '1', '-i', stills.mask, '-loop', '1', '-i', stills.face,
-    ...(bracket ? ['-loop', '1', '-i', bracket] : []),
+    ...(layers ?? (stills ? [stills.shadow, stills.dx, stills.dy, stills.mask, stills.face, ...(bracket ? [bracket] : [])] : [])).flatMap((l) => ['-loop', '1', '-i', l]),
     '-filter_complex', graph,
     '-map', '[v]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-c:a', 'copy', '-t', String(dur), mezz,
   ]);
   const voiced = audioGuard(ref, { path: mezz, dur }, work);
   reelEncode(voiced.path, out);
-  meta.edit = editProject(ref, dir, body, stills.face, voiced.path, dur, geom);
-  meta.card = { tint, ...(v4 ? { format: 'v4' } : v3 ? { format: 'v3' } : {}), ...(short != null ? { short } : {}) };
+  meta.edit = editProject(ref, dir, body, faces, voiced.path, dur, geom);
+  meta.card = { tint, ...(v5 ? { format: 'v5' } : v4 ? { format: 'v4' } : v3 ? { format: 'v3' } : {}), ...(short != null ? { short } : {}) };
   meta.seconds = Math.round((Date.now() - t0) / 1000);
   writeFileSync(join(dir, `${ref}.meta.json`), JSON.stringify(meta, null, 2));
   const note = `v2 ${plan.mode}${plan.mode === 'fill' ? ` (${plan.masks.length} region${plan.masks.length === 1 ? '' : 's'})` : ''}; card tint ${tint}; ${voiced.note}; ${meta.seconds} s`;
@@ -1224,28 +1244,41 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
  * Best effort: no FilmCraft, or any failure, and the reel still posts. The glass blur under the
  * card is an ffmpeg effect, so the project's card is the face alone.
  */
-function editProject(ref: string, dir: string, body: string, face: string, sound: string, dur: number, geom: CardGeom = CARD): string | null {
+/** One card layer of the FilmCraft project: its still, and (v5) when it is on the timeline: from `at` s until `until` s (default the clip's end). */
+interface EditFace {
+  file: string;
+  at?: number;
+  until?: number;
+}
+
+function editProject(ref: string, dir: string, body: string, faces: EditFace[], sound: string, dur: number, geom: CardGeom = CARD): string | null {
   const cli = process.env.FILMCRAFT_CLI || join(homedir(), '.local/bin/filmcraft-cli');
   if (!existsSync(cli) || process.env.TIKTOK_FCPROJ === 'off') return null;
   const clean = join(dir, `${ref}.clean.mp4`);
-  const card = join(dir, `${ref}.card.png`);
+  const cards = faces.map((_, i) => join(dir, `${ref}.card${i ? i + 1 : ''}.png`));
   const proj = join(dir, `${ref}.fcproj`);
   const TPS = 254016000000;
   try {
     copyFileSync(body, clean);
-    copyFileSync(face, card);
+    faces.forEach((f, i) => copyFileSync(f.file, cards[i]!));
     const fc = (id: string, params: object, save = true): any => {
       const a = save ? ['--project', proj, '--save'] : ['--save-as', proj];
       const out = execFileSync(cli, [...a, 'exec', id, JSON.stringify(params)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 });
       return out.trim() ? JSON.parse(out) : null;
     };
     fc('file.newSequence', { name: ref, width: 1080, height: 1920, fps: 30 }, false);
-    const [v, c, a] = (fc('file.import', { paths: [clean, card, sound] }).items as unknown[]).map((x: any) => (typeof x === 'object' ? x.item : x));
+    const items = (fc('file.import', { paths: [clean, ...cards, sound] }).items as unknown[]).map((x: any) => (typeof x === 'object' ? x.item : x));
+    const v = items[0];
+    const a = items[items.length - 1];
     const body1 = fc('timeline.place', { item: v, track: 'V1', seconds: 0, audio: false });
     fc('clip.fillFrame', { clips: body1.clips });
-    const cardClip = fc('timeline.place', { item: c, track: 'new', seconds: 0, duration: Math.round(dur * TPS) });
-    // Where the reel's glassGraph puts it (CARD is its top-left; motion position is the centre).
-    fc('effects.setParam', { clip: cardClip.clips[0], effect: 'motion', param: 'position', value: [geom.x + geom.w / 2, geom.y + geom.h / 2] });
+    // Where the reel's glassGraph puts it (CARD is its top-left; motion position is the centre). v5's layers share one track each, the same place.
+    for (const [i, f] of faces.entries()) {
+      const from = f.at ?? 0;
+      const len = Math.max(0.1, Math.min(f.until ?? dur, dur) - from);
+      const cardClip = fc('timeline.place', { item: items[1 + i], track: 'new', seconds: from, duration: Math.round(len * TPS) });
+      fc('effects.setParam', { clip: cardClip.clips[0], effect: 'motion', param: 'position', value: [geom.x + geom.w / 2, geom.y + geom.h / 2] });
+    }
     fc('timeline.place', { item: a, track: 'A1', seconds: 0, video: false });
     return proj;
   } catch (e) {
@@ -1293,7 +1326,7 @@ async function renderOne(r: PostRow, dir: string, phone: string): Promise<{ out:
         }
       }
       const v2 = await renderV2(r, dir, phone, work, short);
-      writeFileSync(join(dir, `${ref}.txt`), captionV2(r, phone, { short }));
+      writeFileSync(join(dir, `${ref}.txt`), captionV2(r, phone, { short, ...(cardV5On() ? { company: companyCardLine() } : {}) }));
       return v2;
     }
     const video = flag('slideshow') && r.source !== 'TIKTOK' ? null : await videoBody(r, work);

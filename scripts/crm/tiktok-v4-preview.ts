@@ -7,6 +7,9 @@
  *   pnpm tsx scripts/crm/tiktok-v4-preview.ts --out=<dir> [--wa="+250 780 984 777"]
  *
  * Writes v4-bright, v4-dark, v4-long, v4-short and v3-vs-v4 PNGs into <dir>.
+ *
+ * With --card=v5 it previews card v5 instead (tiktok-v5-card.ts, the same graph the reel render uses): per home a v5-<label>-<ref>-title.png
+ * (at 1.5 s of an 8 s clip) and -facts.png (at 6 s), then, with --mp4, one v5-full-<ref>.mp4 of 8 s through the real graph.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
@@ -18,6 +21,8 @@ import { CARD_V3, cardLinesV3, cardTintV3, glassGraph, luminance, quantile } fro
 import { cardStillsV3 } from './tiktok-v3-card';
 import { cardStillsV4 } from './tiktok-v4-card';
 import { cardLinesV4, graphV4 } from './tiktok-v4-pure';
+import { cardStillsV5 } from './tiktok-v5-card';
+import { graphV5, timingV5 } from './tiktok-v5-pure';
 
 const argv = (n: string, d = ''): string => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const DATA = join(__dirname, '.data', 'tiktok-post');
@@ -27,6 +32,8 @@ const ffmpeg = (args: string[]): void => void execFileSync('ffmpeg', ['-y', '-v'
 
 interface Frame {
   ref: string;
+  /** The clip it was read from (a clean reel). */
+  src: string;
   row: PostRow;
   short?: string;
   file: string;
@@ -54,6 +61,22 @@ function grab(mp4: string, at: number, file: string): boolean {
   return existsSync(file);
 }
 
+/** The day's rows: its queue.json, or (the preview folder keeps none) rows read back from each clean reel's caption: "2-bedroom apartment, Nyamirambo, RWF 500,000 a month". */
+function dayRows(day: string): PostRow[] {
+  const qf = join(DATA, day, 'queue.json');
+  if (existsSync(qf)) return JSON.parse(readFileSync(qf, 'utf8')) as PostRow[];
+  const rows: PostRow[] = [];
+  for (const f of readdirSync(join(DATA, day)).filter((n) => n.endsWith('.clean.mp4'))) {
+    const ref = f.replace('.clean.mp4', '');
+    const txt = join(DATA, day, `${ref}.txt`);
+    const m = existsSync(txt) ? /^(?:(\d+)-bedroom )?(\w+), (.+?), RWF ([\d,]+) a month/.exec(readFileSync(txt, 'utf8')) : null;
+    if (!m) continue;
+    const type = ({ apartment: 'Apartment', room: 'Rooms', studio: 'Tinyhouse', villa: 'Villa' } as Record<string, string>)[m[2]!] ?? 'House';
+    rows.push({ id: Number(ref.slice(1)), code: ref, source: 'TIKTOK', priceMonth: Number(m[4]!.replace(/,/g, '')), bedrooms: m[1] ? Number(m[1]) : null, bathrooms: null, propertyType: type, photoUrls: [], area: m[3]!, district: null } as unknown as PostRow);
+  }
+  return rows;
+}
+
 async function main(): Promise<void> {
   mkdirSync(OUT, { recursive: true });
   const work = join(OUT, '.work');
@@ -61,14 +84,13 @@ async function main(): Promise<void> {
   const wa = argv('wa', '+250 780 984 777');
   const frames: Frame[] = [];
   const seen = new Set<string>();
-  for (const day of readdirSync(DATA).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse()) {
-    const qf = join(DATA, day, 'queue.json');
-    if (!existsSync(qf)) continue;
-    for (const row of JSON.parse(readFileSync(qf, 'utf8')) as PostRow[]) {
+  for (const day of [...readdirSync(DATA).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse(), ...(argv('card') === 'v5' ? ['preview'] : [])]) {
+    for (const row of dayRows(day)) {
       const ref = row.code?.trim() || `K${row.id}`;
       const clean = join(DATA, day, `${ref}.clean.mp4`);
       const reel = join(DATA, day, `${ref}.mp4`);
-      const src = existsSync(clean) ? clean : existsSync(reel) ? reel : null;
+      // v5 previews read only clean reels: a finished reel carries the v3 card, which would show through.
+      const src = existsSync(clean) ? clean : existsSync(reel) && argv('card') !== 'v5' ? reel : null;
       if (!src || seen.has(ref)) continue;
       seen.add(ref);
       const metaFile = join(DATA, day, `${ref}.meta.json`);
@@ -78,7 +100,7 @@ async function main(): Promise<void> {
         if (!grab(src, at, file)) continue;
         // The patch the v4 box covers (its height is not known before the text is laid out: the 1040..1420 band is its range).
         const p = await patch(file, 64, 1040, 864, 380);
-        frames.push({ ref, row, short: short != null ? `No. ${short}` : undefined, file, at, ...p });
+        frames.push({ ref, src, row, short: short != null ? `No. ${short}` : undefined, file, at, ...p });
       }
     }
   }
@@ -104,6 +126,29 @@ async function main(): Promise<void> {
     { label: 'long', f: withRow(pick(titleLen), { area: 'Kimihurura Kigali Heights Extension Gasabo', district: null }) },
     { label: 'short', f: withRow(pick((f) => -titleLen(f)), { propertyType: 'Rooms', bedrooms: 1, area: 'Remera', district: null }) },
   ];
+
+  if (argv('card') === 'v5') {
+    const t5 = timingV5(8);
+    for (const { label, f } of chosen) {
+      const dir = join(work, `v5-${label}-${f.ref}`);
+      mkdirSync(dir, { recursive: true });
+      const s5 = await cardStillsV5(dir, f.row);
+      const loop = (i: string): string[] => ['-loop', '1', '-framerate', '30', '-t', '7', '-i', i];
+      for (const [phase, at] of [['title', 1.5], ['facts', 6]] as const) {
+        const out = join(OUT, `v5-${label}-${f.ref}-${phase}.png`);
+        ffmpeg([...loop(f.file), ...loop(s5.box), ...loop(s5.title), ...loop(s5.facts), '-filter_complex', graphV5(s5.geom, t5), '-map', '[v]', '-ss', String(at), '-frames:v', '1', out]);
+      }
+      console.log(`${label.padEnd(6)} ${f.ref} @${f.at}s p50 ${f.p50.toFixed(3)} size ${s5.size} "${s5.lines.title.join(' / ')}" · "${s5.lines.facts.top} / ${s5.lines.facts.rent}" box y ${s5.geom.y}..${s5.geom.y + s5.geom.h} h ${s5.geom.h}`);
+    }
+    if (process.argv.includes('--mp4')) {
+      const f = chosen[0]!.f;
+      const s5 = await cardStillsV5(join(work, `v5-bright-${f.ref}`), f.row);
+      const out = join(OUT, `v5-full-${f.ref}.mp4`);
+      ffmpeg(['-i', f.src, ...[s5.box, s5.title, s5.facts].flatMap((i) => ['-loop', '1', '-i', i]), '-filter_complex', graphV5(s5.geom, timingV5(8)), '-map', '[v]', '-map', '0:a:0?', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-c:a', 'aac', '-t', '8', out]);
+      console.log(`full 8 s clip ${f.ref} (${f.src}) → ${out}`);
+    }
+    return;
+  }
 
   const render = async (f: Frame, stills: { shadow: string; dx: string; dy: string; mask: string; face: string; shadowPad: number; bracket?: string }, graph: string, out: string): Promise<void> => {
     const loop = (i: string): string[] => ['-loop', '1', '-framerate', '30', '-t', '2', '-i', i];

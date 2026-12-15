@@ -24,6 +24,8 @@ export interface PostRow {
   photoUrls: string[];
   /** The listing carries the Kitchen amenity (card v3 says "1 kitchen" only when it does). Undefined = not loaded. */
   kitchen?: boolean;
+  /** Listing.furnished: true = known furnished. Undefined or null = not stated (most broker homes): card v5 says nothing. */
+  furnished?: boolean | null;
   /** Neighbourhood (Location.address) and district (Location.state). */
   area: string | null;
   district: string | null;
@@ -624,7 +626,7 @@ export const formatV2On = (env: Record<string, string | undefined> = process.env
  * searches, the WhatsApp line second (lever 8 — it shows before "more"), the broker's credit, two tags.
  * "send K6527" stays bare: refInText reads it without the quotes.
  */
-export function captionV2(r: PostRow, whatsapp: string, opts: { short?: number | null; tags?: boolean; follow?: boolean } = {}): string {
+export function captionV2(r: PostRow, whatsapp: string, opts: { short?: number | null; tags?: boolean; follow?: boolean; company?: string | null } = {}): string {
   const beds = r.bedrooms ? `${r.bedrooms}-bedroom ` : '';
   const place = r.area?.trim() || r.district?.trim() || 'Kigali';
   const broker = brokerHandle(r.hostSourceId);
@@ -632,6 +634,8 @@ export function captionV2(r: PostRow, whatsapp: string, opts: { short?: number |
     `${beds}${kindEn(r)}, ${place}, ${formatRwf(r.priceMonth ?? 0)} a month`,
     // Lever 14: the 2-digit number when one was reserved for this home (the K code stays its identity everywhere else).
     `WhatsApp chat only (no calls): ${waChatLink(whatsapp, opts.short != null ? String(opts.short) : refOf(r))}`,
+    // Card v5: the trust line (company and TIN) rides in the caption too. The caller passes it; absent = no line, as under v4.
+    ...(opts.company ? [opts.company] : []),
     ...((opts.follow ?? followAskOn()) ? [FOLLOW_ASK_V2] : []),
     // The broker agreed to reposts with their name on them: credited here.
     ...(broker ? [`Video: @${broker}`] : []),

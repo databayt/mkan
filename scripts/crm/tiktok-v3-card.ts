@@ -25,7 +25,7 @@ const RWF = join(__dirname, 'assets', 'rwf.png');
 const still = async (s: TextShape): Promise<Buffer> => sharp(Buffer.from(s.svg)).png().toBuffer();
 
 /** The franc sign, tinted ink, `h` px tall at its own aspect: rwf.png's alpha is the mask (its own colour is never used). */
-async function francSign(h: number, color: string): Promise<{ png: Buffer; w: number; h: number }> {
+export async function francSign(h: number, color: string): Promise<{ png: Buffer; w: number; h: number }> {
   if (!existsSync(RWF)) throw new Error(`card sign missing: ${RWF}`);
   const alpha = await sharp(RWF).ensureAlpha().extractChannel(3).normalise().toBuffer();
   const tight = await sharp(alpha).threshold(40).trim().toBuffer({ resolveWithObject: true });
