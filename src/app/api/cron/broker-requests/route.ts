@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cronUnauthorized } from "@/lib/cron-auth";
 import { expireRequests, failStuckTasks, handOnUnanswered, nudgeUnanswered, settleOrphanedWaiting } from "@/components/agent/broker";
+import { connectSweep } from "@/components/agent/connect";
 import { viewingReminders } from "@/components/agent/deal";
 import { introSweep } from "@/components/agent/deal-intro";
 import { quietSweep } from "@/components/agent/quiet-nudge";
@@ -29,7 +30,7 @@ import { viewingSweep } from "@/components/agent/viewing-loop";
 export async function GET(request: NextRequest) {
   const denied = cronUnauthorized(request);
   if (denied) return denied;
-  const [{ expired, nudged, handedOn, settled }, unstuck, reminded, intros, viewings, quiet, subscriptions] = await Promise.all([
+  const [{ expired, nudged, handedOn, settled }, unstuck, reminded, intros, viewings, quiet, subscriptions, connects] = await Promise.all([
     expireRequests().then(async (expired) => ({
       expired,
       // The one nudge goes at 2 daytime hours, before the hand-on at 3.
@@ -73,6 +74,11 @@ export async function GET(request: NextRequest) {
       console.warn(`[cron] subscription sweep: ${(err as Error).message}`);
       return { leads: 0, reminders: 0 };
     }),
+    // Free connections: an ask nobody answered is closed with the tenant; each new pair gets one 👍 / 👎 (connect.ts).
+    connectSweep().catch((err) => {
+      console.warn(`[cron] connect sweep: ${(err as Error).message}`);
+      return { closed: 0, checked: 0 };
+    }),
   ]);
-  return NextResponse.json({ ok: true, expired, nudged, handedOn, settled, unstuck, reminded, intros, viewings, quiet, subscriptions });
+  return NextResponse.json({ ok: true, expired, nudged, handedOn, settled, unstuck, reminded, intros, viewings, quiet, subscriptions, connects });
 }

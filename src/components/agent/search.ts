@@ -176,7 +176,7 @@ type CandidateRow = Prisma.ListingGetPayload<{ select: typeof CANDIDATE_SELECT }
 /** Rows → what ranking reads: homes a broker said are taken drop out, a broker's yes becomes a confirmation. */
 async function toCandidates(rows: CandidateRow[]): Promise<Candidate[]> {
   const answers = await brokerAnswers(rows.map((row) => row.id));
-  const { tiers, silent, answering } = await brokerFactsFor(rows.map((row) => row.id));
+  const { tiers, silent, answering, fees } = await brokerFactsFor(rows.map((row) => row.id));
   return rows
     .filter((row) => answers.get(row.id)?.status !== "RENTED")
     .map((row) => ({
@@ -208,7 +208,8 @@ async function toCandidates(rows: CandidateRow[]): Promise<Candidate[]> {
       depositMonths: row.depositMonths,
       commissionPct: row.commissionPct,
       noCommission: row.noCommission,
-      viewingFee: row.viewingFee,
+      // The ad's own fee, else what its broker told us they ask (Broker.visitFee).
+      viewingFee: row.viewingFee ?? fees.get(row.id) ?? null,
       waterIncluded: row.waterIncluded,
       electricityIncluded: row.electricityIncluded,
       owner: row.brokers.length > 0,
@@ -238,13 +239,15 @@ async function answerRatesByUser(): Promise<Map<string, { asked: number; answere
  * filter), whether every broker has gone silent (a demotion, never a filter) and whether any of them answers. Empty when a
  * read fails.
  */
-async function brokerFactsFor(ids: number[]): Promise<{ tiers: Map<number, Tier>; silent: Set<number>; answering: Set<number> }> {
+async function brokerFactsFor(ids: number[]): Promise<{ tiers: Map<number, Tier>; silent: Set<number>; answering: Set<number>; fees: Map<number, number> }> {
   const tiers = new Map<number, Tier>();
   const answering = new Set<number>();
+  const fees = new Map<number, number>();
   let silent = new Set<number>();
-  if (ids.length === 0) return { tiers, silent, answering };
+  if (ids.length === 0) return { tiers, silent, answering, fees };
   try {
-    const links = await db.listingBroker.findMany({ where: { listingId: { in: ids } }, select: { listingId: true, userId: true } });
+    const links = await db.listingBroker.findMany({ where: { listingId: { in: ids } }, select: { listingId: true, userId: true, broker: { select: { visitFee: true } } } });
+    for (const l of links) if (l.broker?.visitFee != null) fees.set(l.listingId, Math.min(fees.get(l.listingId) ?? Infinity, l.broker.visitFee));
     const byHome = new Map<number, string[]>();
     for (const l of links) byHome.set(l.listingId, [...(byHome.get(l.listingId) ?? []), l.userId]);
     const rates = await answerRatesByUser().catch(() => new Map<string, { asked: number; answered: number }>());
@@ -260,7 +263,7 @@ async function brokerFactsFor(ids: number[]): Promise<{ tiers: Map<number, Tier>
   } catch {
     // No tier, no boost; no record, no demotion.
   }
-  return { tiers, silent, answering };
+  return { tiers, silent, answering, fees };
 }
 
 /**

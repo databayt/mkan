@@ -44,6 +44,9 @@ import { parseBrokerReply } from "./broker-reply";
 import { homeForRef, homeForShortCode } from "./home-ref";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { isPersonal } from "./personal";
+import { answerCheckIn, askConnect, askWhichHome, takeWhichHome } from "./connect";
+import { wantsBroker } from "./connect-pure";
+import { viewingMode } from "./viewing-loop-pure";
 import { afterViewingFor, lostAnswer, openViewingAsk, prepareDealSheet, proposeViewing, readViewingAsk, recordAfterViewing, recordTookIt, tookItFor } from "./deal";
 import { askTimeMessage, dealLang, readAfterViewing, readViewingTime, viewingLabel } from "./deal-pure";
 import { toLang } from "./language";
@@ -263,6 +266,35 @@ export async function handleTenantWhatsApp(input: {
   if (lost) {
     if (lost.taskId) await stampSeen(lost.taskId, input.msgId, lost.listingId);
     return { reply: lost.reply, taskId: lost.taskId };
+  }
+
+  // The day-after "did you talk?" thumb, then "let me talk to the broker" about the home they are on (connect.ts).
+  const thumb = await answerCheckIn(profile.waPhone ?? `+${digits}`, rest, lang).catch(() => null);
+  if (thumb) {
+    if (current) await stampSeen(current.id, input.msgId, 0);
+    return { reply: thumb.reply, taskId: current?.id ?? null };
+  }
+  const me = profile.waPhone ?? `+${digits}`;
+  const wants = !!current && !tiktok && viewingMode() === "free" && wantsBroker(rest);
+  if (current && !tiktok && (wants || (await takeWhichHome(me, current.id).catch(() => false)))) {
+    // Which home: the code they wrote, the one they point at, the one a viewing is being agreed on, or the only one shown.
+    const view = await loadTask(viewer, current.id);
+    const pick = readPick(rest, view, d);
+    const ask = await readViewingAsk(me).catch(() => null);
+    const shown = view?.shortlist.slice(0, MAX_HOMES) ?? [];
+    const focus = readHomeRef(rest) ?? (pick?.kind === "check" ? pick.listingId : null) ?? (wants && ask?.taskId === current.id ? ask.listingId : null) ?? (wants && shown.length === 1 ? shown[0]!.id : null);
+    const reply = focus
+      ? await askConnect({ taskId: current.id, listingId: focus, tenant: me, lang }).catch((err) => {
+          console.warn(`[agent] connect: ${(err as Error).message}`);
+          return null;
+        })
+      : wants && shown.length > 1
+        ? await askWhichHome(me, current.id, lang).catch(() => null)
+        : null;
+    if (reply) {
+      await stampSeen(current.id, input.msgId, focus ?? 0);
+      return { reply, taskId: current.id };
+    }
   }
 
   // An intro's follow-up ("did you see it? 1 / 2 / 3", "did you take it? and 1–5"): the deal's next step,

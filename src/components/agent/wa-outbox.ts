@@ -559,6 +559,10 @@ async function replies(dry: boolean, log: Log, sendsOff: boolean): Promise<numbe
         place: "said where to meet → sent to the tenant",
       };
       await postSlackCard(`📅 *${broker.name}* (+${g.phone}) ${what[action.outcome]} · K${action.listingId}${action.reply && !said ? ` · the line's reply did not go — <${waLink(g.phone, action.reply.text)}|send it by hand>` : ""}\n> ${heard.replace(/\n/g, "\n> ").slice(0, 400)}`);
+    } else if (action.kind === "connect") {
+      // connect.ts posts its own card when two people are connected; here only what still needs a person.
+      const said = action.reply ? await sendReply(g.phone, action.reply, broker.name, log, sendsOff) : false;
+      if (action.reply && !said) await postSlackCard(`🤝 *${broker.name}* (+${g.phone}) on the number share${action.listingId ? ` for K${action.listingId}` : ""}: ${action.outcome} · our reply did not go out, <${waLink(g.phone, "")}|answer by hand>`);
     } else if (action.kind === "terms") {
       const said = action.reply ? await sendReply(g.phone, action.reply, broker.name, log, sendsOff) : false;
       const what =

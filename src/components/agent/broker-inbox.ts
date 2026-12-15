@@ -34,6 +34,7 @@ import { isOffer, parseBrokerReply, readTakenWithOther, repostAnswer, type Broke
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements } from "./requirements";
 import { answerTerms, introBrokerUpdate, introReplyFor } from "./deal-intro";
 import { readViewingTime, viewingLabel } from "./deal-pure";
+import { answerCheckIn, answerConnect, answerFee } from "./connect";
 import { mapLinkIn, withoutMapLink } from "./meet-words-pure";
 import { brokerViewingReply, noteMeetingPlace, type ViewingReply } from "./viewing-loop";
 import { readState, writeState } from "./wa-state";
@@ -47,6 +48,8 @@ const ASK_WINDOW_MS = 72 * 3_600_000;
 const REQUEST_WINDOW_MS = 48 * 3_600_000;
 
 export type InboxAction =
+  /** "May we share your numbers?" answered, or the day-after thumb (connect.ts). */
+  | { kind: "connect"; listingId: number | null; outcome: "connected" | "declined" | "taken" | "up" | "down" | "fee"; reply: { text: string; outboundId: string } | null }
   /** A home the broker sent (or offered in words): a lead. `reply` is the answer to send them (two viewing times), when there is one. */
   | { kind: "home"; listingId: number; matched: boolean; reply?: { text: string; outboundId: string } | null }
   /** Send `text` now; `outboundId` is its row (already SENT) — mark it FAILED if the send fails. */
@@ -261,6 +264,19 @@ export async function handleBrokerReply(input: { brokerId: string; phone: string
   const newestAsk = last?.kind === "BROKER_REQUEST" && last.brokerRequestIds.length > 0 ? last.sentAt : null;
   // A message of the line's own that they quoted (the terms, a viewing time): it carries no requests.
   const quotedOwn = !!input.quotedId && last?.kind === "BROKER_REQUEST" && last.brokerRequestIds.length === 0;
+  // "May we share your numbers?" (connect.ts), when it is the last thing this number was asked; then the day-after 👍 / 👎.
+  if (photoUrls.length === 0) {
+    const met = await answerConnect(phone, text, at).catch((err) => {
+      console.warn(`[agent] connect: ${(err as Error).message}`);
+      return null;
+    });
+    if (met) return { kind: "connect", listingId: met.listingId, outcome: met.outcome, reply: await replyTo(phone, "auto-connected", met.reply ?? (met.outcome === "taken" ? takenAckMessage(brokerId, await replyLanguage(brokerId, text)) : "Okay, thank you for telling us."), brokerId) };
+    const lang = (await replyLanguage(brokerId, text)).toLowerCase() as "en" | "fr" | "rw";
+    const fee = await answerFee(phone, text, at).catch(() => null);
+    if (fee != null) return { kind: "connect", listingId: null, outcome: "fee", reply: await replyTo(phone, "auto-connect-fee", lang === "rw" ? "Murakoze, twabyanditse." : lang === "fr" ? "Merci, c'est noté." : "Thank you, noted.", brokerId) };
+    const thumb = await answerCheckIn(phone, text, lang, at).catch(() => null);
+    if (thumb) return { kind: "connect", listingId: null, outcome: thumb.up ? "up" : "down", reply: await replyTo(phone, "auto-connect-thanks", thumb.reply, brokerId) };
+  }
   // A viewing time on the table (viewing-loop.ts): their yes books it, another time goes to the tenant,
   // "taken" ends it. Read before the terms: the terms are only asked once the viewing is booked.
   if (photoUrls.length === 0) {

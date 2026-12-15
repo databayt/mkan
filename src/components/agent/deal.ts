@@ -156,7 +156,7 @@ export async function visitFeeFor(listingId: number): Promise<string | null> {
   return fee > 0 ? shortRwf(fee) : null;
 }
 /** The same as a line for the tenant. A look-up that fails says nothing. */
-async function visitFeeSaid(listingId: number, lang: Lang): Promise<string | null> {
+export async function visitFeeSaid(listingId: number, lang: Lang): Promise<string | null> {
   const fee = await visitFeeFor(listingId).catch(() => null);
   return fee ? visitFeeLine(lang, fee) : null;
 }

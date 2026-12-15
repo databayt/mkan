@@ -77,6 +77,9 @@ export interface Candidate extends PricedHome {
 export const ANSWERS_LIVE_POINTS = 8;
 export const ANSWERS_POINTS = 3;
 
+/** A known free visit up, a known fee down: a tie-break too. An unknown fee moves nothing. */
+export const NO_FEE_POINTS = 4;
+
 /** The tie-break between homes of similar fit (2026-12-05), far under a budget fit (+30) or a confirmed-free home (+20). */
 export function answeringPoints(c: Pick<Candidate, "brokerAnswers" | "adAt" | "confirmedAt">, now: Date): number {
   if (!c.brokerAnswers) return 0;
@@ -529,6 +532,9 @@ export function scoreCandidate(c: Candidate, r: Requirements, dupes = 0, now = n
   // A reliable broker breaks ties: Gold +6, Silver +3 (TIER_RANK_POINTS), far under a confirmed-free home (+20).
   score += tierRankPoints(c.brokerTier);
   score += answeringPoints(c, now);
+  // Nobody asks money for the visit: it comes before a home like it whose broker does (databayt/mkan#152).
+  if (c.terms?.viewingFee === 0) score += NO_FEE_POINTS;
+  else if ((c.terms?.viewingFee ?? 0) > 0) score -= NO_FEE_POINTS;
   if (r.maxUpfront && cost.total > r.maxUpfront) {
     reasons.push("upfrontOver");
     score -= 25;
