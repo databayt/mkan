@@ -27,6 +27,19 @@ export const RULE_WINDOW_MS = 48 * 3_600_000;
 
 export const asOn = (value: unknown): boolean => (value as { mode?: unknown } | null)?.mode === "on";
 
+/** A tenant who wrote this recently is mid-conversation: the nudge waits for a quiet spell instead of cutting in. */
+export const LIVE_CHAT_MS = 6 * 3_600_000;
+
+/**
+ * Is there nothing to chase? Only a deal, or a viewing time the tenant named, ends the rule. A tenant who merely wrote
+ * after the sheet ("thanks", a question) has not named a time: 8 of 11 stalled yeses did exactly that and were never
+ * nudged. They count as acting only while the conversation is live.
+ */
+export function tenantActedOn(i: { deal: boolean; timeNamed: boolean; sheetAt: Date | null; wroteAt: Date | null; now: Date }): boolean {
+  if (i.deal || i.timeNamed) return true;
+  return !!i.sheetAt && !!i.wroteAt && i.wroteAt > i.sheetAt && i.now.getTime() - i.wroteAt.getTime() < LIVE_CHAT_MS;
+}
+
 export type Plan48 = { do: "sheet" | "nudge" } | { do: "none"; why: "off" | "window" | "stale" | "too-early" | "done" | "tenant-acted" };
 
 export function plan48h(i: {

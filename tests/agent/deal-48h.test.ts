@@ -1,7 +1,7 @@
 /** The 48-hour rule: the plan, who the sweep looks at, the nudge's words, "signed", and the second try. */
 import { describe, expect, it } from "vitest";
 
-import { asOn, plan48h, selectAsks, sheetSentAt, sheetSentKey, takenBeforeViewing, RULE_WINDOW_MS, NUDGE_AFTER_MS, type AskRow } from "@/components/agent/deal-48h-pure";
+import { asOn, plan48h, selectAsks, sheetSentAt, sheetSentKey, takenBeforeViewing, tenantActedOn, LIVE_CHAT_MS, RULE_WINDOW_MS, NUDGE_AFTER_MS, type AskRow } from "@/components/agent/deal-48h-pure";
 import { dealNudgeMessage, dealSlotsAskLine } from "@/components/agent/deal-pure";
 import { dueFollowUps, followUpTenantMessage, readTenantFollowUp, saysSigned } from "@/components/agent/intro-pure";
 
@@ -141,5 +141,24 @@ describe("the tenant 48 h follow-up", () => {
     expect(readTenantFollowUp("3", "tenant-48h")).toBe("lost");
     expect(readTenantFollowUp("we signed", "tenant-48h")).toBe("signed");
     expect(readTenantFollowUp("hello", "tenant-48h")).toBeNull();
+  });
+});
+
+describe("who counts as having acted", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  const sheet = new Date("2026-12-09T08:00:00Z");
+  const base = { deal: false, timeNamed: false, sheetAt: sheet, wroteAt: null as Date | null, now };
+  it("a deal or a named time ends the chase", () => {
+    expect(tenantActedOn({ ...base, deal: true })).toBe(true);
+    expect(tenantActedOn({ ...base, timeNamed: true })).toBe(true);
+  });
+  it("words after the sheet with no time do not, once the chat is quiet", () => {
+    expect(tenantActedOn({ ...base, wroteAt: new Date(sheet.getTime() + 3_600_000) })).toBe(false);
+  });
+  it("a live conversation is left alone for now", () => {
+    expect(tenantActedOn({ ...base, wroteAt: new Date(now.getTime() - LIVE_CHAT_MS + 60_000) })).toBe(true);
+  });
+  it("a message from before the sheet never counts", () => {
+    expect(tenantActedOn({ ...base, wroteAt: new Date(sheet.getTime() - 1000) })).toBe(false);
   });
 });

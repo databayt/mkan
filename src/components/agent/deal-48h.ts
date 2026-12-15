@@ -17,7 +17,7 @@ import { viewingRep } from "./broker-message";
 import { lastTenantAt, reachedAt, TENANT_REACH } from "./broker-gate";
 import { sendDealSheet, readViewingAsk, slotsAskLineFor } from "./deal";
 import { dealNudgeMessage } from "./deal-pure";
-import { asOn, DEAL_48H_KEY, plan48h, RULE_WINDOW_MS, selectAsks, sheetSentAt, sheetSentKey } from "./deal-48h-pure";
+import { asOn, DEAL_48H_KEY, plan48h, tenantActedOn, RULE_WINDOW_MS, selectAsks, sheetSentAt, sheetSentKey } from "./deal-48h-pure";
 import { langFor } from "./prefer-lang";
 import type { ShortlistItem } from "./types";
 import { readState, writeState } from "./wa-state";
@@ -79,8 +79,8 @@ export async function fortyEightSweep(now = new Date()): Promise<number> {
       now,
       sheetSent: sheetAt != null,
       nudged: !!done.nudgeAt,
-      // A viewing time named, a deal started, or the tenant writing after the sheet: nothing to chase.
-      tenantActed: !!deal || !!ask?.proposedAt || (sheetAt != null && wrote != null && wrote > sheetAt),
+      // A viewing time named or a deal started: nothing to chase. Words after the sheet without a time do not count once the chat goes quiet.
+      tenantActed: tenantActedOn({ deal: !!deal, timeNamed: !!ask?.proposedAt, sheetAt, wroteAt: wrote, now }),
       inWindow: inSendWindow(now),
     });
     if (plan.do === "sheet") {
