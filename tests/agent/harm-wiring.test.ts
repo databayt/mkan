@@ -10,8 +10,8 @@ const h = vi.hoisted(() => ({
   viewing: vi.fn(async (): Promise<unknown> => null),
   lost: vi.fn(async (): Promise<unknown> => ({ reply: "Call the broker", taskId: null, listingId: 7 })),
   rows: [] as { id: string; to: string; body: string }[],
-  createMany: vi.fn(async (_: { data: { body: string }[] }) => ({ count: 1 })),
-  update: vi.fn(async (_: unknown) => ({})),
+  createMany: vi.fn<(q: { data: { body: string }[] }) => Promise<{ count: number }>>(async () => ({ count: 1 })),
+  update: vi.fn<(q: unknown) => Promise<unknown>>(async () => ({})),
 }));
 
 describe("a broker's location", () => {
@@ -83,10 +83,10 @@ describe("the same words to the same person", () => {
 describe("a home taken after a viewing was booked", () => {
   it("cancels the viewing and its reminder, and tells that tenant however old the chat is", async () => {
     vi.resetModules();
-    const visit = vi.fn(async (_: unknown) => ({}));
-    const deal = vi.fn(async (_: unknown) => ({ count: 1 }));
-    const queued = vi.fn(async (_: unknown) => ({ count: 1 }));
-    const tasks = vi.fn(async (_: { where: { OR: unknown[] } }) => []);
+    const visit = vi.fn<(q: unknown) => Promise<unknown>>(async () => ({}));
+    const deal = vi.fn<(q: unknown) => Promise<unknown>>(async () => ({ count: 1 }));
+    const queued = vi.fn<(q: unknown) => Promise<unknown>>(async () => ({ count: 1 }));
+    const tasks = vi.fn<(q: { where: { OR: unknown[] } }) => Promise<never[]>>(async () => []);
     vi.doMock("@/lib/db", () => ({
       db: {
         brokerRequest: { updateMany: async () => ({ count: 1 }), findMany: async () => [], findFirst: async () => null },
