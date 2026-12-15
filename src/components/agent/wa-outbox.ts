@@ -39,6 +39,7 @@ import {
   isMedia,
   quotedId,
   isOptOut,
+  locationText,
   messageText,
   phoneKey,
   brokerGapLeft,
@@ -500,6 +501,12 @@ async function replies(dry: boolean, log: Log, sendsOff: boolean): Promise<numbe
     const spoken: string[] = [];
     let imagesRead = 0;
     for (const m of g.items) {
+      // A shared location is where the house is: its map link is kept as their words (viewing-loop.ts noteMeetingPlace).
+      const where = locationText(rawById.get(m.id)?.message as Record<string, unknown> | undefined);
+      if (where) {
+        spoken.push(where);
+        continue;
+      }
       if (!m.media || spoken.length >= 2) continue;
       const raw = rawById.get(m.id);
       const kind = raw ? mediaKindOf(raw) : null;

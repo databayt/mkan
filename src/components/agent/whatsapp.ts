@@ -59,6 +59,7 @@ export interface Outgoing {
   /** Who it is for, on the Slack card: "@handle", an agency name, "tenant". */
   label: string;
   brokerId?: string | null;
+  listingId?: number | null;
   tenantRequestId?: string | null;
   brokerRequestIds?: string[];
   tokenHash?: string | null;
@@ -74,9 +75,18 @@ export async function sendMessages(all: Outgoing[], heading: string): Promise<Se
   // to a tenant passes — broker answers, viewings, deal sheets, follow-ups.
   const toTikTok = all.filter((m) => isTtPhone(m.to));
   if (toTikTok.length) await queueTikTok(toTikTok).catch((err) => console.warn(`[tiktok] outbox write failed: ${(err as Error).message}`));
-  const messages = toTikTok.length ? all.filter((m) => !isTtPhone(m.to)) : all;
+  let messages = toTikTok.length ? all.filter((m) => !isTtPhone(m.to)) : all;
   if (messages.length === 0) return toTikTok.length || outboxOn() ? "queued" : "manual";
   const on = outboxOn();
+  // The same words to the same person within a day are sent once (2026-12-15: "Viewing confirmed" went out twice in two
+  // minutes, "still waiting" twice in one). A failed look-up never stops a message.
+  const before = await db.outboundMessage
+    .findMany({ where: { to: { in: messages.map((m) => m.to) }, status: { in: ["QUEUED", "SENT"] }, createdAt: { gte: new Date(Date.now() - 86_400_000) } }, select: { to: true, body: true } })
+    .catch(() => [] as { to: string; body: string }[]);
+  const sentAlready = new Set((before ?? []).map((r) => `${r.to}\n${r.body}`));
+  const isNew = (m: Outgoing) => !sentAlready.has(`${m.to}\n${m.body}`);
+  messages = messages.filter(isNew);
+  if (messages.length === 0) return on ? "queued" : "manual";
   await db.outboundMessage.createMany({
     data: messages.map((m) => ({
       kind: m.kind,
@@ -84,6 +94,7 @@ export async function sendMessages(all: Outgoing[], heading: string): Promise<Se
       body: m.body,
       label: m.label,
       brokerId: m.brokerId ?? null,
+      ...(m.listingId ? { listingId: m.listingId } : {}),
       tenantRequestId: m.tenantRequestId ?? null,
       brokerRequestIds: m.brokerRequestIds ?? [],
       tokenHash: m.tokenHash ?? null,

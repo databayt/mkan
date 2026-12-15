@@ -11,7 +11,11 @@ import { checkingHomeFirstMessage, homeGoneMessage, mapLink, meetingSpot, noBrok
 process.env.MKAN_VIEWING_MODE = "rep";
 
 describe("realPin", () => {
-  it("is real for a pin that is somewhere", () => expect(realPin(-1.935, 30.127)).toBe(true));
+  it("is real for a pin that is somewhere", () => expect(realPin(-1.935214, 30.127386)).toBe(true));
+  it("is not for an area's centre: three decimals or fewer (2026-12-15, a tenant walked three hours to one)", () => {
+    expect(realPin(-1.975, 30.075)).toBe(false);
+    expect(realPin(-1.99, 30.11)).toBe(false);
+  });
   it("is not for the centre of Kigali a lead is stored at, (0, 0), or nothing", () => {
     expect(realPin(-1.9441, 30.0619)).toBe(false);
     expect(realPin(-1.9442, 30.0621)).toBe(false);
@@ -22,11 +26,11 @@ describe("realPin", () => {
 });
 
 describe("meetingSpot", () => {
-  const home = { latitude: -1.935, longitude: 30.127, neighbourhood: null, sector: "gasabo/kimironko" };
+  const home = { latitude: -1.935214, longitude: 30.127386, neighbourhood: null, sector: "gasabo/kimironko" };
   it("the broker's own spot wins", () => expect(meetingSpot("  Simba Kimironko  ", home)).toEqual({ kind: "place", text: "Simba Kimironko" }));
   it("then the home's pin, as a link any maps app opens", () => {
-    expect(meetingSpot(null, home)).toEqual({ kind: "pin", text: "📍 https://maps.google.com/?q=-1.935000,30.127000" });
-    expect(mapLink(-1.935, 30.127)).toBe("https://maps.google.com/?q=-1.935000,30.127000");
+    expect(meetingSpot(null, home)).toEqual({ kind: "pin", text: "📍 https://maps.google.com/?q=-1.935214,30.127386" });
+    expect(mapLink(-1.935214, 30.127386)).toBe("https://maps.google.com/?q=-1.935214,30.127386");
   });
   it("then its area, named in the reader's language; else nothing", () => {
     const stored = { ...home, latitude: -1.9441, longitude: 30.0619 };
@@ -39,11 +43,11 @@ describe("meetingSpot", () => {
 
 describe("the tenant's confirmation", () => {
   const v = { title: "3-bedroom in Rebero", label: "Tue 17 Nov, 10:00", place: null, rep: "Osman", toConfirm: true };
-  const pin = { kind: "pin" as const, text: "📍 https://maps.google.com/?q=-1.935000,30.127000" };
+  const pin = { kind: "pin" as const, text: "📍 https://maps.google.com/?q=-1.935214,30.127386" };
 
   it("gives the time, the pin, who meets them, and what is settled at the viewing", () => {
     expect(viewingConfirmedMessage("en", { ...v, spot: pin })).toBe(
-      'Viewing confirmed: "3-bedroom in Rebero", Tue 17 Nov, 10:00 · 📍 https://maps.google.com/?q=-1.935000,30.127000. Osman from Mkan will meet you there, with the broker. Bring your ID; if you like it, the lease is written and signed the same day. Whatever the broker hasn\'t confirmed yet (months up front, deposit, water and electricity) we settle at the viewing. Tell us here if anything changes.',
+      'Viewing confirmed: "3-bedroom in Rebero", Tue 17 Nov, 10:00 · 📍 https://maps.google.com/?q=-1.935214,30.127386. Osman from Mkan will meet you there, with the broker. Bring your ID; if you like it, the lease is written and signed the same day. Whatever the broker hasn\'t confirmed yet (months up front, deposit, water and electricity) we settle at the viewing. Tell us here if anything changes.',
     );
   });
 

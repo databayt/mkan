@@ -11,6 +11,7 @@ vi.mock("@/lib/db", () => ({
     brokerRequest: { updateMany: vi.fn(async () => ({ count: 1 })), findMany: vi.fn(async () => []), findFirst: vi.fn(async () => null) },
     agentTask: { findMany: vi.fn(async () => []), update: vi.fn(async () => ({})) },
     listing: { update: (...a: unknown[]) => listingUpdate(...a), updateMany: (...a: unknown[]) => listingUpdateMany(...a) },
+    listingVisit: { findMany: vi.fn(async () => []) },
     $executeRaw: vi.fn(async () => 0),
   },
 }));

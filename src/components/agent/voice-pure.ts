@@ -165,12 +165,12 @@ const PURPOSE: Record<PhraseKind, string> = {
   followUp: "The tenant went quiet after you sent homes. Ask lightly whether any fit or whether to keep looking. One short question.",
   softClose: "The tenant is not answering. Close warmly with no pressure, and say they can write any time.",
   slotOffer: "Offer the viewing times in the facts for this home and ask which suits them.",
-  bookingConfirmed: "The viewing is booked. Confirm the home and the time from the facts; someone from Mkan meets them there.",
+  bookingConfirmed: "The viewing is booked. Confirm the home and the time from the facts; the broker meets them there.",
   reminderDay: "Remind them the viewing is tomorrow, with the home and time from the facts; ask if it is still good.",
-  reminder2h: "Remind them the viewing is in about two hours, with the home and time from the facts. Say Mkan will be there.",
+  reminder2h: "Remind them the viewing is in about two hours, with the home and time from the facts. The broker meets them there; never say that Mkan or anyone from Mkan will be there.",
   error: "Apologise briefly for a slip on your side and ask them to send that again.",
   stopConfirm: "Confirm you will not message them again; START brings Mkan back.",
-  freeViewing: "Say that seeing a home with Mkan costs the tenant nothing and one of us comes along.",
+  freeViewing: "Say that seeing a home with Mkan costs the tenant nothing and the broker meets them there.",
 };
 
 /** Kinds the model never writes: they carry a fixed meaning or a command word, so they stay as the phrasebook has them. */

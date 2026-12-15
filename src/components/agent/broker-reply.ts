@@ -36,6 +36,10 @@ export interface BrokerReply {
    * send the link again or take a screenshot". About OUR link, never about the home, so it is never `gone`.
    */
   resend: boolean;
+  /** They speak of being paid to show the home ("We charge 10k to show", "I don't show for free"): never an answer about the home. */
+  feeTalk: boolean;
+  /** They have nothing like it ("we don't have 4 bedrooms for 500k"): a no to the ask, never an offer. */
+  hasNone: boolean;
 }
 
 const EMPTY_REPLY: BrokerReply = {
@@ -53,6 +57,8 @@ const EMPTY_REPLY: BrokerReply = {
   greeting: false,
   asksIfBot: false,
   resend: false,
+  feeTalk: false,
+  hasNone: false,
 };
 
 /** Rents outside this band are fees, deposits or sale prices, not a month's rent. */
@@ -101,7 +107,7 @@ function money(text: string): { rwf: number[]; usd: number[]; fee: number | null
     if (value == null) continue;
     // "Price 350" in a rent conversation means 350k.
     if (!unit && !isUsd && value >= 50 && value < 5_000 && /price|rent|last|for\s*$|at\s*$|@\s*$/.test(before)) value *= 1_000;
-    if (/visit|visiting|moto/.test(before) || /^\s*(?:as |for )?(?:the )?(?:visit|visiting)/.test(after)) {
+    if (/visit|visiting|moto|viewing|showing/.test(before) || /^\s*(?:as |for |to )?(?:the )?(?:visit|viewing|view\b|show)/.test(after)) {
       if (!isUsd && value >= 1_000 && value <= 50_000) fee ??= value;
       continue;
     }
@@ -124,6 +130,15 @@ const STUDIO = /\bstudio\b/;
 
 const GONE = /^(?:n|no+|nope|taken|gone|rented|sold|not available|no longer available|already (?:taken|rented)|it(?:'?s| is| has been) taken|byaragiye|yagiye|ntayihari|ntiyihari|oldest post)\b/;
 const GONE_ANYWHERE = /\b(?:already taken|has been taken|was taken|already rented|no longer available|not available anymore|byaragiye|oldest post|ntiyihari|ntayihari|yafashwe)\b|\b(?:it'?s|its|it is|is|was) (?:already )?(?:not available|taken|rented|gone)\b/;
+/**
+ * "Not still available", "isn't available": gone, wherever it stands in the reply (2026-12-14: read as free, the tenant was
+ * told good news). Never the broker's own diary ("I'm not available today", "not available at 3").
+ */
+const NOT_FREE = /\b(?:not|no longer|isn'?t|never)\s+(?:still |longer |currently |yet |any ?more )?(?:available|free|vacant)\b(?!\s+(?:today|tomorrow|tonight|now|at|on|this|until|before|after|for (?:a )?(?:visit|viewing|call)))/;
+const MYSELF_AWAY = /\b(?:i|we)(?:'?m| am|'?re| are)\s+(?:not|no longer)\b/;
+/** Paid to show: "we charge 10k to show", "viewing is 5k", "I don't show properties for free". */
+const FEE_TALK = /\b(?:viewing|visit(?:ing)?|showing)\s+(?:fee|is|costs?)\b[^.?!\n]{0,16}\d|\bcharge\b[^.?!\n]{0,24}\b(?:show|view|visit)|\b(?:show|view|visit)\w*\b[^.?!\n]{0,24}\bfor free\b|\bfrais de visite\b/;
+const HAS_NONE = /\b(?:(?:i|we)\s+(?:do not|don'?t|dont|no longer)\s+have|(?:i|we) have (?:no|none)|nta(?:yo|zo)? (?:mfite|dufite)|je n'?ai pas|nous n'?avons pas)\b/;
 const LINK_WORD = String.raw`(?:link|links|video|videos|vid|post|posts|reel|tiktok|screenshot|screen shot|photo|photos|picture|pictures|pic|pics|image|images|lien|vid[ée]o|publication|capture|ifoto|amafoto|videwo|linki)`;
 const BROKEN_WORD = String.raw`(?:not available|unavailable|is not available|\w*n'?t available|not working|\w*n'?t work(?:ing)?|broken|expired|removed|deleted|not found|invalid|not open(?:ing)?|\w*n'?t open|\w*n'?t load|not loading|error|pas disponible|ne fonctionne pas|ne marche pas|ne s'ouvre pas|introuvable|ntifunguka|ntibifunguka|ntabwo (?:bifunguka|ikora|iboneka)|ntibonetse|ntikora)`;
 /**
@@ -214,25 +229,31 @@ export function parseBrokerReply(text: string | null | undefined, opts: { menu?:
   const bare = t.replace(/[^a-z ]/g, "").trim();
   // A dead link is not a taken home: "The video is not available" is about what we sent.
   const resend = RESEND.test(t);
-  const gone = !resend && (GONE.test(bare) || GONE_ANYWHERE.test(t));
+  const feeTalk = FEE_TALK.test(t);
+  const hasNone = !resend && HAS_NONE.test(t) && !ANOTHER_RE.test(t.replace(HAS_NONE, " "));
+  const said = !resend && (GONE_ANYWHERE.test(t) || (NOT_FREE.test(t) && !MYSELF_AWAY.test(t)));
+  // "No viewing is 5k" / "No problem, we charge 10k" open with a no that is not about the home. A home for sale is not one to rent.
+  const gone = said || sale || (!resend && !feeTalk && !hasNone && !/^no (?:problem|worries|wahala|viewing|visit)\b/.test(bare) && GONE.test(bare));
   const hasOffer = rwf.length > 0 || usd.length > 0 || bed != null;
   const choice = opts.menu ? menuChoice(raw) : null;
   if (choice) return { ...EMPTY_REPLY, yes: choice === 1, gone: choice === 2 };
   return {
-    price: sale ? null : (rwf[0] ?? null),
-    priceUsd: sale ? null : (usd[0] ?? null),
-    bedrooms: STUDIO.test(t) ? 0 : count(bed?.[1] ?? bed?.[2]),
+    price: sale || hasNone ? null : (rwf[0] ?? null),
+    priceUsd: sale || hasNone ? null : (usd[0] ?? null),
+    bedrooms: hasNone ? null : STUDIO.test(t) ? 0 : count(bed?.[1] ?? bed?.[2]),
     bathrooms: count(bath?.[1]),
     place: zone?.nameEn ?? null,
     zoneSlug: zone?.slug ?? null,
     furnished: unfurnished ? false : furnished ? true : null,
     visitFee: fee,
-    gone: gone && !hasOffer,
+    gone: gone && (!hasOffer || sale),
     question: !hasOffer && QUESTION.test(t.trim()),
-    yes: !resend && !(gone || GONE_ANYWHERE.test(t)) && saysYes(t),
+    yes: !resend && !gone && !hasNone && saysYes(t),
     greeting: isGreetingOnly(t),
     asksIfBot: BOT_QUESTION.test(t),
     resend: resend && !hasOffer,
+    feeTalk,
+    hasNone,
   };
 }
 
@@ -258,7 +279,7 @@ export function readTakenWithOther(text: string | null | undefined): { taken: bo
   if (!raw) return { taken: false, other: null };
   const t = fold(raw).replace(/https?:\/\/\S+/g, " ").replace(/[ \t]+/g, " ");
   const bare = t.replace(/[^a-z ]/g, "").trim();
-  const taken = !RESEND.test(t) && (GONE.test(bare) || GONE_ANYWHERE.test(t));
+  const taken = !RESEND.test(t) && !FEE_TALK.test(t) && (GONE.test(bare) || GONE_ANYWHERE.test(t) || (NOT_FREE.test(t) && !MYSELF_AWAY.test(t)));
   if (!taken || !ANOTHER_RE.test(t)) return { taken, other: null };
   // What comes after the "taken" part is the other home: "but I have another one in Gikondo, 2 bedrooms 200k".
   const at = t.search(ANOTHER_RE);

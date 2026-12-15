@@ -26,7 +26,7 @@ import { db } from "@/lib/db";
 import { askLinkFor } from "./home-path";
 import { appendTaskEvent, applyAnswer, brokerAnswers } from "./broker";
 import { createBrokerHome, keepOtherHome, type AskForHome } from "./broker-home";
-import { aboutMeMessage, availableAckMessage, clarifyMessage, needLines, needReplyMessage, needSummary, offersReplyMenu, otherHomeKeptMessage, priceNotedMessage, priceQuestionMessage, questionReplyMessage, reAskMessage, resendMessage, takenAckMessage, takenOtherAckMessage, tenantStatedBudget, timeAckMessage } from "./broker-message";
+import { aboutMeMessage, availableAckMessage, clarifyMessage, hasNoneMessage, noBudgetYetLine, visitFeeMessage, needLines, needReplyMessage, needSummary, offersReplyMenu, otherHomeKeptMessage, priceNotedMessage, priceQuestionMessage, questionReplyMessage, reAskMessage, resendMessage, takenAckMessage, takenOtherAckMessage, tenantStatedBudget, timeAckMessage } from "./broker-message";
 import { needsClassifier, storedLang, type BrokerRead } from "./broker-read-pure";
 import { readBrokerMessage } from "./broker-read";
 import { detectLang } from "./language";
@@ -399,6 +399,15 @@ async function keepOffered(read: Read, voice: Voice, other: { area: string | nul
 async function answerAvailabilityAsk(read: Read, phone: string, text: string, hasPhotos: boolean, voice: Voice): Promise<InboxAction> {
   const { ask, r, home, isNews, many, need, other } = read;
   const { smart, lang } = voice;
+  if (r.visitFee != null) await db.broker.update({ where: { id: voice.brokerId }, data: { visitFee: r.visitFee } }).catch(() => {});
+  if (r.feeTalk && !r.yes && !r.gone) {
+    const reply = await replyOnce(ask, `auto-visit-fee${r.visitFee == null ? "-ask" : ""}`, visitFeeMessage(ask.id, lang, r.visitFee, home != null && isNews));
+    return reply ? { kind: "reply", ...reply, why: "answered" } : { kind: "none" };
+  }
+  if (r.hasNone) {
+    const reply = await replyOnce(ask, "auto-has-none", hasNoneMessage(ask.id, lang));
+    return reply ? { kind: "reply", ...reply, why: "answered" } : { kind: "none" };
+  }
   // Claude's read, folded into the answer the rules would have given; the rules stand when it says nothing new.
   let answer = read.answer;
   let time: Date | null = null;
@@ -473,8 +482,12 @@ async function answerAvailabilityAsk(read: Read, phone: string, text: string, ha
   if (asked) {
     const stated = tenantStatedBudget(read.messages, read.wanted.maxPrice);
     const told = stated ? read.wanted : { ...read.wanted, maxPrice: null };
-    const line = needLines(told)[lang] || (lang === "EN" ? need.they : "");
-    const reply = await say("auto-about", smart ? questionReplyMessage(seed, lang, line, many) : aboutMeMessage(need, seed, many));
+    const about = needLines(told)[lang] || (lang === "EN" ? need.they : "");
+    // "Budget?" is never answered with the same line and no budget: the truth, and the rent they asked about.
+    const noBudget = /budget|how much|angahe|combien/i.test(text) && !told.maxPrice;
+    const rent = noBudget && home != null ? await db.listing.findUnique({ where: { id: home }, select: { priceMonth: true } }).then((l) => (l?.priceMonth != null ? Number(l.priceMonth) : null)).catch(() => null) : null;
+    const line = noBudget ? [about, noBudgetYetLine(lang, rent)].filter(Boolean).join(" ") : about;
+    const reply = await say("auto-about", smart || noBudget ? questionReplyMessage(seed, lang, line, many) : aboutMeMessage(need, seed, many));
     return reply ? { kind: "reply", ...reply, why: "about-me", read: fyi } : { kind: "none" };
   }
   if (smart?.answer === "price") {
@@ -529,11 +542,21 @@ async function answerDemandAsk(brokerId: string, text: string, photoUrls: string
     select: {
       id: true,
       label: true,
+      sentAt: true,
       tenantRequestId: true,
       broker: { select: { id: true, name: true, userId: true, phones: true, visitFee: true } },
       tenantRequest: { select: { id: true, taskId: true, requirements: true, locale: true, phone: true, matchedListingIds: true, status: true, expiresAt: true } },
     },
-  })) as (AskForHome & { label: string | null; tenantRequestId: string | null; broker: AskForHome["broker"] & { visitFee: number | null } }) | null;
+  })) as (AskForHome & { label: string | null; sentAt: Date | null; tenantRequestId: string | null; broker: AskForHome["broker"] & { visitFee: number | null } }) | null;
+
+  if (ask?.broker && r.visitFee != null) await db.broker.update({ where: { id: brokerId }, data: { visitFee: r.visitFee } }).catch(() => {});
+  if (ask && ((r.feeTalk && !isOffer(r)) || r.hasNone)) {
+    const label = r.hasNone ? "auto-has-none" : `auto-visit-fee${r.visitFee == null ? "-ask" : ""}`;
+    if ((await db.outboundMessage.count({ where: { brokerId, label, createdAt: { gte: ask.sentAt ?? new Date(at.getTime() - ASK_WINDOW_MS) } } })) > 0) return { kind: "none" };
+    const lang = await replyLanguage(brokerId, text);
+    const reply = await replyTo(ask.broker.phones[0]!, label, r.hasNone ? hasNoneMessage(ask.id, lang) : visitFeeMessage(ask.id, lang, r.visitFee, false), brokerId);
+    return { kind: "reply", ...reply, why: "answered" };
+  }
 
   if (ask?.tenantRequest && ask.broker) {
     const wanted = mergeRequirements(EMPTY_REQUIREMENTS, coerceRequirements(ask.tenantRequest.requirements));

@@ -164,6 +164,9 @@ export function needsClassifier(text: string, r: BrokerReply, now: Date = new Da
   if (r.asksIfBot) return false;
   if (r.resend) return false;
   if (r.greeting) return false;
+  // "We charge 10k to show" and "we don't have that" have their own answers (broker-inbox.ts); read as a price or a
+  // "taken" they lost homes and sent "We'll get back to you" (2026-12).
+  if ((r.feeTalk && !r.yes && !r.gone) || r.hasNone) return false;
   const hasTime = readViewingTime(t, now) != null;
   if ((r.yes || r.gone) && !hasTime && wordCount(t) <= 5 && r.price == null && !r.question) return false;
   return true;

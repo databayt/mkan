@@ -271,13 +271,17 @@ export type PlaceFacts = { latitude: number | null; longitude: number | null; ne
 
 /**
  * Is the pin a real one? A broker lead with no pin is stored at the centre of Kigali (tiktok-mirror.ts), and
- * (0, 0) is "unset": neither tells a tenant where to go, so neither is ever sent as a map pin.
+ * (0, 0) is "unset": neither tells a tenant where to go, so neither is ever sent as a map pin. Nor is a pin of three
+ * decimals or fewer: those are area centres typed from the ad's area (2026-12-15: a tenant walked three hours to one).
  */
 export function realPin(lat: number | null | undefined, lng: number | null | undefined): boolean {
   if (lat == null || lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return false;
   if (Math.abs(lat) < 1e-6 && Math.abs(lng) < 1e-6) return false;
+  if (coarse(lat) && coarse(lng)) return false;
   return haversineKm(lat, lng, KIGALI.lat, KIGALI.lng) > 0.15;
 }
+
+const coarse = (n: number) => Math.abs(n * 1000 - Math.round(n * 1000)) < 1e-6;
 
 /** A link that opens the pin in any maps app. */
 export const mapLink = (lat: number, lng: number) => `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
@@ -331,9 +335,11 @@ export function viewingBookedBrokerMessage(v: { en: string; fr?: string; rep: st
 export function viewingBookedFreeBrokerMessage(v: { en: string; fr?: string; rw?: string; lang?: string | null; tenant: string; tenantName?: string | null; spot?: MeetingSpot }): string {
   const who = [v.tenantName?.trim(), v.tenant].filter(Boolean).join(" ");
   const spot = v.spot ?? null;
-  const en = `Booked, thank you: ${v.en}. The tenant: ${who}. They will come to the home${spot?.kind === "place" ? ` (${spot.text})` : spot?.kind === "pin" ? ` (${spot.text})` : spot?.kind === "area" ? ` (${spot.text})` : ""} and you meet them there. If the time doesn't work, reply with another time. Murakoze!`;
-  if (isFrench(v.lang)) return `Réservé, merci : ${v.fr ?? v.en}. Le locataire : ${who}. Il viendra au logement${spot ? ` (${spot.text})` : ""} et vous le retrouvez sur place. Si l'heure ne convient pas, répondez avec un autre moment. Merci !`;
-  if ((v.lang ?? "").toUpperCase() === "RW") return `Byemejwe, murakoze: ${v.rw ?? v.en}. Umukiriya: ${who}. Azaza ku nzu${spot ? ` (${spot.text})` : ""} mukahurirayo. Niba igihe kitabaye cyiza, musubize n'ikindi gihe. Murakoze!`;
+  // No exact place known: this very message asks for it, so the tenant is never sent to an area's middle.
+  const ask = spot?.kind !== "place" && spot?.kind !== "pin";
+  const en = `Booked, thank you: ${v.en}. The tenant: ${who}. They will come to the home${spot ? ` (${spot.text})` : ""} and you meet them there.${ask ? " Please send the house's location here on WhatsApp, and a known place near it." : ""} If the time doesn't work, reply with another time. Murakoze!`;
+  if (isFrench(v.lang)) return `Réservé, merci : ${v.fr ?? v.en}. Le locataire : ${who}. Il viendra au logement${spot ? ` (${spot.text})` : ""} et vous le retrouvez sur place.${ask ? " Envoyez ici la position de la maison sur WhatsApp, et un lieu connu à côté, s'il vous plaît." : ""} Si l'heure ne convient pas, répondez avec un autre moment. Merci !`;
+  if ((v.lang ?? "").toUpperCase() === "RW") return `Byemejwe, murakoze: ${v.rw ?? v.en}. Umukiriya: ${who}. Azaza ku nzu${spot ? ` (${spot.text})` : ""} mukahurirayo.${ask ? " Mwatwoherereza hano location y'inzu kuri WhatsApp, n'ikintu kizwi kiri hafi yayo." : ""} Niba igihe kitabaye cyiza, musubize n'ikindi gihe. Murakoze!`;
   return en;
 }
 

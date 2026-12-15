@@ -275,16 +275,45 @@ export type ViewingTime = { at: Date } | { day: Date; needTime: true };
  * anything else is not a time (null).
  */
 export function readViewingTime(text: string, now: Date): ViewingTime | null {
-  const t = text.toLowerCase().replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660));
+  // "Tuesday 9:00 would work but preferably tonight", "today at 5pm or tomorrow at 9": each half is read alone and the
+  // first that names its own day and hour wins — a word of one half never moves the hour of the other (2026-12-07).
+  const parts = text.split(/\b(?:or|but|otherwise|preferably|cyangwa|ou bien|ou|lakini)\b|[;\n]|\sأو\s/i).filter((s) => s.trim());
+  if (parts.length > 1) {
+    for (const part of parts) {
+      const r = readOneTime(part, now, true);
+      if (r && "at" in r) return r;
+    }
+  }
+  return readOneTime(text, now, false);
+}
+
+const MONTH_RE = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i;
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/** One day and hour. `strict`: only when the words name both. */
+function readOneTime(text: string, now: Date, strict: boolean): ViewingTime | null {
+  let t = text.toLowerCase().replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660));
   const today = kigali(now);
   let offset: number | null = null;
-  if (/\b(?:day after tomorrow|after tomorrow|ejobundi)\b|بعد بكرة|بعد غد/.test(t)) offset = 2;
+  let weekday = false;
+  // "Tue 8 Dec, 09:00": the date is the day, and its number is never the hour.
+  const date = t.match(MONTH_RE);
+  if (date) {
+    const month = MONTHS.indexOf(date[2]!.slice(0, 3));
+    const start = atKigali(today.y, today.m, today.d, 0, 0).getTime();
+    const day = atKigali(today.y + (month < today.m - 6 ? 1 : 0), month, Number(date[1]), 0, 0).getTime();
+    const days = Math.round((day - start) / DAY_MS);
+    if (days < 0) return null;
+    offset = days;
+    t = t.replace(MONTH_RE, " ");
+  } else if (/\b(?:day after tomorrow|after tomorrow|ejobundi)\b|بعد بكرة|بعد غد/.test(t)) offset = 2;
   else if (/\b(?:tomorrow|tmrw|tomorow|tommorow|ejo|bukeye)\b|غدا|غداً|بكرة|بكره/.test(t)) offset = 1;
   else if (/\b(?:today|tonight|this (?:morning|afternoon|evening)|uyu munsi)\b|اليوم/.test(t)) offset = 0;
   else {
     for (const [re, wd] of WEEKDAYS) {
       if (re.test(t)) {
         offset = (wd - today.wd + 7) % 7;
+        weekday = true;
         break;
       }
     }
@@ -293,7 +322,9 @@ export function readViewingTime(text: string, now: Date): ViewingTime | null {
   let hour: number | null = null;
   let minute = 0;
   const saa = t.match(/\bsaa\s+(\d{1,2}|[a-z]+)\b/);
-  const clock = t.match(/\b(\d{1,2})(?:[:.h;](\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)?(?![\d,])/);
+  const clocks = [...t.matchAll(/\b(\d{1,2})(?:[:.h;](\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)?(?![\d,])/g)];
+  // A written hour ("09:00", "3pm") beats a loose number beside it ("the 2 bedroom, at 3pm").
+  const clock = clocks.find((m) => m[3] || m[2]) ?? clocks[0] ?? null;
   if (saa) {
     const n = Number(saa[1]) || SAA[saa[1]!] || 0;
     if (n >= 1 && n <= 12) hour = n + 6;
@@ -313,13 +344,18 @@ export function readViewingTime(text: string, now: Date): ViewingTime | null {
   else if (/\bevening\b|مساء|nimugoroba/.test(t)) hour = 17;
 
   if (offset == null && hour == null) return null;
+  if (strict && (offset == null || hour == null)) return null;
   if (hour != null && (hour < 7 || hour > 19)) return null;
   const base = new Date(atKigali(today.y, today.m, today.d, 0, 0).getTime() + (offset ?? 0) * DAY_MS);
   const b = kigali(base);
   if (hour == null) return { day: base, needTime: true };
   let at = atKigali(b.y, b.m, b.d, hour, minute);
-  // "at 3" with no day, already past today, means tomorrow; a stated day in the past means next week.
-  if (at.getTime() <= now.getTime()) at = new Date(at.getTime() + (offset == null ? 1 : 7) * DAY_MS);
+  // "at 3" with no day, already past today, means tomorrow; "Monday 10am" said on a Monday afternoon is next Monday. "Today"
+  // or "tonight" with an hour that has gone is asked about, never moved a week on (2026-12-07: a booking landed a week late).
+  if (at.getTime() <= now.getTime()) {
+    if (offset === 0 && !weekday) return strict ? null : { day: base, needTime: true };
+    at = new Date(at.getTime() + (weekday ? 7 : 1) * DAY_MS);
+  }
   return { at };
 }
 

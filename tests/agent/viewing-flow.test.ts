@@ -33,6 +33,7 @@ vi.mock("@/lib/db", () => ({
   db: {
     listingVisit: { findMany: vi.fn(async () => visits), findFirst: vi.fn(async () => null), update: vi.fn(async () => ({})) },
     brokerRequest: { findFirst: vi.fn(async () => yesRow) },
+    listing: { findUnique: vi.fn(async () => ({ location: null })), count: vi.fn(async () => 0) },
     listingBroker: { findFirst: vi.fn(async () => ({ sourceUrl: "https://www.tiktok.com/@kigali.homes/video/1", listing: { id: 7, sourceUrl: null, isPublished: false, code: null, sourceListingId: "tiktok:1", title: "3-bedroom apartment in Rebero" }, broker: brokerRow })) },
     deal: { count: vi.fn(async () => paid) },
     agentTask: { findUnique: vi.fn(async () => ({ locale: "en", shortlist: [{ id: 7, title: "3-bedroom apartment in Rebero" }] })) },

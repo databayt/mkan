@@ -379,6 +379,21 @@ export function isMedia(message: Record<string, unknown> | null | undefined, mes
   return !!message && MEDIA_KINDS.some((k) => k in message);
 }
 
+/**
+ * A WhatsApp location (or live location) as words the line can keep and send on: the map link, then the place's name when it
+ * has one. Null for anything else. A broker's shared location used to be read as a broken link (2026-12).
+ */
+export function locationText(message: Record<string, unknown> | null | undefined): string | null {
+  const m = message as { locationMessage?: Loc; liveLocationMessage?: Loc } | null | undefined;
+  const l = m?.locationMessage ?? m?.liveLocationMessage;
+  const lat = Number(l?.degreesLatitude);
+  const lng = Number(l?.degreesLongitude);
+  if (!l || !Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+  const name = [l.name, l.address].map((s) => s?.replace(/\s+/g, " ").trim()).filter(Boolean).join(", ").slice(0, 80);
+  return `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}${name ? ` (${name})` : ""}`;
+}
+type Loc = { degreesLatitude?: number; degreesLongitude?: number; name?: string; address?: string };
+
 /** The id of the message this one replies to (WhatsApp's "reply"): which of our asks a broker answers. */
 export function quotedId(message: Record<string, unknown> | null | undefined): string | null {
   if (!message) return null;

@@ -44,7 +44,7 @@ import { parseBrokerReply } from "./broker-reply";
 import { homeForRef, homeForShortCode } from "./home-ref";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { isPersonal } from "./personal";
-import { afterViewingFor, openViewingAsk, prepareDealSheet, proposeViewing, readViewingAsk, recordAfterViewing, recordTookIt, tookItFor } from "./deal";
+import { afterViewingFor, lostAnswer, openViewingAsk, prepareDealSheet, proposeViewing, readViewingAsk, recordAfterViewing, recordTookIt, tookItFor } from "./deal";
 import { askTimeMessage, dealLang, readAfterViewing, readViewingTime, viewingLabel } from "./deal-pure";
 import { toLang } from "./language";
 import { notePersonWords } from "./prefer-lang";
@@ -257,6 +257,13 @@ export async function handleTenantWhatsApp(input: {
   // With the conversational driver on, the driver answers it (and offers the viewing); this stays its fallback.
   const driverOn = driverEnabled();
   if (talkOn && !driverOn) return answerTalk();
+
+  // On the way to a booked viewing and lost, or asking where it is: the place and the broker's number at once (deal.ts).
+  const lost = !isFresh(rest) && !readHomeRef(rest) ? await lostAnswer(profile.waPhone, rest, lang).catch(() => null) : null;
+  if (lost) {
+    if (lost.taskId) await stampSeen(lost.taskId, input.msgId, lost.listingId);
+    return { reply: lost.reply, taskId: lost.taskId };
+  }
 
   // An intro's follow-up ("did you see it? 1 / 2 / 3", "did you take it? and 1–5"): the deal's next step,
   // not a pick of home #1 (deal-intro.ts). A new search or a home code still runs as one.

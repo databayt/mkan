@@ -20,6 +20,7 @@
  * The native read goes through `pnpm agent:rw-samples`-style review: change a line here, never at a call site.
  */
 import { isLang, type Lang } from "./language";
+import { waitForPlaceLine } from "./meet-words-pure";
 
 export type PhraseKind =
   | "brokerPending"
@@ -285,6 +286,8 @@ export interface FreeMeet {
   phone?: string | null;
   /** Where to meet (the broker's place, the pin link or the area), already worded. */
   where?: string | null;
+  /** False while only the area is known: the tenant is asked to wait for the place before leaving (meet-words-pure.ts). */
+  exact?: boolean;
 }
 
 const whoFree = (m: FreeMeet): string => [m.broker?.trim(), m.phone?.trim()].filter(Boolean).join(" ");
@@ -296,6 +299,7 @@ const whoFree = (m: FreeMeet): string => [m.broker?.trim(), m.phone?.trim()].fil
 export function freeBookingConfirmed(lang: Lang, m: FreeMeet): string {
   const who = whoFree(m);
   const at = m.where ? ` · ${m.where}` : "";
+  if (m.exact === false) return `${freeBookedPending(lang, m, who, at)} ${waitForPlaceLine(lang)}`;
   switch (lang) {
     case "ar":
       return `تم تأكيد المعاينة: «${m.title}»، ${m.label}${at}. ستلتقي الوسيط${who ? ` ${who}` : ""} هناك. اتصل به إن تأخرت، وأخبرنا هنا إن تغيّر شيء.`;
@@ -307,6 +311,22 @@ export function freeBookingConfirmed(lang: Lang, m: FreeMeet): string {
       return `Ziara imethibitishwa: "${m.title}", ${m.label}${at}. Utakutana na dalali${who ? ` ${who}` : ""} hapo. Mpigie simu ukichelewa, na tuambie hapa kama kuna mabadiliko.`;
     default:
       return `Viewing confirmed: "${m.title}", ${m.label}${at}. You meet the broker${who ? ` ${who}` : ""} there. Call them if you're running late, and tell us here if anything changes.`;
+  }
+}
+
+/** The booking while the exact place is still missing: the time and the broker, and (added by the caller) the wait for the place. */
+function freeBookedPending(lang: Lang, m: FreeMeet, who: string, at: string): string {
+  switch (lang) {
+    case "ar":
+      return `تم حجز المعاينة: «${m.title}»، ${m.label}${at}.${who ? ` الوسيط: ${who}.` : ""}`;
+    case "rw":
+      return `Gusura byanditswe: "${m.title}", ${m.label}${at}.${who ? ` Komisiyoneri: ${who}.` : ""}`;
+    case "fr":
+      return `Visite réservée : « ${m.title} », ${m.label}${at}.${who ? ` Le courtier : ${who}.` : ""}`;
+    case "sw":
+      return `Ziara imewekwa: "${m.title}", ${m.label}${at}.${who ? ` Dalali: ${who}.` : ""}`;
+    default:
+      return `Viewing booked: "${m.title}", ${m.label}${at}.${who ? ` The broker: ${who}.` : ""}`;
   }
 }
 

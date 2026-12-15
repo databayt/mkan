@@ -571,9 +571,17 @@ export async function applyAnswer(listingId: number, answer: Answer, brokerPhone
     // "Taken" closes the earlier "available" answers too: the home is gone (2026-11-06).
     await db.brokerRequest.updateMany({ where: { listingId, status: answer === "RENTED" ? { in: ["PENDING", "AVAILABLE"] } : "PENDING" }, data: { status: answer } });
   }
+  // Viewings still ahead on a home that is now taken: their tenants hear it however old the chat is.
+  const ahead = answer === "RENTED" ? await db.listingVisit.findMany({ where: { listingId, outcome: "Scheduled", taskId: { not: null }, scheduledFor: { gte: new Date() } }, select: { id: true, taskId: true } }) : [];
+  const booked = ahead.flatMap((v) => (v.taskId ? [v.taskId] : []));
   const rows = await db.agentTask.findMany({
     // RUNNING too: an answer that lands mid-turn is written into the chat, and the turn keeps it (run.ts).
-    where: { status: { in: ["WAITING", "DONE", "RUNNING"] }, updatedAt: { gte: new Date(Date.now() - 7 * 86_400_000) }, brokerRequests: { some: { listingId } } },
+    where: {
+      OR: [
+        { status: { in: ["WAITING", "DONE", "RUNNING"] }, updatedAt: { gte: new Date(Date.now() - 7 * 86_400_000) }, brokerRequests: { some: { listingId } } },
+        ...(booked.length ? [{ id: { in: booked } }] : []),
+      ],
+    },
     select: {
       id: true, shortlist: true, locale: true, messages: true,
       // A web tenant who left a number beside "Ask the broker" hears the answer there too (2026-11-08).
@@ -618,6 +626,13 @@ export async function applyAnswer(listingId: number, answer: Answer, brokerPhone
     if (!introduced) await tellViewingRep(tasks, listingId, number);
   }
   if (answer === "RENTED") {
+    // A viewing still ahead on this home will not happen: it is cancelled and its queued reminder dropped, so nobody sets
+    // off for it or is asked how it went (K7409, 2026-12-14). The tenant hears "taken" above, once.
+    for (const v of ahead) {
+      await db.listingVisit.update({ where: { id: v.id }, data: { outcome: "Cancelled" } }).catch(() => {});
+      await db.deal.updateMany({ where: { visitId: v.id, status: "VIEWING_BOOKED" }, data: { status: "LOST", notes: "the broker said the home was taken after the viewing was booked" } }).catch(() => {});
+      await db.outboundMessage.updateMany({ where: { status: "QUEUED", label: { startsWith: "tenant-reminder-", endsWith: `:v${v.id}` } }, data: { status: "SKIPPED", error: "the home was taken" } }).catch(() => {});
+    }
     const { withdrawPickDecision } = await import("./pick-time");
     await Promise.all(found.map((t) => withdrawPickDecision(t.id, listingId, "the broker said the home is taken").catch(() => false)));
   }

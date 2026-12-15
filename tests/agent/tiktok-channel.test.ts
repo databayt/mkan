@@ -84,7 +84,7 @@ describe("the follow-up choke point: sendMessages", () => {
     vi.stubEnv("MKAN_WA_OUTBOX", "1");
   });
   async function load() {
-    vi.doMock("@/lib/db", () => ({ db: { outboundMessage: { createMany } } }));
+    vi.doMock("@/lib/db", () => ({ db: { outboundMessage: { createMany, findMany: vi.fn(async () => []) } } }));
     vi.doMock("@/components/agent/tiktok-channel", () => ({ queueTikTok }));
     vi.doMock("@/components/agent/wa-outbox", () => ({ kickOutbox: vi.fn() }));
     return import("@/components/agent/whatsapp");

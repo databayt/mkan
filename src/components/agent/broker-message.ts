@@ -365,9 +365,10 @@ const say = (lang: string | null | undefined, seed: string, w: Words) => pickPhr
 /** The broker said it is available: Mkan comes back with the viewing. */
 export function availableAckMessage(seed: string, lang?: string | null): string {
   return say(lang, seed, {
-    EN: ["Great, thank you. We'll come back to you to set up the viewing.", "Thanks! We'll get back to you with a time for the viewing.", "Perfect, thank you. We'll be in touch about the viewing."],
-    FR: ["Parfait, merci. Nous revenons vers vous pour organiser la visite.", "Merci ! Nous vous proposons très vite un horaire pour la visite."],
-    RW: ["Murakoze cyane. Turabagarukira kugira ngo dutegure gusura.", "Murakoze! Turabandikira tubabwire igihe cyo gusura."],
+    // Never "we'll come back to you with a time": the tenant may choose another home, and brokers were left waiting (2026-12).
+    EN: ["Great, thank you. We're telling the tenant now, and we'll write to you if they choose a viewing time.", "Thanks! We're passing it on to the tenant. If they want a viewing, we'll send you the time."],
+    FR: ["Parfait, merci. Nous prévenons le locataire et nous vous écrivons s'il choisit un horaire."],
+    RW: ["Murakoze cyane. Turabibwira umukiriya ubu, nahitamo igihe turabandikira."],
   });
 }
 
@@ -434,6 +435,38 @@ export function priceNotedMessage(seed: string, lang: string | null | undefined,
     FR: askFree ? ["Noté, merci. Est-elle toujours disponible ?"] : ["Noté, merci."],
     RW: askFree ? ["Twabyanditse, murakoze. Iracyahari?"] : ["Twabyanditse, murakoze."],
   });
+}
+
+/**
+ * A broker who is paid to show homes ("We charge 10k to show", "I don't show for free"): their time has a price, and the
+ * tenant is told it before they come (databayt/mkan#150). `fee` null: it is asked, once.
+ */
+export function visitFeeMessage(seed: string, lang: string | null | undefined, fee: number | null, askFree: boolean): string {
+  const k = fee != null ? shortRwf(fee) : null;
+  const free = askFree ? { EN: " Is the home still free?", FR: " Le logement est-il toujours libre ?", RW: " Ese inzu iracyahari?" } : { EN: "", FR: "", RW: "" };
+  return say(lang, seed, {
+    EN: [k ? `Understood, ${k} for the visit. We'll tell the tenant before they come.${free.EN}` : `Understood, your time has a price. How much is the visit? We'll tell the tenant before they come.${free.EN}`],
+    FR: [k ? `Compris, ${k} pour la visite. Nous le dirons au locataire avant sa venue.${free.FR}` : `Compris, votre temps a un prix. Combien coûte la visite ? Nous le dirons au locataire avant sa venue.${free.FR}`],
+    RW: [k ? `Turabyumvise, ${k} yo gusura. Tuzabibwira umukiriya mbere y'uko aza.${free.RW}` : `Turabyumvise. Gusura ni angahe? Tuzabibwira umukiriya mbere y'uko aza.${free.RW}`],
+  });
+}
+
+/** They have nothing like it: thanked, and nothing else is asked of them. */
+export function hasNoneMessage(seed: string, lang?: string | null): string {
+  return say(lang, seed, {
+    EN: ["Thank you for telling us. Have a good day!", "Okay, thank you for answering."],
+    FR: ["Merci de nous avoir répondu. Bonne journée !"],
+    RW: ["Murakoze kudusubiza. Mugire umunsi mwiza!"],
+  });
+}
+
+/** "Budget?" when the tenant has named none: said plainly, with the home's own rent they asked about. */
+export function noBudgetYetLine(lang: string | null | undefined, rent: number | null): string {
+  const k = rent ? shortRwf(rent) : null;
+  const l = langOf(lang);
+  if (l === "FR") return `Le locataire n'a pas encore donné de budget${k ? ` ; il demande votre logement à ${k}` : ""}.`;
+  if (l === "RW") return `Umukiriya ntaratubwira amafaranga afite${k ? `; yabajije iyi nzu yanyu ya ${k}` : ""}.`;
+  return `The tenant hasn't named a budget yet${k ? `; they asked about your home at ${k}` : ""}.`;
 }
 
 /** Nothing the line can place: one short question, never a wall. */

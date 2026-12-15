@@ -1,6 +1,7 @@
 /**
- * The money path, end to end, on the production database — before the first
- * real deal, and after any change to it:
+ * The money path, end to end, on a COPY of the database (a Neon branch) — never production: on 2026-12-15 a kept run left
+ * 10,000 RWF of made-up income and a made-up 5-star rating on /monetize, and three "did they sign?" messages were queued to
+ * a real broker about the test tenant (databayt/mkan#150). It refuses to start without MKAN_E2E_DATABASE_URL:
  *
  *   pnpm deal:e2e            run every step, then delete every row it made
  *   pnpm deal:e2e --keep     leave the rows (and the listing/broker changes) for debugging
@@ -36,6 +37,21 @@ import { config } from "dotenv";
 config({ override: true, quiet: true } as never);
 
 import { randomBytes, createHash } from "node:crypto";
+
+const hostOf = (url: string | undefined) => {
+  try {
+    return new URL(url ?? "").hostname.replace("-pooler", "");
+  } catch {
+    return "";
+  }
+};
+const e2eUrl = process.env.MKAN_E2E_DATABASE_URL;
+if (!hostOf(e2eUrl) || [process.env.DATABASE_URL, process.env.DIRECT_URL].some((u) => hostOf(u) === hostOf(e2eUrl))) {
+  console.error("deal:e2e runs on a copy only: make a Neon branch and pass its URL as MKAN_E2E_DATABASE_URL (it must not be the production host).");
+  process.exit(2);
+}
+process.env.DATABASE_URL = e2eUrl;
+process.env.DIRECT_URL = e2eUrl;
 
 // ── the locks, before any src module reads env ──────────────────────────────
 process.env.MKAN_WA_OUTBOX = "0";

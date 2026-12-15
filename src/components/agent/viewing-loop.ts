@@ -65,12 +65,13 @@ import { freeBookedReply, freeCounterToTenant, freeTimeAlt } from "./phrasebook-
 import { shareLabel, viewingLabel, viewingProposedMessage, type DealLang } from "./deal-pure";
 import { termsAskKey, type TermsAsk } from "./deal-intro";
 import { toLang, type Lang } from "./language";
+import { homeSpot, saveHomeSpot } from "./home-spot";
+import { mapLinkIn, placeIn } from "./meet-words-pure";
 import { tenantNotice } from "./notice";
 import type { ShortlistItem } from "./types";
 import {
   brokerCannotMessage,
   checkingHomeFirstMessage,
-  meetingSpot,
   nextBrokerFor,
   nextSlot,
   noBrokerMessage,
@@ -82,7 +83,6 @@ import {
   freshYes,
   liveMarks,
   type FallbackWhy,
-  type PlaceFacts,
   REP_OFF_PREFIX,
   repGapMs,
   readBrokerViewingReply,
@@ -152,16 +152,6 @@ async function repBusy(at: Date, taskId: string, listingId: number): Promise<Dat
     select: { scheduledFor: true, taskId: true, listingId: true },
   });
   return rows.filter((v) => !(v.taskId === taskId && v.listingId === listingId)).map((v) => v.scheduledFor);
-}
-
-/** The home's pin and area, for "where to meet". Never throws: no place is just no place. */
-async function placeOf(listingId: number): Promise<PlaceFacts> {
-  try {
-    const home = await db.listing.findUnique({ where: { id: listingId }, select: { location: { select: { latitude: true, longitude: true, neighbourhood: true, sector: true } } } });
-    return home?.location ?? null;
-  } catch {
-    return null;
-  }
 }
 
 /** What the line needs to write to one broker of a home: where, how, in what language, and what Mkan has agreed with them. */
@@ -437,10 +427,9 @@ async function tenantNameOf(taskId: string, listingId: number): Promise<string |
 
 /** Mkan's person hears of the booking, and the broker's confirmation is written (with Mkan's terms when none are agreed). */
 async function afterBooked(ask: ViewingTimeAsk, at: Date, brokerPhone: string, place: string | null, visitId: number): Promise<string> {
-  const [broker, loc] = await Promise.all([brokerFor(ask.listingId, brokerPhone), placeOf(ask.listingId)]);
+  const [broker, spot] = await Promise.all([brokerFor(ask.listingId, brokerPhone), homeSpot(ask.listingId, place)]);
   const rep = viewingRep();
   const title = broker?.title ?? (await titleIn(ask.taskId, ask.listingId));
-  const spot = meetingSpot(place, loc, "en");
   const repPhone = process.env.MKAN_REP_WHATSAPP?.trim();
   const free = viewingMode() === "free";
   if (repPhone) {
@@ -644,16 +633,28 @@ export async function acceptOffered(ask: ViewingAsk, tenant: string, lang: Lang,
  * person. True when a place was noted (the caller still reads the message for anything else it says).
  */
 export async function noteMeetingPlace(brokerId: string, text: string, at: Date): Promise<number | null> {
-  const t = text.trim();
-  if (t.length < 6 || t.length > 160 || !/\b(?:at|near|in front of|behind|next to|opposite|kuri|hafi ya|imbere ya|devant|pr[èe]s de)\b/i.test(t)) return null;
+  const place = placeIn(text);
+  if (!place) return null;
   const visit = await db.listingVisit.findFirst({
-    where: { brokerId, outcome: "Scheduled", meetingPoint: null, scheduledFor: { gte: at }, createdAt: { gte: new Date(at.getTime() - VIEWING_ASK_TTL_MS) } },
+    // A map link replaces an older word; words alone only fill an empty place.
+    where: { brokerId, outcome: "Scheduled", ...(mapLinkIn(place) ? {} : { meetingPoint: null }), scheduledFor: { gte: new Date(at.getTime() - 3 * 3_600_000) }, createdAt: { gte: new Date(at.getTime() - VIEWING_ASK_TTL_MS) } },
     orderBy: { createdAt: "desc" },
     select: { id: true, listingId: true, contactPhone: true, taskId: true, scheduledFor: true, listing: { select: { title: true } } },
   });
-  if (!visit) return null;
-  const place = t.replace(/^[\s,.!]*(?:yes|ok(?:ay)?|sure|yego|sawa|oui)\b[\s,.!]*/i, "").slice(0, 120);
+  if (!visit) {
+    // No viewing stands, but Mkan asked this broker where a home is: the place is kept for the next one.
+    const asked = await db.outboundMessage.findFirst({
+      where: { brokerId, status: "SENT", listingId: { not: null }, label: { contains: "ask-place:" }, sentAt: { lte: at, gte: new Date(at.getTime() - 3 * 86_400_000) } },
+      orderBy: { sentAt: "desc" },
+      select: { listingId: true },
+    });
+    if (!asked?.listingId) return null;
+    await saveHomeSpot(asked.listingId, place, at);
+    await postSlackCard(`📍 The broker sent where K${asked.listingId} is: ${place}\nNo viewing is booked on it now; the next one uses this place.`).catch(() => {});
+    return asked.listingId;
+  }
   await db.listingVisit.update({ where: { id: visit.id }, data: { meetingPoint: place } });
+  await saveHomeSpot(visit.listingId, place, at).catch(() => {});
   const task = visit.taskId ? await db.agentTask.findUnique({ where: { id: visit.taskId }, select: { locale: true } }).catch(() => null) : null;
   const lang = langOf(task?.locale);
   const title = scrubTitle(visit.listing.title) || `K${visit.listingId}`;

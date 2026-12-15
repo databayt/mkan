@@ -20,7 +20,7 @@ let yesRow: { brokerUserId: string; broker: { phoneNumber: string | null } } | n
 let brokerRow = { id: "b1", name: "Kigali Homes", contactName: "Eric", preferredLanguage: "EN" as string | null, sharePct: null as number | null, shareFlatRwf: null as number | null, optOut: false, relationship: "ACTIVE" };
 let visits: { scheduledFor: Date; taskId: string | null; listingId: number }[] = [];
 let waiting: { taskId: string; listingId: number }[] = [];
-let location: { latitude: number; longitude: number; neighbourhood: string | null; sector: string | null } | null = { latitude: -1.935, longitude: 30.127, neighbourhood: null, sector: "gasabo/kimironko" };
+let location: { latitude: number; longitude: number; neighbourhood: string | null; sector: string | null } | null = { latitude: -1.935214, longitude: 30.127386, neighbourhood: null, sector: "gasabo/kimironko" };
 let paid = 0;
 
 vi.mock("@/lib/db", () => ({
@@ -28,7 +28,7 @@ vi.mock("@/lib/db", () => ({
     listingVisit: { findMany: vi.fn(async () => visits), findFirst: vi.fn(async () => null), update: vi.fn(async () => ({})) },
     brokerRequest: { findFirst: vi.fn(async () => yesRow), findMany: vi.fn(async () => waiting) },
     listingBroker: { findFirst: vi.fn(async () => ({ sourceUrl: "https://www.tiktok.com/@kigali.homes/video/1", listing: { id: 7, sourceUrl: null, isPublished: false, code: null, sourceListingId: "tiktok:1", title: "3-bedroom apartment in Rebero" }, broker: brokerRow })) },
-    listing: { findUnique: vi.fn(async () => ({ location })) },
+    listing: { findUnique: vi.fn(async () => ({ location })), count: vi.fn(async () => 0) },
     deal: { count: vi.fn(async () => paid) },
     agentTask: { findUnique: vi.fn(async () => ({ locale: "en", shortlist: [{ id: 7, title: "3-bedroom apartment in Rebero" }], profile: { waPhone: "+250720000019" } })) },
     broker: { findFirst: vi.fn(async () => brokerRow) },
@@ -91,7 +91,7 @@ beforeEach(() => {
   brokerRow = { ...brokerRow, preferredLanguage: "EN", sharePct: null, optOut: false, relationship: "ACTIVE" };
   visits = [];
   waiting = [];
-  location = { latitude: -1.935, longitude: 30.127, neighbourhood: null, sector: "gasabo/kimironko" };
+  location = { latitude: -1.935214, longitude: 30.127386, neighbourhood: null, sector: "gasabo/kimironko" };
   paid = 0;
   delete process.env.MKAN_VIEWING_AUTO;
   delete process.env.MKAN_REP_WHATSAPP;
@@ -187,7 +187,7 @@ describe("the broker answers a time on the table", () => {
     const r = await broker("1");
     expect(r).toMatchObject({ outcome: "booked", visitId: 18, dealId: "d1" });
     expect(bookViewing.mock.calls[0]![0]).toMatchObject({ taskId: "t1", listingId: 7, at, place: null, share: { none: true } });
-    expect(r!.reply).toMatch(/^Confirmed, thank you: Tue 17 Nov, 10:00\. Osman from Mkan will be there with the tenant\. We'll come to the home's pin: 📍 https:\/\/maps\.google\.com\/\?q=-1\.935000,30\.127000/);
+    expect(r!.reply).toMatch(/^Confirmed, thank you: Tue 17 Nov, 10:00\. Osman from Mkan will be there with the tenant\. We'll come to the home's pin: 📍 https:\/\/maps\.google\.com\/\?q=-1\.935214,30\.127386/);
     expect(r!.reply).toMatch(/Tell us if another spot is better/);
   });
 
