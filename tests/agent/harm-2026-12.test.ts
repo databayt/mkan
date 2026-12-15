@@ -80,7 +80,7 @@ describe("the meeting place", () => {
     expect(viewingBookedFreeBrokerMessage({ ...v, spot: { kind: "area", text: "Gikondo" } })).toMatch(/send the house's location/);
     expect(viewingBookedFreeBrokerMessage({ ...v, spot: { kind: "place", text: "near Simba" } })).not.toMatch(/send the house's location/);
   });
-  it.each(["I can't find the house", "We're not reaching since 2 pm", "The house is very far", "Share address", "Where is it exactly?", "nabuze inzu", "je ne trouve pas la maison"])("'%s' is a lost tenant", (t) => expect(saysLost(t)).toBe(true));
+  it.each(["I can't find the house", "We're not reaching since 2 pm", "The house is very far", "Share address", "What’s the name of the place?", "Where is it exactly?", "nabuze inzu", "je ne trouve pas la maison"])("'%s' is a lost tenant", (t) => expect(saysLost(t)).toBe(true));
   it.each(["Yes thanks", "Is it furnished?", "Can't find a cheaper one?", "Tomorrow 10am"])("'%s' is not", (t) => expect(saysLost(t)).toBe(false));
   it("a lost tenant gets the broker's number and never a distance", () => {
     for (const l of LANGS) {
