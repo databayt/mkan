@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildAskBoard, type AskChat, type AskHome, type AskSignal } from "@/lib/monetize/viewing-asks-pure";
+import { buildAskBoard, type AskChat, type AskHome, type AskSignal, type LineSend } from "@/lib/monetize/viewing-asks-pure";
 
 const NOW = new Date("2026-11-20T10:00:00Z");
 const chat = (over: Partial<AskChat> = {}): AskChat => ({ person: "250700000012", real: true, phone: "+250700000012", lang: "en", stopped: false, ...over });
@@ -68,13 +68,16 @@ describe("the viewing asks on /monetize", () => {
   });
 
   it("names where each yes stopped", () => {
-    const stop = (s: Partial<AskSignal>, h: Partial<AskHome> = {}, held?: { homes: Set<number>; phones: Set<string> }) =>
-      buildAskBoard([sig(s)], chats({ a: chat() }), [home(h)], NOW, held).open[0]!.stop;
+    const stop = (s: Partial<AskSignal>, h: Partial<AskHome> = {}, sends: LineSend[] = []) => buildAskBoard([sig(s)], chats({ a: chat() }), [home(h)], NOW, sends).open[0]!.stop;
+    const send = (over: Partial<LineSend>): LineSend => ({ listingId: 6619, to: null, at: "2026-11-19T10:00:00Z", sent: false, ...over });
     const noTime = { source: "broker-yes" as const, time: null, by: undefined };
     expect(stop(noTime, { broker: "AVAILABLE" })).toBe("noTime");
-    expect(stop(noTime, { broker: "AVAILABLE" }, { homes: new Set(), phones: new Set(["250700000012"]) })).toBe("held");
+    expect(stop(noTime, { broker: "AVAILABLE" }, [send({ to: "250700000012" })])).toBe("held");
+    // A skipped sheet about another home says nothing about this one.
+    expect(stop(noTime, { broker: "AVAILABLE" }, [send({ to: "250700000012", listingId: 6668 })])).toBe("noTime");
     expect(stop({}, { broker: "AVAILABLE" })).toBe("brokerUnconfirmed");
-    expect(stop({}, { broker: "AVAILABLE" }, { homes: new Set([6619]), phones: new Set() })).toBe("held");
+    expect(stop({}, { broker: "AVAILABLE" }, [send({})])).toBe("held");
+    expect(stop({}, { broker: "AVAILABLE" }, [send({}), send({ at: "2026-11-19T12:00:00Z", sent: true })])).toBe("brokerUnconfirmed");
     expect(stop({ time: "2026-11-19T08:00:00Z" }, { broker: "AVAILABLE" })).toBe("timePassed");
     expect(stop({ source: "decision" })).toBe("undecided");
     expect(stop({}, { broker: "RENTED" })).toBe("homeTaken");

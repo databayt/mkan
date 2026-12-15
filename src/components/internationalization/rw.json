@@ -7037,7 +7037,7 @@
         "gone": "Ntibibarwa, ibiganiro bitakiriho (igerageza): {n} ({homes})",
         "stoppedAt": "Byahagaze kuri: {step}",
         "stop": {
-          "noTime": "nta gihe cyasabwe",
+          "noTime": "nta munsi cyangwa isaha biratangwa",
           "tenantSilent": "umukiriya ntarasubiza",
           "brokerUnconfirmed": "komisiyoneri ntaremeza igihe",
           "undecided": "bitegereje icyemezo cyawe",

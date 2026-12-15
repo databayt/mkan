@@ -7129,7 +7129,7 @@
         "gone": "Left out, chats that no longer exist (test runs): {n} ({homes})",
         "stoppedAt": "Stopped at: {step}",
         "stop": {
-          "noTime": "no time asked",
+          "noTime": "no day or time yet",
           "tenantSilent": "tenant has not answered",
           "brokerUnconfirmed": "broker has not confirmed the time",
           "undecided": "waiting for your decision",

@@ -90,15 +90,24 @@ function draftFor(next: AskNext, lang: FollowUpLang, ref: string, time: string |
   return null;
 }
 
-/** Messages the line queued and never sent (viewing-asks.ts): a broker's time ask by home, a tenant's deal sheet by number. */
-export interface HeldSends {
-  homes: ReadonlySet<number>;
-  phones: ReadonlySet<string>;
+/** One message the line queued about a home and a time: a time ask to its broker (`to` null) or a deal sheet to a tenant (their digits). */
+export interface LineSend {
+  listingId: number;
+  to: string | null;
+  at: string;
+  sent: boolean;
 }
 
-const NOTHING_HELD: HeldSends = { homes: new Set(), phones: new Set() };
+/** A queued message goes stale unsent after this long (outbox-pure STALE_HOURS): the window in which an ask's sends fall. */
+const SEND_WINDOW_MS = 18 * 3_600_000;
 
-export function buildAskBoard(signals: AskSignal[], chats: ReadonlyMap<string, AskChat>, homes: AskHome[], now = new Date(), held: HeldSends = NOTHING_HELD): AskBoard {
+/** Messages about this ask were queued and not one of them left. */
+function neverLeft(sends: LineSend[], listingId: number, to: string | null, from: number, until: number): boolean {
+  const mine = sends.filter((m) => m.listingId === listingId && m.to === to && Date.parse(m.at) >= from && Date.parse(m.at) <= until);
+  return mine.length > 0 && !mine.some((m) => m.sent);
+}
+
+export function buildAskBoard(signals: AskSignal[], chats: ReadonlyMap<string, AskChat>, homes: AskHome[], now = new Date(), sends: LineSend[] = []): AskBoard {
   const groups = new Map<string, AskSignal[]>();
   for (const s of signals) {
     const person = chats.get(s.taskId)?.person ?? s.taskId;
@@ -140,10 +149,14 @@ export function buildAskBoard(signals: AskSignal[], chats: ReadonlyMap<string, A
     else next = "freeCheck";
     const since = list.reduce((a, s) => (Date.parse(s.heardAt) < Date.parse(a) ? s.heardAt : a), latest.heardAt);
     if (now.getTime() - Date.parse(latest.heardAt) > ASK_WINDOW_MS) continue;
+    // A tenant's time whose asks to the broker never left, or no time and a sheet that never reached them.
+    const heard = list.filter((s) => s.time && s.by === "tenant").map((s) => Date.parse(s.heardAt));
+    const unasked = heard.length > 0 && neverLeft(sends, listingId, null, Math.min(...heard) - 60_000, Math.max(...heard) + SEND_WINDOW_MS);
+    const unsheeted = !!chat.phone && neverLeft(sends, listingId, chat.phone.replace(/\D/g, ""), 0, now.getTime());
     let stop: AskStop;
     if (broker === "RENTED") stop = "homeTaken";
     else if (list.some((s) => s.source === "decision") && !passed) stop = "undecided";
-    else if ((pick?.by === "tenant" && !countered && held.homes.has(listingId)) || (!time && !!chat.phone && held.phones.has(chat.phone.replace(/\D/g, "")))) stop = "held";
+    else if ((pick?.by === "tenant" && !countered && unasked) || (!time && unsheeted)) stop = "held";
     else if (!time) stop = "noTime";
     else if (countered || pick?.by !== "tenant") stop = "tenantSilent";
     else stop = passed ? "timePassed" : "brokerUnconfirmed";

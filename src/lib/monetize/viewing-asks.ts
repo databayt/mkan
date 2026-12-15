@@ -7,14 +7,14 @@ import { db } from "@/lib/db";
 
 import { ALERT_LABEL } from "../../../scripts/wa/outbox-pure";
 import { REAL_PERSON } from "./team";
-import { ASK_WINDOW_MS, buildAskBoard, type AskBoard, type AskChat, type AskHome, type AskSignal } from "./viewing-asks-pure";
+import { ASK_WINDOW_MS, buildAskBoard, type AskBoard, type AskChat, type AskHome, type AskSignal, type LineSend } from "./viewing-asks-pure";
 import { followUpLang } from "./viewing-followup";
 
 const iso = (v: unknown): string | null => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null);
 const digits = (p: string) => p.replace(/\D/g, "");
 const TIME_PREFIX = viewingTimeKey("");
-/** viewing-loop.ts brokerLabel("ask", id). */
-const TIME_ASK_LABEL = "auto-viewing-ask:";
+/** viewing-loop.ts brokerLabel: the lines that put a time to the broker, the first ask and its chase. */
+const TIME_ASK_LABELS = ["auto-viewing-ask:", "auto-viewing-chase:"];
 
 /** Reads only, for an admin (page.tsx): the rows carry phone numbers and are never cached. */
 export async function loadViewingAsks(now = new Date()): Promise<AskBoard> {
@@ -31,9 +31,8 @@ export async function loadViewingAsks(now = new Date()): Promise<AskBoard> {
       select: { taskId: true, listingId: true, respondedAt: true, createdAt: true },
     }),
     db.outboundMessage.findMany({
-      where: { createdAt: { gte: from }, OR: [{ label: ALERT_LABEL.dealSheet }, { label: { startsWith: TIME_ASK_LABEL } }] },
-      orderBy: { createdAt: "asc" },
-      select: { to: true, label: true, status: true },
+      where: { createdAt: { gte: from }, OR: [{ label: ALERT_LABEL.dealSheet }, ...TIME_ASK_LABELS.map((l) => ({ label: { startsWith: l } }))] },
+      select: { to: true, label: true, body: true, status: true, createdAt: true },
     }),
   ]);
   const signals: AskSignal[] = [];
@@ -105,12 +104,11 @@ export async function loadViewingAsks(now = new Date()): Promise<AskBoard> {
   // Oldest first, so the newest broker answer for a chat and home is the one kept.
   for (const r of requests) home(r.taskId!, r.listingId).broker = r.status;
   for (const v of visits) home(v.taskId!, v.listingId).booked = true;
-  // Oldest first: the newest send per home (time ask) or number (sheet) decides whether it ever left.
-  const last = new Map<string, boolean>();
-  for (const m of sends) last.set(m.label?.startsWith(TIME_ASK_LABEL) ? `h:${m.label.slice(TIME_ASK_LABEL.length)}` : `p:${digits(m.to)}`, m.status === "SKIPPED" || m.status === "FAILED");
-  const unsent = [...last].filter(([, never]) => never).map(([k]) => k);
-  return buildAskBoard(signals, chats, [...homes.values()], now, {
-    homes: new Set(unsent.filter((k) => k.startsWith("h:")).map((k) => Number(k.slice(2)))),
-    phones: new Set(unsent.filter((k) => k.startsWith("p:")).map((k) => k.slice(2))),
+  // A time ask names its home in the label ("auto-viewing-ask:7266"), a deal sheet in its words ("(K7266)").
+  const lineSends: LineSend[] = sends.flatMap((m) => {
+    const sheet = m.label === ALERT_LABEL.dealSheet;
+    const id = Number(sheet ? m.body.match(/\(K(\d+)\)/)?.[1] : m.label?.split(":")[1]);
+    return id ? [{ listingId: id, to: sheet ? digits(m.to) : null, at: m.createdAt.toISOString(), sent: m.status === "SENT" || m.status === "QUEUED" }] : [];
   });
+  return buildAskBoard(signals, chats, [...homes.values()], now, lineSends);
 }
