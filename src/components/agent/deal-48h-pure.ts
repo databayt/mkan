@@ -54,8 +54,12 @@ export function plan48h(i: {
   return { do: "none", why: i.nudged ? "done" : "too-early" };
 }
 
-/** A home its broker called taken before the viewing's time: no reminder and no "how did it go?" for it. */
-export const takenBeforeViewing = (lostAt: Date | null | undefined, scheduledFor: Date): boolean => !!lostAt && lostAt.getTime() < scheduledFor.getTime();
+/**
+ * A home called taken after its viewing was booked and before the viewing's time: no reminder and no "how did it
+ * go?" for it. A loss on record from before the booking is an old one the booking overrode.
+ */
+export const takenBeforeViewing = (lostAt: Date | null | undefined, bookedAt: Date, scheduledFor: Date): boolean =>
+  !!lostAt && lostAt.getTime() > bookedAt.getTime() && lostAt.getTime() < scheduledFor.getTime();
 
 /** A BrokerRequest, as far as the 48-hour sweep reads it. */
 export type AskRow = {

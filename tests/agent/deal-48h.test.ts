@@ -101,9 +101,10 @@ describe("the nudge with times", () => {
 
 describe("a home taken before its viewing", () => {
   it("stops the reminders, but not after a viewing that happened", () => {
-    expect(takenBeforeViewing(at(1), at(3))).toBe(true);
-    expect(takenBeforeViewing(at(5), at(3))).toBe(false);
-    expect(takenBeforeViewing(null, at(3))).toBe(false);
+    expect(takenBeforeViewing(at(1), t0, at(3))).toBe(true);
+    expect(takenBeforeViewing(at(5), t0, at(3))).toBe(false);
+    expect(takenBeforeViewing(at(-24), t0, at(3))).toBe(false);
+    expect(takenBeforeViewing(null, t0, at(3))).toBe(false);
   });
 });
 
