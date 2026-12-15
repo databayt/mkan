@@ -37,6 +37,7 @@ import {
 import { relaxations, type Relaxed } from "./relax";
 import { searchKigali, toShortlist } from "./search";
 import { openDemand } from "./demand";
+import { agencyScope } from "./agency";
 import { canSpend } from "./claude";
 import { checkTarget, followUpKind, underHomes } from "./follow-up";
 import { askedBudget, asksForMore, asksToCheck } from "./whatsapp-format";
@@ -285,6 +286,9 @@ async function turn(taskId: string, gate: Gate, onShown: () => void): Promise<vo
   });
   if (!task) return;
   const messages = (task.messages as unknown as AgentMessage[]) ?? [];
+  // An agency chat (agency.ts) reads that broker's own homes only.
+  const agency = await agencyScope(messages);
+  const only = agency ? { onlyIds: [...agency.ids] } : {};
   const trace = new Trace(task.id, task.events[0]?.seq ?? 0, gate);
   const lang = task.locale as Locale;
   const now = () => new Date().toISOString();
@@ -493,7 +497,7 @@ async function turn(taskId: string, gate: Gate, onShown: () => void): Promise<vo
     // 2. Search mkan — the bookkeeping writes ride alongside the query.
     const [searchId, { candidates }] = await Promise.all([
       trace.start("search_done"),
-      searchKigali(query, { excludeIds }),
+      searchKigali(query, { excludeIds, ...only }),
       understood,
       db.agentTask.update({ where: { id: task.id }, data: { requirements: json(requirements) } }),
     ]);
@@ -524,11 +528,11 @@ async function turn(taskId: string, gate: Gate, onShown: () => void): Promise<vo
         trace.start("relaxed"),
         attempts.length === 0
           ? Promise.resolve([])
-          : searchKigali(widest.requirements, { take: WIDE_POOL, excludeIds }).then(async (pool) =>
+          : searchKigali(widest.requirements, { take: WIDE_POOL, excludeIds, ...only }).then(async (pool) =>
               pool.truncated
                 ? Promise.all(
                     attempts.map(async (attempt) => {
-                      const found = await searchKigali(attempt.requirements, { excludeIds });
+                      const found = await searchKigali(attempt.requirements, { excludeIds, ...only });
                       return { attempt, ranked: rankCandidates(found.candidates, attempt.requirements) };
                     }),
                   )

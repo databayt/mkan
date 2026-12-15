@@ -78,7 +78,7 @@ async function main() {
     return { agentTask: taskIds.length, agentEvent: events, outboundMessage: outbound, waState, tenantRequest: requests, brokerRequest: brokerReq, deal: deals, listingVisit: visits, crmOp: crmOps, crmLink: crmLinks, dailyNote: notes };
   };
   let countsBefore: Awaited<ReturnType<typeof scopeCounts>> | null = null;
-  const made = { visits: [] as number[], deals: [] as string[], webTasks: [] as string[], webProfiles: [] as string[], requests: [] as string[] };
+  const made = { visits: [] as number[], deals: [] as string[], webTasks: [] as string[], webProfiles: [] as string[], requests: [] as string[], agencyUser: null as string | null, agencyBroker: null as string | null, agencySwitch: undefined as { value: unknown } | null | undefined };
   let listingBefore: { id: number; lostAt: Date | null; lostReason: string | null; lastAvailabilityConfirmedAt: Date | null } | null = null;
   try {
     if (!check((await testPhones()).has(TEST_DIGITS), "the test number is on the team list")) return;
@@ -263,7 +263,7 @@ async function main() {
       const r = await door(word);
       const reply = r.reply ?? "";
       const nothing = /nothing (?:has been )?posted|nta zamu|لم يُنشر|no (?:new )?(?:homes|posts)/i.test(reply);
-      const list = /(?:^|\n)\s*\*?1\./.test(reply) && /\/(?:en|ar|rw)\/today\b/.test(reply);
+      const list = (/(?:^|\n)\s*\*?1\./.test(reply) || /posted today on mkan'?s tiktok/i.test(reply)) && /\/(?:en|ar|rw)\/today\b/.test(reply);
       check(!!reply && (list || nothing), `"${word}" lists the day's homes ending on /today, or says nothing is posted`, [reply.split("\n")[0], ...reply.split("\n").slice(-1)].join(" … ").slice(0, 140) || (r.why ?? ""));
       if (!nothing) {
         const shown = await firstShown(r.taskId);
@@ -280,6 +280,76 @@ async function main() {
     check(!looksLikeToday, '"new" alone is not the today list', (fresh.reply ?? fresh.why ?? "no reply").split("\n")[0]!.slice(0, 90));
     check(tasksAfter >= tasksBefore, '"new" alone starts a new chat (or the hello), never continues the today chat', `${tasksBefore} → ${tasksAfter} chat(s)`);
 
+    // ── 6. agency mode (2026-12-15): a licensed test agency is answered from its own homes only ──────────────
+    // A fake agency (broker + user, deleted after) is linked to three live Kicukiro 2-bedroom leads nobody is waiting
+    // on and switched on in `agency:on`; every real broker stays off. en: the chat opens from a home link (K-code);
+    // rw: from the agency page's token. A control chat with no agency shows what the scope kept out.
+    {
+      const { AGENCY_KEY } = await import("../../src/components/agent/agency-pure");
+      const own = await db.listing.findMany({
+        where: {
+          source: "TIKTOK", rentPeriod: "MONTHLY", lostAt: null, currency: "RWF", priceMonth: { gt: 0 }, bedrooms: 2, sourceUrl: { not: null },
+          location: { state: { equals: "KICUKIRO", mode: "insensitive" }, city: { equals: "Kigali", mode: "insensitive" } },
+          brokerRequests: { none: { createdAt: { gte: new Date(Date.now() - 30 * DAY) } } },
+          deals: { none: {} },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 3,
+        select: { id: true, priceMonth: true },
+      });
+      if (check(own.length === 3, "three homes for the test agency", own.map((h) => `K${h.id}`).join(" ") || "none")) {
+        const ownIds = new Set(own.map((h) => h.id));
+        const budget = Math.ceil(Math.max(...own.map((h) => h.priceMonth ?? 0)) / 10_000) * 10_000;
+        const testUser = await db.user.create({ data: { email: `${RUN}@wa-e2e.invalid`, username: RUN }, select: { id: true } });
+        made.agencyUser = testUser.id;
+        const testBroker = await db.broker.create({ data: { name: `wa-e2e test agency ${RUN}`, optOut: true }, select: { id: true } });
+        made.agencyBroker = testBroker.id;
+        await db.listingBroker.createMany({ data: own.map((h) => ({ listingId: h.id, userId: testUser.id, brokerId: testBroker.id })), skipDuplicates: true });
+        const priorSwitch = await db.waState.findUnique({ where: { key: AGENCY_KEY } });
+        made.agencySwitch = priorSwitch ? { value: priorSwitch.value } : null;
+        const priorIds = Array.isArray((priorSwitch?.value as { ids?: string[] } | null)?.ids) ? (priorSwitch!.value as { ids: string[] }).ids : [];
+        check(!priorIds.length, "agency mode is off for every real broker before the test", `${priorIds.length} on`);
+        await db.waState.upsert({ where: { key: AGENCY_KEY }, create: { key: AGENCY_KEY, value: { ids: [testBroker.id] } }, update: { value: { ids: [testBroker.id] } } });
+
+        const kIds = (reply: string | null) => [...(reply ?? "").matchAll(/\bK(\d{3,6})\b/g)].map((m) => Number(m[1]));
+        const answer = async (text: string, label: string) => {
+          // The agent may ask once (area, budget) before it lists: up to two messages.
+          let r = await door(text);
+          let shown = await firstShown(r.taskId);
+          if (shown.ids.length === 0) {
+            r = await door(`2 bedroom in Kicukiro, budget ${budget}`);
+            shown = await firstShown(r.taskId);
+          }
+          const outside = [...new Set([...shown.ids, ...kIds(r.reply)])].filter((id) => !ownIds.has(id));
+          check(!!r.reply && shown.ids.length > 0, `${label}: answered with homes`, `${shown.ids.length} shown, ${(r.reply ?? r.why ?? "").split("\n")[0]?.slice(0, 70)}`);
+          check(outside.length === 0, `${label}: only the agency's own homes`, outside.length ? `OUTSIDE: ${outside.map((i) => `K${i}`).join(" ")}` : shown.ids.map((i) => `K${i}`).join(" "));
+          const task = r.taskId ? await db.agentTask.findUnique({ where: { id: r.taskId }, select: { messages: true } }) : null;
+          check(((task?.messages as { agency?: string }[] | null) ?? []).some((m) => m.agency === testBroker.id), `${label}: the chat carries its agency`);
+          return r;
+        };
+        // en, from a home link: the chat opens on one of the agency's homes.
+        await door("new");
+        await answer(`K${own[0]!.id}`, "en (home link)");
+        // rw, from the agency page's button: a Kinyarwanda request.
+        await door("new");
+        const rw = await answer(`agency:${testBroker.id} Ndashaka inzu y'ibyumba 2 i Kicukiro, ntirenze ${budget}`, "rw (agency page)");
+        check(/\b(?:izi|ni|zo|zikubereye|cyane|inzu|ibyumba|amafaranga|murakoze|ushaka|komisiyoneri|mu|ku|ya|kuri)\b/i.test(rw.reply ?? ""), "rw: the reply is in Kinyarwanda", (rw.reply ?? "").split("\n")[0]?.slice(0, 70));
+        // A request nothing of the agency's fits never borrows another broker's home.
+        const none = await door("5 bedroom villa in Gasabo, budget 3000000");
+        const noneShown = await firstShown(none.taskId);
+        const noneOut = [...new Set([...noneShown.ids, ...kIds(none.reply)])].filter((id) => !ownIds.has(id));
+        check(noneOut.length === 0, "a request nothing of the agency's fits shows no other broker's home", `${noneShown.ids.length} shown, outside: ${noneOut.length}`);
+        const noDemand = await db.tenantRequest.count({ where: { taskId: { in: [none.taskId ?? ""] } } });
+        check(noDemand === 0, "...and opens no saved search that other brokers would fill", `${noDemand} request(s)`);
+        // Control: an ordinary chat (no agency) is not scoped.
+        await db.waState.update({ where: { key: AGENCY_KEY }, data: { value: { ids: priorIds } } });
+        await door("new");
+        const ctl = await door(`2 bedroom in Kicukiro, budget ${budget}`);
+        const ctlShown = await firstShown(ctl.taskId);
+        check(ctlShown.ids.length > 0, "control: an ordinary chat is answered as before", `${ctlShown.ids.length} shown, ${ctlShown.ids.filter((i) => !ownIds.has(i)).length} outside the agency's homes`);
+      }
+    }
+
     check(blockedSends.length === 0 || blockedSends.every((u) => /slack|whatsapp|evolution|__wa/i.test(u)), "nothing reached a person", `${blockedSends.length} send(s) refused by the guard`);
   } finally {
     // The ids that name this number's rows in the CRM queue, taken before the chats go.
@@ -287,6 +357,15 @@ async function main() {
     const crmTasks = crmProfile ? (await db.agentTask.findMany({ where: { profileId: crmProfile.id }, select: { id: true } }).catch(() => [])).map((t) => t.id) : [];
     const crmKeys = [TEST_DIGITS, ...(crmProfile ? [crmProfile.id] : []), ...crmTasks, ...made.webTasks, ...made.deals];
     // ── cleanup: every row this run made ──────────────────────────────────────
+    // Step 6's test agency: the switch back as it was, then its links, broker and user.
+    if (made.agencySwitch !== undefined) {
+      const { AGENCY_KEY } = await import("../../src/components/agent/agency-pure");
+      if (made.agencySwitch) await db.waState.upsert({ where: { key: AGENCY_KEY }, create: { key: AGENCY_KEY, value: made.agencySwitch.value as never }, update: { value: made.agencySwitch.value as never } }).catch(() => {});
+      else await db.waState.deleteMany({ where: { key: AGENCY_KEY } }).catch(() => {});
+    }
+    if (made.agencyBroker) await db.listingBroker.deleteMany({ where: { brokerId: made.agencyBroker } }).catch(() => {});
+    if (made.agencyBroker) await db.broker.deleteMany({ where: { id: made.agencyBroker } }).catch(() => {});
+    if (made.agencyUser) await db.user.deleteMany({ where: { id: made.agencyUser } }).catch(() => {});
     // Step 4's web chat: its answers, request, events and profile, and the home back as it was.
     await db.brokerRequest.deleteMany({ where: { taskId: { in: made.webTasks } } }).catch(() => {});
     await db.outboundMessage.deleteMany({ where: { tenantRequestId: { in: made.requests } } }).catch(() => {});

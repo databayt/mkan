@@ -277,11 +277,12 @@ export async function candidatesByIds(ids: number[]): Promise<Candidate[]> {
  * `take` widens the load for a pool the caller ranks several ways (the zero-match
  * widening); `truncated` says a pool hit its cap, so it may be missing rows.
  * `excludeIds` keeps out homes the tenant passed on; `createdAfter` finds the
- * homes listed since their last search ("new since Tuesday").
+ * homes listed since their last search ("new since Tuesday"). `onlyIds` is an agency chat's scope
+ * (agency-pure.ts): nothing outside it is ever loaded, even an empty list.
  */
 export async function searchKigali(
   r: Requirements,
-  { take = MAX_CANDIDATES, excludeIds = [], createdAfter }: { take?: number; excludeIds?: number[]; createdAfter?: Date } = {},
+  { take = MAX_CANDIDATES, excludeIds = [], createdAfter, onlyIds }: { take?: number; excludeIds?: number[]; createdAfter?: Date; onlyIds?: number[] } = {},
 ): Promise<{ candidates: Candidate[]; truncated: boolean }> {
   // Leads are monthly broker homes, so they only join long-stay searches.
   const visible: Prisma.ListingWhereInput =
@@ -292,7 +293,7 @@ export async function searchKigali(
   const where: Prisma.ListingWhereInput = {
     // Airbnb imports never reach the agent (Abdout, 2026-10-22); a host's own home has no source and stays.
     // A home a broker said is taken, or whose ad is gone, is lost for good (Listing.lostAt, 2026-11-01).
-    AND: [visible, { lostAt: null }, { OR: [{ source: null }, { source: { not: "AIRBNB" } }] }, priceWhere(r), ...placeWhere(r)],
+    AND: [visible, { lostAt: null }, ...(onlyIds ? [{ id: { in: onlyIds } }] : []), { OR: [{ source: null }, { source: { not: "AIRBNB" } }] }, priceWhere(r), ...placeWhere(r)],
     currency: "RWF",
     location: {
       city: { equals: "Kigali", mode: "insensitive" },

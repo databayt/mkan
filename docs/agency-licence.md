@@ -20,8 +20,8 @@ Facebook and status. The page's WhatsApp button opens a chat that names the home
 **The promise:** fewer than 3 tenants passed to you in a paid month and the next month is free. Stop any month.
 
 **What it is not, today**
-- It answers on Mkan's WhatsApp number under Mkan's name, not on your number.
-- If your home is taken or does not fit, the agent may show homes from other brokers.
+- It answers on Mkan's WhatsApp number under Mkan's name, not on your number. A number of your own needs a WhatsApp pairing for it (a SIM or a business number, one scan of a QR code, and a second line on our side); not done, and not part of the first licence.
+- A chat that opens from your page or one of your home links is answered from your homes only: the agent never shows, hints at or offers another broker's home, and never asks other brokers for you. (Agency mode, per broker, off until your licence starts. If none of your homes fits, the agent says so and asks what would change.) A tenant who writes to Mkan's number without your link is an ordinary chat and may be shown any home.
 - There is no agency dashboard. The monthly count of tenants is sent by hand.
 - We message an agency at most once a day and ask about availability at most 3 times a week.
 
@@ -93,3 +93,11 @@ The Kinyarwanda version is in the private file. The model wrote it, so a Kinyarw
 - Record the money with the revenue form on /monetize, line **LICENSE**. `pnpm sub pay` records it as a subscription, so don't use it for this.
 - `pnpm sub add` turns on the matched tenants. It starts a free month, not 14 days.
 - Not built, to do for the first paying agency: lift the once-a-day and 3-a-week limits for licensees.
+
+## Agency mode, how it works (built 15 Dec; off for every real broker)
+
+- Switch: `pnpm wa:agency on <broker id>` / `off <broker id>` (one row, `agency:on` in WaState; no migration). Turn it on only when a licence starts.
+- A chat is scoped when it opens from a licensed broker's home link (`K<id>` of one of its homes) or from `agency:<broker id>` in the first message (the button of an agency page, which does not exist yet: the page only has to put that token in its WhatsApp link). The scope is saved on the chat's first message and holds for the whole chat.
+- In a scoped chat, search loads only that broker's homes, no saved search is opened and no other broker is asked; the model is told to speak as the agency's assistant.
+- Proof: `pnpm wa:e2e` step 6 (test agency, English from a home link and Kinyarwanda from the token, plus a request nothing fits and an ordinary control chat), and `tests/agent/agency.test.ts`.
+- A separate number: pair a second WhatsApp line (SIM or business number, one QR scan), give that line its own agency id so every chat on it starts scoped, and send the broker's replies from it. Not built.

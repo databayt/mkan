@@ -90,7 +90,13 @@ Keep your final message short, human and in the tenant's language.`;
 export const REP_MODE_NOTE = `\n\nREP MODE: in this deployment someone from Mkan also comes to every viewing. You may say "someone from Mkan meets you there with the broker".`;
 
 /** The system prompt for this deployment's viewing mode. */
-export const driverSystem = (mode: string | undefined = process.env.MKAN_VIEWING_MODE): string => (mode?.trim().toLowerCase() === "rep" ? DRIVER_SYSTEM + REP_MODE_NOTE : DRIVER_SYSTEM);
+/** Agency mode (agency-pure.ts): the search itself only loads the agency's homes; this keeps the words honest too. */
+export const AGENCY_NOTE = `
+
+AGENCY CHAT. This tenant came from one agency's page or home link. Every home search_homes returns belongs to that agency, and only those. Speak as that agency's assistant: never say or hint that homes from other agencies or brokers exist, never offer to look elsewhere, and never promise to ask other brokers. If nothing of the agency's fits, say so plainly in one line and ask what would change (budget, area, size, date); when the agency's homes are few, say that too.`;
+
+export const driverSystem = (mode: string | undefined = process.env.MKAN_VIEWING_MODE, agency = false): string =>
+  (mode?.trim().toLowerCase() === "rep" ? DRIVER_SYSTEM + REP_MODE_NOTE : DRIVER_SYSTEM) + (agency ? AGENCY_NOTE : "");
 
 const brief = {
   areas: { type: "array", items: { type: "string" }, description: "Neighbourhoods or districts the tenant named, e.g. [\"Kimironko\",\"Remera\"]. Replaces the current areas." },

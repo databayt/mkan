@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import type { OfferHome } from "./deal-pure";
 import { rankCandidates } from "./rank";
 import { coerceRequirements, EMPTY_REQUIREMENTS, type Requirements } from "./requirements";
+import { agencyScope } from "./agency";
 import { searchKigali, toShortlist } from "./search";
 import type { ShortlistItem } from "./types";
 
@@ -36,7 +37,8 @@ export async function newHomesFor(task: { id: string; profileId: string | null; 
     const query: Requirements = { ...EMPTY_REQUIREMENTS, ...brief, stay: "long" };
     if (!hasBrief(brief)) return [];
     const excludeIds = await shownTo(task);
-    const { candidates } = await searchKigali(query, { excludeIds });
+    const agency = await db.agentTask.findUnique({ where: { id: task.id }, select: { messages: true } }).then((r) => agencyScope(r?.messages));
+    const { candidates } = await searchKigali(query, { excludeIds, ...(agency ? { onlyIds: [...agency.ids] } : {}) });
     const { ranked } = rankCandidates(candidates, query, n);
     const fresh = ranked.filter((r) => !excludeIds.includes(r.id)).slice(0, n);
     if (fresh.length === 0) return [];

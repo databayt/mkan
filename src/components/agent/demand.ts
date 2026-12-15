@@ -20,6 +20,7 @@ import { gateForTask } from "./broker-sends";
 import { DEMAND_TTL_DAYS, matchedText, pickBrokersForDemand } from "./demand-pure";
 import { rankCandidates } from "./rank";
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements, type Requirements } from "./requirements";
+import { agencyOfMessages } from "./agency-pure";
 import { searchKigali, toShortlist } from "./search";
 import { CHAT_SOURCE } from "@/lib/analytics/source";
 import type { EventKind, ShortlistItem, StepStatus } from "./types";
@@ -53,6 +54,9 @@ export async function openDemand(
   lang: string,
   opts: { askBrokers?: boolean } = {},
 ): Promise<{ requestId: string; asked: number }> {
+  // An agency chat answers from one broker's homes: no saved search that fills from, or asks, other brokers.
+  const own = await db.agentTask.findUnique({ where: { id: taskId }, select: { messages: true } });
+  if (agencyOfMessages(own?.messages)) throw new Error("agency chat: no demand");
   const now = new Date();
   const expiresAt = new Date(now.getTime() + DEMAND_TTL_DAYS * 86_400_000);
   const request = await db.tenantRequest.upsert({

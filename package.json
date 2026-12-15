@@ -93,6 +93,7 @@
     "intro:start": "tsx --require ./scripts/agent/no-server-only.js scripts/agent/intro-start.ts",
     "intro:dry": "tsx --require ./scripts/agent/no-server-only.js scripts/agent/intro-dry.ts",
     "deal:e2e": "tsx --require ./scripts/agent/no-server-only.js scripts/agent/deal-e2e.ts",
+    "wa:agency": "tsx --require ./scripts/agent/no-server-only.js scripts/agent/agency.ts",
     "wa:e2e": "tsx --require ./scripts/agent/no-server-only.js scripts/agent/wa-e2e.ts",
     "agent:latency": "tsx scripts/agent/latency.ts",
     "mkan:read": "tsx --require ./scripts/agent/no-server-only.js scripts/hermes/read.ts",

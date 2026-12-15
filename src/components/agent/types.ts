@@ -96,7 +96,7 @@ export type AgentMessage =
   /** `pin`: the home a ref named ("K5808" from a TikTok post) — it leads the shortlist when it still fits. */
   /** `origin`: the web chat a WhatsApp chat was started from (`ref:`) — a broker's answer is marked there too. */
   /** `answers`: the question card it was sent from (question-card.tsx) — the turn is drawn as its answered card. */
-  | { role: "user"; text: string; at: string; filters?: Record<string, unknown>; clear?: string[]; wa?: string; pin?: number; origin?: string; answers?: QuestionAnswer[] }
+  | { role: "user"; text: string; at: string; filters?: Record<string, unknown>; clear?: string[]; wa?: string; pin?: number; agency?: string; origin?: string; answers?: QuestionAnswer[] }
   | { role: "agent"; kind: "ask"; field: HardField; at: string }
   /**
    * A vague first message missing several things at once: one stepper card asks

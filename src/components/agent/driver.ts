@@ -21,6 +21,7 @@ import { appendUserMessage, type CurrentTask } from "./append";
 import { appendTaskEvents, brokerQualityFor, brokerVerdicts } from "./broker";
 import { withVerdicts } from "./confirm-pure";
 import { briefDue } from "./brief-pure";
+import { agencyScope } from "./agency";
 import { carryOverBrief } from "./carry-pure";
 import { clarifyTurn } from "./clarify-pure";
 import { preverifyTargets, type HomeBrokerQuality } from "./recency-pure";
@@ -184,6 +185,8 @@ interface Turn {
   requirements: Requirements;
   memoryDismissed: number[];
   pin: number | null;
+  /** An agency chat's own homes (agency.ts): the only ones searched; null for an ordinary chat. */
+  agency: number[] | null;
   /** The homes of the latest list, in order: "home 1" and "home 2". */
   shown: ShortlistItem[];
   shownIds: Set<number>;
@@ -320,14 +323,14 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
   await db.agentTask.update({ where: { id: t.taskId }, data: { requirements: json(t.requirements) } }).catch(() => {});
   const query: Requirements = { ...t.requirements, stay: "long" };
   const excludeIds = [...new Set([...t.memoryDismissed, ...(input.include_shown === true ? [] : [...t.shownIds])])];
-  const { candidates } = await searchKigali(query, { excludeIds });
+  const { candidates } = await searchKigali(query, { excludeIds, ...(t.agency ? { onlyIds: t.agency } : {}) });
   let result = rankCandidates(candidates, query, 6, new Date(), t.pin ?? undefined);
   let relaxedKeys: string[] = [];
   if (result.ranked.length === 0) {
     const attempts = relaxations(query).filter((a) => !a.steps.some((s) => s.key === "budget"));
     const tried = await Promise.all(
       attempts.map(async (attempt) => {
-        const found = await searchKigali(attempt.requirements, { excludeIds });
+        const found = await searchKigali(attempt.requirements, { excludeIds, ...(t.agency ? { onlyIds: t.agency } : {}) });
         return { attempt, ranked: rankCandidates(found.candidates, attempt.requirements) };
       }),
     );
@@ -356,7 +359,7 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
   if (nothing && limit && t.priorNoMatch) {
     // The search stops at 10% over the budget: for the closest-above offer it looks further.
     const wide: Requirements = { ...query, maxPrice: Math.round(t.requirements.maxPrice! * 1.6) };
-    const found = await searchKigali(wide, { excludeIds }).catch(() => null);
+    const found = await searchKigali(wide, { excludeIds, ...(t.agency ? { onlyIds: t.agency } : {}) }).catch(() => null);
     if (found) aboveItems = await liveItems(t, (await toShortlist(rankCandidates(found.candidates, wide, 6, new Date(), t.pin ?? undefined).ranked, panelLocale(t.lang), wide.near?.name)).filter((s) => !COMMERCIAL_RE.test(s.title)));
   }
   const over = nothing && limit ? closestOverBudget(aboveItems, t.requirements.maxPrice!) : [];
@@ -372,7 +375,8 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
   // Fewer than two homes a broker confirmed: one batched brief to the brokers likeliest to have one (brief.ts).
   const confirmed = [...t.pool.values()].filter((s) => s.availability === "confirmed" || t.verified.get(s.id)?.outcome === "confirmed").length;
   let briefAsked = false;
-  if (briefDue(confirmed, hasRealBrief(t.requirements))) {
+  // An agency chat never asks other brokers (no brief, no saved search that fills from their homes).
+  if (!t.agency && briefDue(confirmed, hasRealBrief(t.requirements))) {
     const res = await import("./brief").then((m) => m.queueDemandBrief(t.taskId)).catch((err) => {
       console.warn(`[driver] ${t.taskId} brief: ${(err as Error).message}`);
       return null;
@@ -382,7 +386,7 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
   }
   t.events.push(["search_done", "done", { tool: "search_homes", candidates: candidates.length, returned: t.pool.size, relaxed: relaxedKeys }]);
   let saved = false;
-  if (t.pool.size === 0 && !t.saved) {
+  if (t.pool.size === 0 && !t.saved && !t.agency) {
     const demand = await openDemand(t.taskId, t.profileId, query, t.lang).catch(() => null);
     if (demand) {
       await optInDemand(t.taskId, t.phone).catch(() => {});
@@ -730,6 +734,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     const lastList = [...before].reverse().find((m) => m.role === "agent" && m.kind === "shortlist" && !m.same) as { count?: number } | undefined;
     const shownN = Math.max(1, Math.min(LAST_MOVE_SHOW, lastList?.count ?? MAX_HOMES));
     const lastOffered = [...before].reverse().find((m): m is Extract<AgentMessage, { role: "agent" }> & DriverNote => m.role === "agent" && "offered" in m && !!m.offered);
+    const scope = await agencyScope(all);
     const t: Turn = {
       taskId,
       lang,
@@ -739,6 +744,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       memoryDismissed: coerceMemory(task.profile?.memory).dismissed,
       // A taken home is not pinned: it cannot be offered, only its neighbours.
       pin: input.refHome && !input.refHome.taken ? input.refHome.id : null,
+      agency: scope ? [...scope.ids] : null,
       pick: null,
       refRent: input.refHome?.rent ?? null,
       verified: new Map(),
@@ -860,7 +866,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       {
         client,
         model: DRIVER_MODEL,
-        system: driverSystem(),
+        system: driverSystem(undefined, !!t.agency),
         exec: (name, args) => exec(t, name, args),
         guard,
         onUsage: (u) => void recordSpend("agent-drive", u, DRIVER_MODEL),

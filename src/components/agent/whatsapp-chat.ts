@@ -1,3 +1,5 @@
+import { readAgencyToken } from "./agency-pure";
+import { agencyForHome, licensedBroker } from "./agency";
 import "server-only";
 
 /**
@@ -198,7 +200,10 @@ export async function handleTenantWhatsApp(input: {
 
   // An ` s:<marker>` the site appended is read for the source, then taken out: the agent reads only what the tenant needs (2026-11-16).
   const { ref, rest: restMarked } = readRef(raw);
-  const rest = withoutShareMarker(restMarked);
+  // An agency page's button ("agency:<broker id>", agency.ts) opens a chat scoped to that licensed broker's homes.
+  const agencyTok = readAgencyToken(withoutShareMarker(restMarked));
+  const tokenAgency = agencyTok ? await licensedBroker(agencyTok.id).catch(() => null) : null;
+  const rest = agencyTok ? agencyTok.rest || "hello" : withoutShareMarker(restMarked);
   if (!profile.firstSource) await stampFirstSource(profile.id, refSourceOf(restMarked, ref), null);
   const latest = recent[0] && Date.now() - recent[0].updatedAt.getTime() < CONTINUE_MS ? recent[0] : null;
   // One of Abdout's own contacts: the agent answers only a message that asks for a home, or one that
@@ -206,7 +211,7 @@ export async function handleTenantWhatsApp(input: {
   const searching = !!latest && shownHomes(latest.messages as unknown as AgentMessage[]);
   if (personal && !asksForHome(rest) && !searching) return { reply: null, why: "personal" };
   if (personal && !searching) await postSlackCard(`🏠 ${profile.waPhone ?? "A contact"} from Abdout's personal list asked about a home — the agent is answering:\n> ${rest.slice(0, 300)}`).catch(() => {});
-  const fresh = isFresh(rest) || !!ref;
+  const fresh = isFresh(rest) || !!ref || !!agencyTok;
   let current: (CurrentTask & { locale: string }) | null = fresh ? null : latest;
   // A digit, a price, a code or an "ok" keeps the chat's language (whatsapp-format.ts isLanguageNeutral).
   // The person's language, read once for this message (prefer-lang.ts): stored per address, moved only by clear evidence.
@@ -339,6 +344,8 @@ export async function handleTenantWhatsApp(input: {
   const adLead = hasLink && !refHome ? notWithUsText(lang, notOursArea) : null;
   const withLead = <T extends WaResult>(res: T): T => (adLead && "reply" in res && res.reply ? { ...res, reply: `${adLead}\n\n${res.reply}` } : res);
   if (refHome) current = null;
+  // The chat's agency, set once on its first message: the licensed broker of the home named, or the page's own.
+  const agency = tokenAgency ?? (refHome ? await agencyForHome(refHome.id).catch(() => null) : null);
   const refSource: RefSource | null = refHome ? (linkedHome ? "tiktok" : refSourceOf(restMarked, ref)) : null;
   if (refHome) await db.agentProfile.updateMany({ where: { id: profile.id, firstRef: null, firstSource: refSource }, data: { firstRef: refHome.id } }).catch(() => {});
 
@@ -373,7 +380,7 @@ export async function handleTenantWhatsApp(input: {
       digits,
       current,
       // The home's own rent is a yardstick, never the tenant's budget: it stays out of the brief (ref-budget-pure.ts).
-      message: { role: "user", text, at: new Date().toISOString(), wa: input.msgId, ...(refHome ? { filters: withoutListingBudget(refHome.filters), pin: refHome.id } : {}) },
+      message: { role: "user", text, at: new Date().toISOString(), wa: input.msgId, ...(agency ? { agency } : {}), ...(refHome ? { filters: withoutListingBudget(refHome.filters), pin: refHome.id } : {}) },
       lang,
       refSource: refSource ?? refSourceOf(restMarked, ref),
       refHome,
@@ -526,6 +533,7 @@ export async function handleTenantWhatsApp(input: {
     text,
     at: new Date().toISOString(),
     wa: input.msgId,
+    ...(agency ? { agency } : {}),
     ...(refHome ? { filters: refHome.filters, pin: refHome.id } : {}),
     // The web chat this one carries on: the broker's answer is marked there too (broker.ts applyAnswer).
     ...(seed && ref ? { origin: ref } : {}),
