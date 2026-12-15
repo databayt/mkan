@@ -62,7 +62,7 @@ export async function fortyEightSweep(now = new Date()): Promise<number> {
     const to = reached.profile.waPhone;
     if (!to) continue;
     const done = await readState<Done>(doneKey(r.id), {});
-    const [deal, ask, sheetRow, marked] = await Promise.all([
+    const [deal, ask, sheetRow, marked, skippedRow] = await Promise.all([
       db.deal.findFirst({ where: { taskId: task.id, listingId: r.listingId }, select: { id: true } }),
       readViewingAsk(to),
       db.outboundMessage.findFirst({
@@ -70,8 +70,13 @@ export async function fortyEightSweep(now = new Date()): Promise<number> {
         select: { createdAt: true },
       }),
       readState<{ at?: string }>(sheetSentKey(task.id, r.listingId), {}),
+      // A sheet the outbox dropped as too late: it reached nobody, so it is not "queued" (deal-48h-pure sheetSentAt).
+      db.outboundMessage.findFirst({
+        where: { to: { in: [`+${phoneKey(to)}`, phoneKey(to)] }, label: ALERT_LABEL.dealSheet, status: "SKIPPED", createdAt: { gte: answeredAt } },
+        select: { createdAt: true },
+      }),
     ]);
-    const sheetAt = done.sheetAt ? new Date(done.sheetAt) : sheetSentAt(marked.at, sheetRow?.createdAt, answeredAt);
+    const sheetAt = done.sheetAt ? new Date(done.sheetAt) : sheetSentAt(marked.at, sheetRow?.createdAt, answeredAt, skippedRow?.createdAt);
     const wrote = lastTenantAt(task.messages);
     const plan = plan48h({
       on: true,

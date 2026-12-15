@@ -81,6 +81,15 @@ describe("a sheet already queued", () => {
     expect(plan48h({ ...base, sheetSent: sheetSentAt(at(1).toISOString(), undefined, t0) != null })).toEqual({ do: "none", why: "too-early" });
     expect(sheetSentKey("t1", 7)).toBe("deal-sheet:t1:7");
   });
+  it("does not count a sheet the outbox skipped as too late: the sweep sends it again inside the 48 hours", () => {
+    // note written at 1 h, the row was dropped stale at 21 h: nobody got it
+    expect(sheetSentAt(at(1).toISOString(), null, t0, at(1))).toBeNull();
+    expect(plan48h({ ...base, now: at(22), sheetSent: sheetSentAt(at(1).toISOString(), null, t0, at(1)) != null })).toEqual({ do: "sheet" });
+    // a later sheet that did go out is a sent one
+    expect(sheetSentAt(at(1).toISOString(), at(22), t0, at(1))).toEqual(at(1));
+    // a skipped row from before this yes says nothing about it
+    expect(sheetSentAt(at(1).toISOString(), null, t0, at(-30))).toEqual(at(1));
+  });
   it("ignores a note from before this yes, and falls back to the outbox row", () => {
     expect(sheetSentAt(at(-48).toISOString(), null, t0)).toBeNull();
     expect(sheetSentAt(null, at(2), t0)).toEqual(at(2));

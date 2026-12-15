@@ -17,7 +17,11 @@ export const sheetSentKey = (taskId: string, listingId: number): string => `deal
  * The sheet already queued for this yes, else null. A sheet from before the yes does not count. `marked` is
  * sendDealSheet's own note, the only trace of a TikTok one; `outbox` is the WhatsApp row.
  */
-export function sheetSentAt(marked: string | null | undefined, outbox: Date | null | undefined, answeredAt: Date): Date | null {
+export function sheetSentAt(marked: string | null | undefined, outbox: Date | null | undefined, answeredAt: Date, skipped?: Date | null): Date | null {
+  // A sheet the outbox dropped as stale (the Mac was asleep past 20 h) never reached the tenant, yet sendDealSheet
+  // had already written its note: with no sent or queued row beside it, the note must not count, or the sweep never
+  // sends the sheet again and the tenant hears nothing for the whole 48 hours (K6952, 2026-12-08).
+  if (skipped && skipped.getTime() >= answeredAt.getTime() && !outbox) return null;
   const at = marked ? new Date(marked) : null;
   if (at && at.getTime() >= answeredAt.getTime()) return at;
   return outbox ?? null;
