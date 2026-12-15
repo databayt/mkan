@@ -98,7 +98,17 @@ export async function generateMetadata({
 
 // React cache() dedupes across generateMetadata and the page body within a
 // single request — both consume the same row, so it runs once.
-const fetchListing = cache(async (identifier: string) => {
+// The segment arrives percent-encoded: `tiktok%3A123` is the row `tiktok:123` (databayt/mkan#145).
+const decoded = (segment: string): string => {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return segment;
+  }
+};
+
+const fetchListing = cache(async (raw: string) => {
+  const identifier = decoded(raw);
   const numericId = parseInt(identifier, 10);
   const isSafeDbId = !isNaN(numericId) && numericId < 1_000_000 && /^\d+$/.test(identifier);
   return db.listing.findFirst({
