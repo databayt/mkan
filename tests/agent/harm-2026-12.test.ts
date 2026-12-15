@@ -112,7 +112,7 @@ describe("the driver never guesses the way there", () => {
 
 describe("a day turned down is not a booking", () => {
   const NOW = new Date("2026-12-15T15:10:00Z"); // Tuesday 17:10 in Kigali
-  it.each(["Alright but I’ll need to rest tomorrow", "I can't tomorrow", "ok but not tomorrow", "Tomorrow at 10 is not possible", "I am busy on Friday", "demain impossible"])("%s", (t) => {
+  it.each(["Fine, though I am resting tomorrow", "I can't tomorrow", "ok but not tomorrow", "Tomorrow at 10 is not possible", "I am busy on Friday", "demain impossible"])("%s", (t) => {
     const r = readViewingTime(t, NOW);
     expect(r && "at" in r ? r.at.toISOString() : r).toBeNull();
   });

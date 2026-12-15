@@ -10,9 +10,10 @@ import { db } from "@/lib/db";
 import { scrubTitle } from "@/lib/redact";
 import { inSendWindow, phoneKey } from "../../../scripts/wa/outbox-pure";
 import { appendTaskEvent, applyAnswer } from "./broker";
+import { gateForTask } from "./broker-sends";
 import { needLines, tenantStatedBudget } from "./broker-message";
 import { parseBrokerReply } from "./broker-reply";
-import { checkInBroker, checkInTenant, checkInThanks, connectAskMessage, connectedBrokerMessage, connectedTenantMessage, connectGoneText, connectNoText, connectPendingText, connectStillText, connectWhichText, feeQuestion, isRealPhone, readFeeAnswer, readThumb } from "./connect-pure";
+import { checkInBroker, checkInTenant, checkInThanks, connectAskMessage, connectedBrokerMessage, connectedTenantMessage, connectExplainMessage, connectGoneText, connectNoText, connectPendingText, connectStillText, connectWhichText, feeQuestion, isRealPhone, readFeeAnswer, readThumb } from "./connect-pure";
 import { visitFeeSaid } from "./deal";
 import { readTermsReply } from "./intro-pure";
 import { toLang, type Lang } from "./language";
@@ -28,13 +29,15 @@ const CHECK_AFTER_MS = 20 * HOUR;
 const CHECK_TTL_MS = 72 * HOUR;
 
 type Waiting = { taskId: string; tenant: string; lang: Lang; at: string };
-type ConnectAsk = { listingId: number; brokerId: string; title: string; waiting: Waiting[]; at: string };
+type ConnectAsk = { listingId: number; brokerId: string; title: string; waiting: Waiting[]; at: string; need?: string | null; lang?: string; explained?: boolean };
 type Connected = { at: string; title: string; listingId: number; brokerId: string; broker: string; tenant: string; lang: Lang; checkedAt?: string; tenantThumb?: "up" | "down"; brokerThumb?: "up" | "down" };
 type Check = { key: string; side: "tenant" | "broker"; at: string };
 
 const askKey = (phone: string) => `connect-ask:${phoneKey(phone)}`;
 const doneKey = (taskId: string, listingId: number) => `connected:${taskId}:${listingId}`;
 const checkKey = (phone: string) => `connect-check:${phoneKey(phone)}`;
+/** The line's own words back (broker-inbox.ts), which ask nothing. */
+const isWordBack = (label: string | null) => /^auto-(?:ack|about|price|greet|answer|photos|resend|connect-fee|connect-thanks|connected)/.test(label ?? "");
 const plus = (phone: string) => `+${phoneKey(phone)}`;
 const wantKey = (phone: string) => `connect-want:${phoneKey(phone)}`;
 const feeKey = (phone: string) => `connect-fee:${phoneKey(phone)}`;
@@ -67,6 +70,8 @@ export async function askConnect(v: { taskId: string; listingId: number; tenant:
   if (done) return connectedTenantMessage(v.lang, { title, broker: null, phone: done.broker, feeLine: await visitFeeSaid(v.listingId, v.lang) });
   const broker = await brokerOf(v.listingId);
   if (!broker) return null;
+  // The same gate as every ask to a broker: sends on, and never for a team or test number (broker-sends.ts).
+  if (!(await gateForTask(v.taskId)).ok) return null;
   // A broker reached on the tenant's own number (a team test) is never asked about themselves.
   if (phoneKey(broker.phone) === phoneKey(v.tenant)) return null;
   const me: Waiting = { taskId: v.taskId, tenant: plus(v.tenant), lang: v.lang, at: now.toISOString() };
@@ -85,8 +90,9 @@ export async function askConnect(v: { taskId: string; listingId: number; tenant:
   const need = mergeRequirements(EMPTY_REQUIREMENTS, coerceRequirements(task?.requirements));
   const told = { ...need, maxPrice: tenantStatedBudget(task?.messages, need.maxPrice) ? need.maxPrice : null };
   const bl = (broker.preferredLanguage ?? "EN").toUpperCase();
-  const body = connectAskMessage({ lang: bl, title, need: needLines(told)[bl === "FR" || bl === "RW" ? bl : "EN"] });
-  await writeState(askKey(broker.phone), { listingId: v.listingId, brokerId: broker.id, title, waiting: [me], at: now.toISOString() } satisfies ConnectAsk);
+  const needSaid = needLines(told)[bl === "FR" || bl === "RW" ? bl : "EN"] ?? null;
+  const body = connectAskMessage({ lang: bl, title, need: needSaid });
+  await writeState(askKey(broker.phone), { listingId: v.listingId, brokerId: broker.id, title, waiting: [me], at: now.toISOString(), need: needSaid, lang: bl } satisfies ConnectAsk);
   // In a conversation with us today it is the next line of it; else it is an ask like any other and waits its turn (one a day).
   const talking = !!broker.lastReplyAt && now.getTime() - broker.lastReplyAt.getTime() < 12 * HOUR;
   await sendMessages([{ kind: "BROKER_REQUEST", to: broker.phone, body, label: `${talking ? "auto-" : ""}connect-ask:${v.listingId}`, brokerId: broker.id, listingId: v.listingId }], `Connect with a tenant? → broker (K${v.listingId})`);
@@ -98,15 +104,18 @@ export async function askConnect(v: { taskId: string; listingId: number; tenant:
  * The broker's answer to "may we share your numbers?": null when that was not the last thing we asked them, or the words are
  * neither yes nor no (the other readers get them). Taken is taken: the home leaves and the tenant is shown the next.
  */
-export async function answerConnect(phone: string, text: string, at: Date, quotedLabel?: string | null): Promise<{ outcome: "connected" | "declined" | "taken"; listingId: number; reply: string | null } | null> {
+export async function answerConnect(phone: string, text: string, at: Date, quotedLabel?: string | null): Promise<{ outcome: "connected" | "declined" | "taken" | "explained"; listingId: number; reply: string | null } | null> {
   const ask = await readState<ConnectAsk | null>(askKey(phone), null);
   if (!ask || at.getTime() - Date.parse(ask.at) > ASK_TTL_MS + 24 * HOUR) return null;
-  const last = await db.outboundMessage.findFirst({
-    where: { to: { in: [plus(phone), phoneKey(phone)] }, status: "SENT", kind: { in: ["BROKER_REQUEST", "BROKER_ASK"] }, sentAt: { lte: at } },
+  const recent = await db.outboundMessage.findMany({
+    where: { to: { in: [plus(phone), phoneKey(phone)] }, status: "SENT", kind: { in: ["BROKER_REQUEST", "BROKER_ASK"] }, sentAt: { lte: at, gte: new Date(Date.parse(ask.at) - HOUR) } },
     orderBy: { sentAt: "desc" },
+    take: 10,
     select: { label: true },
   });
-  if (!(quotedLabel ?? last?.label ?? "").includes("connect-ask:")) return null;
+  // Our own short answers in between ("Budget?" → a word back) ask nothing: the newest real question is what a yes answers.
+  const question = quotedLabel ?? recent.find((m) => !isWordBack(m.label))?.label ?? "";
+  if (!question.includes("connect-ask:")) return null;
   const r = parseBrokerReply(text);
   const bareNo = readTermsReply(text) === "no";
   if (r.gone && !bareNo) {
@@ -119,7 +128,12 @@ export async function answerConnect(phone: string, text: string, at: Date, quote
     return { outcome: "taken", listingId: ask.listingId, reply: null };
   }
   const said = readTermsReply(text) ?? (r.yes ? "yes" : null);
-  if (!said) return null;
+  if (!said) {
+    // "Budget?", "For how many people?": what the tenant told us, and the same question, once.
+    if (!r.question || ask.explained || !ask.need) return null;
+    await writeState(askKey(phone), { ...ask, explained: true });
+    return { outcome: "explained", listingId: ask.listingId, reply: connectExplainMessage({ lang: ask.lang, need: ask.need }) };
+  }
   await drop(askKey(phone));
   if (said === "no") {
     await sendMessages(ask.waiting.map((w) => ({ kind: "TENANT_ALERT" as const, to: w.tenant, body: connectNoText(w.lang, ask.title, false), label: "connect-no" })), `Connect declined → tenant (K${ask.listingId})`);
@@ -169,10 +183,16 @@ export async function takeWhichHome(tenant: string, taskId: string, now = new Da
 
 /** 👍 / 👎 to a check-in, from either side. Null when none waits or the words are something else. */
 export async function answerCheckIn(phone: string, text: string, lang: Lang, now = new Date()): Promise<{ reply: string; up: boolean } | null> {
-  const thumb = readThumb(text);
-  if (!thumb) return null;
   const check = await readState<Check | null>(checkKey(phone), null);
   if (!check || now.getTime() - Date.parse(check.at) > CHECK_TTL_MS) return null;
+  // Only the first message after it, and only while it is the last thing we sent: a later "yes" is about a home or a time.
+  const last = await db.outboundMessage.findFirst({ where: { to: { in: [plus(phone), phoneKey(phone)] }, status: "SENT", sentAt: { lte: now } }, orderBy: { sentAt: "desc" }, select: { label: true, sentAt: true } });
+  if (!last?.label?.includes("connect-check")) return null;
+  const thumb = readThumb(text);
+  if (!thumb) {
+    await drop(checkKey(phone));
+    return null;
+  }
   const c = await readState<Connected | null>(check.key, null);
   await drop(checkKey(phone));
   if (!c) return null;
@@ -206,7 +226,7 @@ export async function connectSweep(now = new Date()): Promise<{ closed: number; 
     await sendMessages([{ kind: "TENANT_ALERT", to: c.tenant, body: checkInTenant(toLang(c.lang), c.title), label: "connect-check" }], "Did you talk? → tenant");
     if (broker && !broker.optOut) {
       await writeState(checkKey(c.broker), { key: row.key, side: "broker", at } satisfies Check);
-      await sendMessages([{ kind: "BROKER_REQUEST", to: c.broker, body: checkInBroker(broker.preferredLanguage, c.title), label: "connect-check", brokerId: c.brokerId, listingId: c.listingId }], "Did you talk? → broker");
+      await sendMessages([{ kind: "BROKER_REQUEST", to: c.broker, body: checkInBroker(broker.preferredLanguage, c.title), label: "auto-connect-check", brokerId: c.brokerId, listingId: c.listingId }], "Did you talk? → broker");
     }
     checked += 1;
   }

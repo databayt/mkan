@@ -275,8 +275,8 @@ export type ViewingTime = { at: Date } | { day: Date; needTime: true };
  * anything else is not a time (null).
  */
 const DAY_WORD = "(?:day after tomorrow|tomorrow|tmrw|tomorow|tommorow|today|tonight|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:rs|rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?|demain|aujourd'hui|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|ejobundi|ejo)";
-const REFUSED = "(?:can'?t(?! wait)|cannot|can not|won'?t|not|unable|busy|rest(?:ing)?|resto|unavailable|travell?ing|sinzaboneka|sinshobora|pas|impossible)";
-/** "I can't tomorrow", "I need to rest tomorrow", "tomorrow is not possible": a day turned down is never the day to book. */
+const REFUSED = "(?:can'?t(?! wait)|cannot|can not|won'?t|not|unable|busy|rest(?:ing)?|unavailable|travell?ing|sinzaboneka|sinshobora|pas|impossible)";
+/** "I can't tomorrow", "tomorrow is not possible": a day turned down is never the day to book. */
 const REFUSED_DAY = new RegExp(`(?<!why )\\b${REFUSED}\\b[^,.;!?\\n]{0,25}?\\b${DAY_WORD}\\b|\\b${DAY_WORD}\\b[^,.;!?\\n\\d]{0,14}\\b${REFUSED}\\b|\\b${DAY_WORD}\\b[^,.;!?\\n]{0,20}\\b(?:is not|isn'?t|is impossible|won'?t|doesn'?t|does not)\\b`, "gi");
 
 export function readViewingTime(said: string, now: Date): ViewingTime | null {

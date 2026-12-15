@@ -261,7 +261,7 @@ export async function handleTenantWhatsApp(input: {
   };
   // With the conversational driver on, the driver answers it (and offers the viewing); this stays its fallback.
   const driverOn = driverEnabled();
-  if (talkOn && !driverOn) return answerTalk();
+  if (talkOn && !driverOn && !(current && wantsBroker(rest))) return answerTalk();
 
   // On the way to a booked viewing and lost, or asking where it is: the place and the broker's number at once (deal.ts).
   const lost = !isFresh(rest) && !readHomeRef(rest) ? await lostAnswer(profile.waPhone, rest, lang).catch(() => null) : null;
@@ -297,6 +297,7 @@ export async function handleTenantWhatsApp(input: {
       await stampSeen(current.id, input.msgId, focus ?? 0);
       return { reply, taskId: current.id };
     }
+    if (talkOn && !driverOn) return answerTalk();
   }
 
   // An intro's follow-up ("did you see it? 1 / 2 / 3", "did you take it? and 1–5"): the deal's next step,

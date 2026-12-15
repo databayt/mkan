@@ -12,7 +12,9 @@ type Msg = { kind: string; to: string; body: string; label: string };
 const h = vi.hoisted(() => ({
   state: new Map<string, unknown>(),
   sent: [] as Msg[],
-  lastLabel: "connect-ask:7",
+  lastLabel: "connect-check",
+  labels: ["connect-ask:7"],
+  gate: true,
   newer: 0,
   fee: null as number | null,
   phones: ["+250788000002"] as string[],
@@ -27,12 +29,12 @@ vi.mock("@/lib/db", () => ({
       findFirst: async () => ({ broker: { id: "b1", name: "Test Broker", contactName: null, phones: h.phones, whatsapp: null, optOut: false, preferredLanguage: "EN", lastReplyAt: null } }),
     },
     brokerRequest: { findFirst: async () => null, findMany: async () => [] },
-    agentTask: { findUnique: async () => ({ requirements: {}, messages: [] }) },
+    agentTask: { findUnique: async () => ({ requirements: { bedrooms: 2, district: "GASABO" }, messages: [] }) },
     broker: {
       findUnique: async () => ({ name: "Test Broker", contactName: null, preferredLanguage: "EN", visitFee: h.fee, optOut: false }),
       update: async (q: { data: unknown }) => h.saved(q.data),
     },
-    outboundMessage: { findFirst: async () => ({ label: h.lastLabel }), count: async () => h.newer },
+    outboundMessage: { findFirst: async () => ({ label: h.lastLabel }), findMany: async () => h.labels.map((label) => ({ label })), count: async () => h.newer },
     waState: {
       deleteMany: async (q: { where: { key: string } }) => h.state.delete(q.where.key),
       findMany: async (q: { where: { key: { startsWith: string } } }) => [...h.state].filter(([k]) => k.startsWith(q.where.key.startsWith)).map(([key, value]) => ({ key, value })),
@@ -45,6 +47,7 @@ vi.mock("@/components/agent/wa-state", () => ({
 }));
 vi.mock("@/components/agent/whatsapp", () => ({ postSlackCard: async () => {}, sendMessages: async (rows: Msg[]) => void h.sent.push(...rows) }));
 vi.mock("@/components/agent/broker", () => ({ appendTaskEvent: async () => {}, applyAnswer: h.applied }));
+vi.mock("@/components/agent/broker-sends", () => ({ gateForTask: async () => ({ ok: h.gate }) }));
 vi.mock("@/components/agent/deal", () => ({ visitFeeSaid: async () => "Mkan is free. This broker asks 5K for the visit." }));
 
 const load = () => import("@/components/agent/connect");
@@ -53,7 +56,9 @@ const ask = async () => (await load()).askConnect({ taskId: "t1", listingId: 7, 
 beforeEach(() => {
   h.state.clear();
   h.sent.length = 0;
-  h.lastLabel = "connect-ask:7";
+  h.lastLabel = "connect-check";
+  h.labels = ["connect-ask:7"];
+  h.gate = true;
   h.newer = 0;
   h.fee = null;
   h.phones = ["+250788000002"];
@@ -90,6 +95,7 @@ describe("ask the broker", () => {
     expect(h.sent).toHaveLength(1);
   });
   it.each([
+    ["a team or test chat, or sends switched off", () => void (h.gate = false)],
     ["a home already taken", () => void (h.lostAt = AT)],
     ["a broker on the tenant's own number", () => void (h.phones = [TENANT])],
     ["a mode where Mkan attends", () => void vi.stubEnv("MKAN_VIEWING_MODE", "rep")],
@@ -124,14 +130,16 @@ describe("the broker answers", () => {
     expect(h.applied).toHaveBeenCalledWith(7, "RENTED", BROKER, "typed");
     expect(h.sent[0]!.body).toContain("is taken");
   });
-  it("a question is neither, and the ask stays open", async () => {
-    expect(await answer("What's the budget?")).toBeNull();
-    expect(h.state.has("connect-ask:250788000002")).toBe(true);
+  it("a question gets the tenant's need once, and the yes after it still connects", async () => {
+    expect(await answer("Budget?")).toMatchObject({ outcome: "explained", reply: expect.stringContaining("May we share your numbers") });
+    expect(await (await load()).answerConnect(BROKER, "Budget?", AT)).toBeNull();
+    h.labels = ["auto-answer", "auto-connect-ask:7", "connect-ask:7"];
+    expect(await (await load()).answerConnect(BROKER, "Yes", AT)).toMatchObject({ outcome: "connected" });
   });
   it("a yes to a newer question shares nothing", async () => {
     await ask();
     h.sent.length = 0;
-    h.lastLabel = "broker-ask";
+    h.labels = ["@handle", "connect-ask:7"];
     expect(await (await load()).answerConnect(BROKER, "Yes", AT)).toBeNull();
     expect(h.sent).toHaveLength(0);
   });
@@ -162,6 +170,15 @@ describe("after", () => {
     expect(await m.answerCheckIn(TENANT, "👎", "en", later(25))).toMatchObject({ up: false });
     expect(await m.answerCheckIn(TENANT, "👎", "en", later(26))).toBeNull();
     expect(h.state.get("connected:t1:7")).toMatchObject({ tenantThumb: "down" });
+  });
+  it.each(["a message about something else came first", "we sent them something newer"])("a yes is not a thumb when %s", async (why) => {
+    const m = await load();
+    await ask();
+    await m.answerConnect(BROKER, "Yes", AT);
+    await m.connectSweep(later(24));
+    if (why.startsWith("a message")) expect(await m.answerCheckIn(TENANT, "do you have a 3 bedroom?", "en", later(25))).toBeNull();
+    else h.lastLabel = "tenant-deal-sheet";
+    expect(await m.answerCheckIn(TENANT, "yes", "en", later(25))).toBeNull();
   });
   it("silence for two days is said plainly, once", async () => {
     const m = await load();

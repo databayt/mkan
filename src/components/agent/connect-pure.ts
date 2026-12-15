@@ -23,6 +23,14 @@ export function connectAskMessage(v: { lang?: string | null; title: string; need
   return `Hello, this is Mkan. A tenant would like to talk to you about ${v.title}.${need} If it's still free, may we share your numbers with each other? Reply yes and we send you theirs. It's free.`;
 }
 
+/** They asked something back: what the tenant told us, and the question again. */
+export function connectExplainMessage(v: { lang?: string | null; need: string }): string {
+  const l = (v.lang ?? "").toUpperCase();
+  if (l === "FR") return `Voici ce que le locataire nous a dit : ${v.need} Pouvons-nous échanger vos numéros, pour que vous en parliez ensemble ?`;
+  if (l === "RW") return `Ibyo umukiriya yatubwiye: ${v.need} Twabahuza mugahana nimero, mukabivugana?`;
+  return `This is what the tenant told us: ${v.need} May we share your numbers, so you can talk about the rest?`;
+}
+
 /** Yes: the broker gets the tenant's number. */
 export function connectedBrokerMessage(v: { lang?: string | null; title: string; tenants: string[] }): string {
   const l = (v.lang ?? "").toUpperCase();

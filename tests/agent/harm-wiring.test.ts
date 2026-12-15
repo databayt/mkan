@@ -132,3 +132,19 @@ describe("a lost tenant, through the line's own entry", () => {
     expect(propose).not.toHaveBeenCalled();
   });
 });
+
+describe("free mode asks a broker for nothing", () => {
+  it("the booking's message has no share, in any language", async () => {
+    const m = await import("@/components/agent/viewing-loop-pure");
+    for (const lang of ["EN", "FR", "RW"]) {
+      const body = m.viewingBookedFreeBrokerMessage({ en: "Fri 18 Dec, 10:00", rw: "Ku wa gatanu", fr: "ven. 18 déc.", lang, tenant: "+250788000001", tenantName: null, spot: null });
+      expect(body).not.toMatch(/\d+ ?%|commission|komisiyo\b/i);
+    }
+  });
+  it("the share line is written only after the free-mode return", async () => {
+    const src = (await import("node:fs")).readFileSync("src/components/agent/viewing-loop.ts", "utf8");
+    const fn = src.slice(src.indexOf("async function afterBooked"));
+    expect(fn.indexOf("if (free) return")).toBeGreaterThan(0);
+    expect(fn.indexOf("if (free) return")).toBeLessThan(fn.indexOf("viewingShareAskLine("));
+  });
+});

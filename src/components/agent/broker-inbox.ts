@@ -50,7 +50,7 @@ const REQUEST_WINDOW_MS = 48 * 3_600_000;
 
 export type InboxAction =
   /** "May we share your numbers?" answered, or the day-after thumb (connect.ts). */
-  | { kind: "connect"; listingId: number | null; outcome: "connected" | "declined" | "taken" | "up" | "down" | "fee"; reply: { text: string; outboundId: string } | null }
+  | { kind: "connect"; listingId: number | null; outcome: "connected" | "declined" | "taken" | "explained" | "up" | "down" | "fee"; reply: { text: string; outboundId: string } | null }
   /** A home the broker sent (or offered in words): a lead. `reply` is the answer to send them (two viewing times), when there is one. */
   | { kind: "home"; listingId: number; matched: boolean; reply?: { text: string; outboundId: string } | null }
   /** Send `text` now; `outboundId` is its row (already SENT) — mark it FAILED if the send fails. */
@@ -272,7 +272,7 @@ export async function handleBrokerReply(input: { brokerId: string; phone: string
       console.warn(`[agent] connect: ${(err as Error).message}`);
       return null;
     });
-    if (met) return { kind: "connect", listingId: met.listingId, outcome: met.outcome, reply: await replyTo(phone, "auto-connected", met.reply ?? (met.outcome === "taken" ? takenAckMessage(brokerId, await replyLanguage(brokerId, text)) : "Okay, thank you for telling us."), brokerId) };
+    if (met) return { kind: "connect", listingId: met.listingId, outcome: met.outcome, reply: await replyTo(phone, met.outcome === "explained" ? `auto-connect-ask:${met.listingId}` : "auto-connected", met.reply ?? (met.outcome === "taken" ? takenAckMessage(brokerId, await replyLanguage(brokerId, text)) : "Okay, thank you for telling us."), brokerId) };
     const lang = (await replyLanguage(brokerId, text)).toLowerCase() as "en" | "fr" | "rw";
     const fee = await answerFee(phone, text, at).catch(() => null);
     if (fee != null) return { kind: "connect", listingId: null, outcome: "fee", reply: await replyTo(phone, "auto-connect-fee", lang === "rw" ? "Murakoze, twabyanditse." : lang === "fr" ? "Merci, c'est noté." : "Thank you, noted.", brokerId) };

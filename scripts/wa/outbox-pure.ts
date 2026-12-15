@@ -131,9 +131,14 @@ export const isKigaliSunday = (d: Date): boolean => new Date(d.getTime() + KIGAL
  * first that day (databayt/mkan#153). An ask about the very home a tenant just picked still goes: someone is waiting for it.
  */
 export const isOurIdea = (row: Pick<OutboxRow, 'kind' | 'label'>): boolean =>
-  row.kind !== 'TENANT_ALERT' && (row.kind === 'BROKER_ASK' || /^(?:auto-nudge|auto-viewing-chase|auto-intro-fu|auto-signing|connect-check|brief:|digest)/.test(row.label ?? ''));
+  row.kind !== 'TENANT_ALERT' && (row.kind === 'BROKER_ASK' || /^(?:auto-nudge|auto-viewing-chase|auto-intro-fu|auto-signing|auto-connect-check|brief:|digest)/.test(row.label ?? ''));
 /** A booking, a place, a number they asked for: the broker needs it today whatever else they were sent. */
 const isNeeded = (label: string | null | undefined) => /^auto-(?:connected|viewing-(?:booked|cancel|moved|taken|tenant)|answer|terms|intro$)/.test(label ?? '');
+/** A tenant asked to talk to this broker (connect.ts): like a pick, the rest does not hold it. */
+export const isConnectAsk = (label: string | null | undefined) => /^(?:auto-)?connect-ask:/.test(label ?? '');
+/** A tenant is waiting for this answer: held to the next morning, it still goes. Dropped, they would hear "we couldn't reach them" about a broker nobody asked. */
+const isTenantWaiting = (label: string | null | undefined) => isConnectAsk(label) || (label ?? '').startsWith('auto-viewing-ask');
+export const WAITING_STALE_HOURS = 30;
 /** Messages a broker may get in a day after their last word to us. A conversation they take part in has no such limit. */
 export const MAX_UNANSWERED_A_DAY = 2;
 
@@ -311,7 +316,7 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
     }
     // What waited out a Sunday is not late for it.
     const waited = now.getTime() - row.createdAt.getTime() - (isOurIdea(row) ? sundayMsBetween(row.createdAt, now) : 0);
-    if (!isAlert && waited > STALE_HOURS * 3_600_000) {
+    if (!isAlert && waited > (isTenantWaiting(row.label) ? WAITING_STALE_HOURS : STALE_HOURS) * 3_600_000) {
       plan.skip.push({ row, reason: 'stale' });
       continue;
     }
@@ -341,7 +346,7 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
     // A tenant's own pick, re-asked of a silent broker (broker.ts pickBroker, one a week per broker): the
     // rest does not hold it — held, it went stale and the tenant was promised a person (2026-11-12). It
     // still waits its turn behind "one message a day", quiet hours and the cap.
-    const rest = isAlert || reply || isPickAsk(row.label) || isSubscriberLine(row.label) ? undefined : input.resting?.get(phoneKey(row.to));
+    const rest = isAlert || reply || isPickAsk(row.label) || isConnectAsk(row.label) || isSubscriberLine(row.label) ? undefined : input.resting?.get(phoneKey(row.to));
     if (rest) {
       plan.hold.push({ row, reason: rest });
       continue;

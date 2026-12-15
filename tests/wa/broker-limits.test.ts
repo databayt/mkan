@@ -46,3 +46,12 @@ describe("two in a day with no word back", () => {
 it("an ask about a home is not our idea; a demand brief is", () => {
   expect([isOurIdea({ kind: "BROKER_REQUEST", label: "pick:@x" }), isOurIdea({ kind: "BROKER_ASK", label: null }), isOurIdea({ kind: "TENANT_ALERT", label: "connect-check" })]).toEqual([false, true, false]);
 });
+
+it("a tenant waiting for an answer: held to the morning, it still goes, rested broker or not", () => {
+  const before = new Date(MON.getTime() - 23 * 3_600_000 + 24 * 3_600_000 * 2);
+  const now = new Date(before.getTime() + 23 * 3_600_000);
+  const resting = new Map([["250788000002", "broker-resting" as const]]);
+  expect(plan(now, [row("connect-ask:7", before)], { resting }).send).toHaveLength(1);
+  expect(plan(now, [row("auto-viewing-ask:7", before)]).send).toHaveLength(1);
+  expect(plan(now, [row("@handle", before)]).skip).toHaveLength(1);
+});
