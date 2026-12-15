@@ -327,8 +327,9 @@ the broker later: another time ─► countered (the tenant is asked, the bookin
 
 Simulated week (`tests/agent/broker-care.test.ts`, six broker shapes, 34 asks): **34 messages before, 12 after**; never
 more than 2 a day, never outside the hours, never on a Sunday, never about a closed home or after STOP.
-Not wired yet (the outbox and `broker.ts` / `rank.ts` were frozen): a not-before time on `OutboundMessage`, the outbox
-measuring staleness from it, `requestConfirmations` calling `mayAsk` / `planBatches`, and `restRankPenalty` in the ranker.
+Not wired: `planBatches` / `mayAsk` and `restRankPenalty`. **What really runs is the outbox** (`scripts/wa/outbox-pure.ts`):
+one new ask a day and three a week to a broker, 14 days of rest after two unanswered, at most two unanswered messages a
+day, and nothing we start on a Sunday. Answers, bookings and "taken" always go (databayt/mkan#153).
 
 ## Abdout in the loop — the first 10 deals (2026-11-15)
 
