@@ -129,3 +129,14 @@ describe("a broker who answers is asked first", () => {
     expect(homeBrokerQuality([{ ...signal(1, 1), held: true }], "b").answers).toBeUndefined();
   });
 });
+
+describe("pre-verify asks a fresh home first, whatever its broker's rate", () => {
+  it("a 2-day-old home of a 20% broker comes before a 6-day-old home of a 90% broker", () => {
+    const q = new Map<number, HomeBrokerQuality>([
+      [1, { hasBroker: true, allSilent: false, rate: 0.2, brokerId: "a" }],
+      [2, { hasBroker: true, allSilent: false, rate: 0.9, brokerId: "b" }],
+    ]);
+    const items = [{ id: 2, adAt: daysAgo(6) }, { id: 1, adAt: daysAgo(2) }];
+    expect(preverifyTargets(items, q, now, 2).map((x) => x.id)).toEqual([1, 2]);
+  });
+});

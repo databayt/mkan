@@ -133,8 +133,8 @@ export function preverifyTargets<T extends PreverifyCandidate>(items: readonly T
   };
   const pool = askable.some((x) => !confirmed(x) && young(x)) ? askable.filter((x) => confirmed(x) || young(x)) : askable;
   const sorted = pool
-    .map((x, i) => ({ x, i, c: confirmed(x), r: confirmedRecently(x.confirmedAt, now), a: !!quality.get(x.id)?.answers && (adAgeDays(x.adAt, now) ?? 0) <= FRESH_DAYS, w: weight(x) }))
-    .sort((a, b) => Number(b.c) - Number(a.c) || Number(b.r) - Number(a.r) || Number(b.a) - Number(a.a) || b.w - a.w || a.i - b.i);
+    .map((x, i) => ({ x, i, c: confirmed(x), r: confirmedRecently(x.confirmedAt, now), a: !!quality.get(x.id)?.answers && (adAgeDays(x.adAt, now) ?? 0) <= FRESH_DAYS, f: (adAgeDays(x.adAt, now) ?? Infinity) <= FRESH_DAYS, w: weight(x) }))
+    .sort((a, b) => Number(b.c) - Number(a.c) || Number(b.r) - Number(a.r) || Number(b.a) - Number(a.a) || Number(b.f) - Number(a.f) || b.w - a.w || a.i - b.i);
   // Up to n asks go out together, so they must reach different brokers: a broker gets one message a day (outbox-pure.ts),
   // and a second home of his would only wait in the outbox. A confirmed home costs no ask and always keeps its place.
   const taken = new Set<string>();
