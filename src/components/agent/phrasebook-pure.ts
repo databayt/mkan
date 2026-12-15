@@ -100,7 +100,7 @@ const EN: Book = {
   reminder2h: [(f, h) => `${h} in 2 hours (${when(f)}). Call the broker if you're running late.`, (f, h) => `Heads up: ${h} is in 2 hours, ${when(f)}.`, (f, h) => `${h} at ${when(f)}, in about 2 hours. Tell me if anything changes.`],
   error: [() => "Sorry, that slipped on my side. Can you send it again?", () => "Sorry, I didn't catch that. Mind sending it again?"],
   stopConfirm: [() => "Done, I won't message you again. Send START any time to hear from us.", () => "Okay, no more messages from me. Write START whenever you want to come back."],
-  freeViewing: [() => (repMode() ? "Seeing a home with Mkan costs you nothing, and one of us comes along." : "Seeing a home through Mkan costs you nothing."), () => (repMode() ? "The viewing is free for you, and one of us comes with you." : "The viewing is free for you.")],
+  freeViewing: [() => (repMode() ? "Seeing a home with Mkan costs you nothing, and one of us comes along." : "Mkan is free for you."), () => (repMode() ? "The viewing is free for you, and one of us comes with you." : "You pay Mkan nothing: it is free for you.")],
 };
 
 const RW: Book = {
@@ -130,7 +130,7 @@ const RW: Book = {
   reminder2h: [(f, h) => `${h} mu masaha 2 (${when(f)}). Hamagara umukomisiyoneri nutinda.`, (f, h) => `Wibuke: ${h} mu masaha 2, ${when(f)}.`, (f, h) => `${h} saa ${when(f)}, mu masaha 2 nk'aya. Mbwira niba hari igihindutse.`],
   error: [() => "Mbabarira, hari ikitagenze neza kuri jye. Wongere ukohereze?", () => "Mbabarira, sinabyumvise neza. Wabyongera?"],
   stopConfirm: [() => "Ntabwo nzongera kukwandikira. Wandike START igihe wifuza kongera kutwumva.", () => "Nta butumwa nzongera kukwandikira. Wandike START igihe wifuza kugaruka."],
-  freeViewing: [() => (repMode() ? "Kureba inzu hamwe na Mkan ni ubuntu, kandi umwe muri twe azajyana nawe." : "Kureba inzu unyuze kuri Mkan ni ubuntu."), () => (repMode() ? "Gusura ni ubuntu kuri wowe, kandi umwe muri twe azajyana nawe." : "Gusura ni ubuntu kuri wowe.")],
+  freeViewing: [() => (repMode() ? "Kureba inzu hamwe na Mkan ni ubuntu, kandi umwe muri twe azajyana nawe." : "Mkan ni ubuntu kuri wowe."), () => (repMode() ? "Gusura ni ubuntu kuri wowe, kandi umwe muri twe azajyana nawe." : "Nta cyo wishyura Mkan, ni ubuntu.")],
 };
 
 const FR: Book = {
@@ -160,7 +160,7 @@ const FR: Book = {
   reminder2h: [(f, h) => `${h} dans 2 heures (${when(f)}). Appelez le courtier si vous êtes en retard.`, (f, h) => `Attention : ${h} dans 2 heures, ${when(f)}.`, (f, h) => `${h} à ${when(f)}, dans environ 2 heures. Dites-moi si quelque chose change.`],
   error: [() => "Désolé, un souci de mon côté. Pouvez-vous renvoyer votre message ?", () => "Désolé, je n'ai pas bien reçu. Vous pouvez le renvoyer ?"],
   stopConfirm: [() => "C'est noté, je ne vous écrirai plus. Envoyez START quand vous voulez reprendre.", () => "D'accord, plus de messages de ma part. Écrivez START quand vous voulez revenir."],
-  freeViewing: [() => (repMode() ? "Visiter avec Mkan est gratuit pour vous, et l'un de nous vous accompagne." : "Visiter via Mkan est gratuit pour vous."), () => (repMode() ? "La visite est gratuite, et l'un de nous vous accompagne." : "La visite est gratuite pour vous.")],
+  freeViewing: [() => (repMode() ? "Visiter avec Mkan est gratuit pour vous, et l'un de nous vous accompagne." : "Mkan est gratuit pour vous."), () => (repMode() ? "La visite est gratuite, et l'un de nous vous accompagne." : "Vous ne payez rien à Mkan, c'est gratuit pour vous.")],
 };
 
 const SW: Book = {
@@ -190,7 +190,7 @@ const SW: Book = {
   reminder2h: [(f, h) => `${h} baada ya saa 2 (${when(f)}). Mpigie dalali ukichelewa.`, (f, h) => `Kumbuka: ${h} baada ya saa 2, ${when(f)}.`, (f, h) => `${h} saa ${when(f)}, baada ya saa 2 hivi. Niambie kama kuna mabadiliko.`],
   error: [() => "Samahani, kuna hitilafu upande wangu. Unaweza kutuma tena?", () => "Samahani, sikupata vizuri. Unaweza kutuma tena?"],
   stopConfirm: [() => "Sawa, sitakutumia ujumbe tena. Tuma START wakati wowote ukitaka kurudi.", () => "Sawa, hakuna ujumbe zaidi kutoka kwangu. Andika START ukitaka kurudi."],
-  freeViewing: [() => (repMode() ? "Kuona nyumba na Mkan ni bure kwako, na mmoja wetu ataenda nawe." : "Kuona nyumba kupitia Mkan ni bure kwako."), () => (repMode() ? "Kuiona ni bure kwako, na mmoja wetu ataenda nawe." : "Kuiona ni bure kwako.")],
+  freeViewing: [() => (repMode() ? "Kuona nyumba na Mkan ni bure kwako, na mmoja wetu ataenda nawe." : "Mkan ni bure kwako."), () => (repMode() ? "Kuiona ni bure kwako, na mmoja wetu ataenda nawe." : "Hulipi Mkan chochote, ni bure kwako.")],
 };
 
 const AR: Book = {
@@ -220,7 +220,7 @@ const AR: Book = {
   reminder2h: [(f, h) => `${h} بعد ساعتين (${when(f)}). اتصل بالوسيط إن تأخرت.`, (f, h) => `تنبيه: ${h} بعد ساعتين، ${when(f)}.`, (f, h) => `${h} الساعة ${when(f)}، بعد ساعتين تقريبًا. أخبرني إن تغيّر شيء.`],
   error: [() => "عذرًا، حصل خلل من جهتي. ممكن ترسل رسالتك مرة ثانية؟", () => "عذرًا، لم تصلني جيدًا. ممكن تعيدها؟"],
   stopConfirm: [() => "تمام، لن أراسلك بعد الآن. أرسل START متى أردت العودة.", () => "حاضر، لا رسائل بعد الآن. اكتب START متى أردت أن ترجع."],
-  freeViewing: [() => (repMode() ? "المعاينة مع مكان مجانية لك، ويرافقك واحد منا." : "المعاينة عبر مكان مجانية لك."), () => (repMode() ? "المعاينة مجانية، ويرافقك واحد منا." : "المعاينة مجانية لك.")],
+  freeViewing: [() => (repMode() ? "المعاينة مع مكان مجانية لك، ويرافقك واحد منا." : "مكان مجاني لك."), () => (repMode() ? "المعاينة مجانية، ويرافقك واحد منا." : "لا تدفع شيئاً لمكان، الخدمة مجانية لك.")],
 };
 
 const BOOK: Record<Lang, Book> = { en: EN, rw: RW, fr: FR, sw: SW, ar: AR };

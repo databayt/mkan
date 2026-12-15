@@ -22,6 +22,38 @@ export function waitForPlaceLine(lang: Lang): string {
   }
 }
 
+/** Two hours before, and still no exact place: said instead of the reminder, with the broker's number. Never a cheerful "see you soon". */
+export function noPlaceYetReminder(lang: Lang, v: { title: string; label: string; broker: string | null }): string {
+  switch (lang) {
+    case "ar":
+      return `معاينة «${v.title}» ${v.label}، لكن الوسيط لم يرسل الموقع الدقيق بعد. من فضلك لا تنطلق الآن.${v.broker ? ` يمكنك الاتصال به: ${v.broker}.` : ""} سنكتب لك فور وصوله.`;
+    case "rw":
+      return `Gusura "${v.title}" ni ${v.label}, ariko komisiyoneri ntaratwoherereza aho inzu iri neza. Nyamuneka ntugende.${v.broker ? ` Wamuhamagara: ${v.broker}.` : ""} Tukwandikira akihatwoherereza.`;
+    case "fr":
+      return `La visite de « ${v.title} » est prévue ${v.label}, mais le courtier n'a pas encore envoyé l'adresse exacte. Ne partez pas encore, s'il vous plaît.${v.broker ? ` Vous pouvez l'appeler : ${v.broker}.` : ""} Nous vous écrivons dès que nous l'avons.`;
+    case "sw":
+      return `Ziara ya "${v.title}" ni ${v.label}, lakini dalali bado hajatuma mahali hasa. Tafadhali usiondoke bado.${v.broker ? ` Unaweza kumpigia: ${v.broker}.` : ""} Tutakuandikia tukipata.`;
+    default:
+      return `Your viewing of "${v.title}" is ${v.label}, but the broker hasn't sent the exact place yet. Please don't set off yet.${v.broker ? ` You can call them: ${v.broker}.` : ""} We'll write as soon as we have it.`;
+  }
+}
+
+/** A broker who charges to show a home: said to the tenant before they come, apart from Mkan, which is free. */
+export function visitFeeLine(lang: Lang, fee: string): string {
+  switch (lang) {
+    case "ar":
+      return `مكان مجاني لك. هذا الوسيط يطلب ${fee} فرنك مقابل الزيارة، تُدفع له عند المنزل.`;
+    case "rw":
+      return `Mkan ni ubuntu. Uyu mukomisiyoneri asaba ${fee} yo gusura, uyamuha ku nzu.`;
+    case "fr":
+      return `Mkan est gratuit. Ce courtier demande ${fee} pour la visite, à lui payer sur place.`;
+    case "sw":
+      return `Mkan ni bure. Dalali huyu anaomba ${fee} kwa ziara, unamlipa kwenye nyumba.`;
+    default:
+      return `Mkan is free. This broker asks ${fee} for the visit, paid to them at the house.`;
+  }
+}
+
 /** Asked of the broker, in their language (Kinyarwanda alone, French alone, else English). `now`: the tenant is on the way. */
 export function askPlaceMessage(v: { lang?: string | null; title: string; when: string; now?: boolean }): string {
   const l = (v.lang ?? "").toUpperCase();
@@ -55,6 +87,13 @@ export const saysLost = (text: string): boolean => LOST_RE.test(text.replace(/[�
 const MAP_LINK_RE = /https?:\/\/(?:www\.)?(?:maps\.google\.[a-z.]+|google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps)\S*/i;
 /** The map link in a broker's words (a shared WhatsApp location arrives as one: outbox-pure locationText), else null. */
 export const mapLinkIn = (text: string): string | null => text.match(MAP_LINK_RE)?.[0] ?? null;
+
+/** The broker's words without the map link and the place name a shared location carries in brackets. */
+export const withoutMapLink = (text: string): string =>
+  text
+    .replace(new RegExp(`${MAP_LINK_RE.source}(?:\\s*\\([^)]*\\))?`, "gi"), " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
 const PLACE_WORDS = /\b(?:at|near|in front of|behind|next to|opposite|kuri|hafi ya|imbere ya|devant|pr[èe]s de)\b/i;
 /** A broker's words as a meeting place: a map link with any short words beside it, or a short line that names a landmark. Null otherwise. */

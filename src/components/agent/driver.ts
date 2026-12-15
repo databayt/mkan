@@ -29,7 +29,7 @@ import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availab
 import { askTimeAtPick, markPickAsk, pickWaits } from "./pick-time";
 import { canSpend, claudeClient, DRIVER_MODEL, noteFailure, recordSpend } from "./claude";
 import { openDemand, optInDemand } from "./demand";
-import { proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
+import { bookedViewingOf, visitFeeFor, proposeViewing, openViewingAsk, readViewingAsk } from "./deal";
 import { phrase } from "./phrasebook-pure";
 import { moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
 import { converse, type LoopResult } from "./driver-loop";
@@ -52,6 +52,7 @@ import { homeSentence, homesBatchSentence, FIRST_SHOW, LAST_MOVE_SHOW, showCap }
 import { homeVisuals } from "./home-visuals";
 import { checkText, isLanguageNeutral, MAX_HOMES, panelLocale, readHomeRef, type CheckOutcome, type HomeMedia, type WaLang } from "./whatsapp-format";
 import { offerSlots } from "./viewing-loop";
+import { viewingMode } from "./viewing-loop-pure";
 import { noteRwSamples, writerFacts } from "./writer";
 import { noteFacts, priceNotesFor, priceToolResult, type PriceNote } from "./price-tool";
 
@@ -594,12 +595,14 @@ async function slotsTool(t: Turn, input: Record<string, unknown>) {
   const item = input.home_number == null ? null : homeByNumber(t, input.home_number);
   if (input.home_number != null && !item) return { error: "no such home in the latest list" };
   if (item && ((await isTakenNow(t, item.id)) || item.availability === "rented")) return { error: TAKEN_FOR_MODEL, taken: true, home_number: input.home_number };
+  // Who is at the house, as it really is (MKAN_VIEWING_MODE): the model was told "someone from Mkan" in free mode too.
+  const who = viewingMode() === "rep" ? "someone from Mkan meets the tenant at the house" : "the broker meets the tenant at the house; nobody from Mkan comes";
   const times = await offerSlots().catch(() => [] as Date[]);
   const labels = times.map((x) => viewingLabel(x, t.lang));
   if (!item) {
     t.events.push(["viewing_proposed", "waiting_person", { tool: "offer_viewing_slots", slots: labels }]);
     return labels.length
-      ? { slots: labels, who: "someone from Mkan meets the tenant at the house", note: "No home is lined up yet: say viewings can be on these times, then ask the one missing thing so you can find the home." }
+      ? { slots: labels, who, note: "No home is lined up yet: say viewings can be on these times, then ask the one missing thing so you can find the home." }
       : { slots: [], note: "No time is free in the next days: ask which day suits the tenant." };
   }
   // The first time offered is on the table for a bare "ok" (viewing-loop acceptInner, via whatsapp-chat) — without `offered` on the
@@ -607,9 +610,10 @@ async function slotsTool(t: Turn, input: Record<string, unknown>) {
   await openViewingAsk(t.phone, t.taskId, item.id, times.length ? { offered: times[0]!.toISOString(), offeredBy: "mkan", slots: labels } : undefined).catch(() => {});
   t.offered = { id: item.id, labels, at: times.map((x) => x.toISOString()) };
   t.events.push(["viewing_proposed", "waiting_person", { tool: "offer_viewing_slots", listingId: item.id, slots: labels }]);
+  const fee = viewingMode() === "free" ? await visitFeeFor(item.id).catch(() => null) : null;
   return labels.length
-    ? { home_number: input.home_number, title: item.title, slots: labels, who: "someone from Mkan meets the tenant at the house", note: "Offer exactly these two labels." }
-    : { home_number: input.home_number, slots: [], who: "someone from Mkan meets the tenant at the house", note: "No time is free in the next days: ask which day suits the tenant." };
+    ? { home_number: input.home_number, title: item.title, slots: labels, who, ...(fee ? { visit_fee: fee } : {}), note: fee ? `Offer exactly these two labels, and say the broker asks ${fee} for the visit (Mkan itself is free).` : "Offer exactly these two labels." }
+    : { home_number: input.home_number, slots: [], who, note: "No time is free in the next days: ask which day suits the tenant." };
 }
 
 export async function bookTool(t: Turn, input: Record<string, unknown>) {
@@ -803,6 +807,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     // A message with no language in it ("1", "ok", a code) keeps the language of the last one that had some.
     const basisText = !isLanguageNeutral(message.text) ? message.text : [...tenantMessages].reverse().find((x) => !isLanguageNeutral(x)) ?? message.text;
     const viewingAsk = await readViewingAsk(phone).catch(() => null);
+    const bookedNow = await bookedViewingOf(phone, lang).catch(() => null);
     // A person at Mkan who typed in this chat (Abdout takes over from the phone): his words are in what the model reads.
     const humans = await humanTurnsFor(input.digits);
     const chat = mergeHumanLines(chatLines(before), humans);
@@ -828,6 +833,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       })(),
       pick: t.pick ? { number: t.pick.number, id: t.pick.id, title: t.pick.title, how: t.pick.how, sure: t.pick.sure } : null,
       ...(humanInChat ? { humanInChat } : {}),
+      booked: bookedNow ? { home: bookedNow.home, time: bookedNow.time, exactPlace: bookedNow.exactPlace } : null,
       refHome: input.refHome ? { code: `K${input.refHome.id}`, found: true, ...(input.refHome.taken ? { taken: true } : {}) } : readHomeRef(message.text) ? { code: `K${readHomeRef(message.text)}`, found: false } : null,
     };
     const toolResults: unknown[] = [];

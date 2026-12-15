@@ -81,10 +81,15 @@ export async function sendMessages(all: Outgoing[], heading: string): Promise<Se
   // The same words to the same person within a day are sent once (2026-12-15: "Viewing confirmed" went out twice in two
   // minutes, "still waiting" twice in one). A failed look-up never stops a message.
   const before = await db.outboundMessage
-    .findMany({ where: { to: { in: messages.map((m) => m.to) }, status: { in: ["QUEUED", "SENT"] }, createdAt: { gte: new Date(Date.now() - 86_400_000) } }, select: { to: true, body: true } })
-    .catch(() => [] as { to: string; body: string }[]);
+    .findMany({ where: { to: { in: messages.map((m) => m.to) }, status: { in: ["QUEUED", "SENT"] }, createdAt: { gte: new Date(Date.now() - 86_400_000) } }, select: { id: true, to: true, body: true } })
+    .catch(() => [] as { id: string; to: string; body: string }[]);
   const sentAlready = new Set((before ?? []).map((r) => `${r.to}\n${r.body}`));
   const isNew = (m: Outgoing) => !sentAlready.has(`${m.to}\n${m.body}`);
+  // A question left out still belongs to its requests: the one already sent carries them, so the answer finds them.
+  for (const m of messages) {
+    const same = !isNew(m) && m.brokerRequestIds?.length ? (before ?? []).find((r) => r.to === m.to && r.body === m.body) : null;
+    if (same) await db.outboundMessage.update({ where: { id: same.id }, data: { brokerRequestIds: { push: m.brokerRequestIds } } }).catch(() => {});
+  }
   messages = messages.filter(isNew);
   if (messages.length === 0) return on ? "queued" : "manual";
   await db.outboundMessage.createMany({

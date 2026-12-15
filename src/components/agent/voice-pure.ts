@@ -170,7 +170,7 @@ const PURPOSE: Record<PhraseKind, string> = {
   reminder2h: "Remind them the viewing is in about two hours, with the home and time from the facts. The broker meets them there; never say that Mkan or anyone from Mkan will be there.",
   error: "Apologise briefly for a slip on your side and ask them to send that again.",
   stopConfirm: "Confirm you will not message them again; START brings Mkan back.",
-  freeViewing: "Say that seeing a home with Mkan costs the tenant nothing and the broker meets them there.",
+  freeViewing: "Say that Mkan is free for the tenant and the broker meets them there.",
 };
 
 /** Kinds the model never writes: they carry a fixed meaning or a command word, so they stay as the phrasebook has them. */

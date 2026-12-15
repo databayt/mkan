@@ -34,6 +34,7 @@ import { isOffer, parseBrokerReply, readTakenWithOther, repostAnswer, type Broke
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements } from "./requirements";
 import { answerTerms, introBrokerUpdate, introReplyFor } from "./deal-intro";
 import { readViewingTime, viewingLabel } from "./deal-pure";
+import { mapLinkIn, withoutMapLink } from "./meet-words-pure";
 import { brokerViewingReply, noteMeetingPlace, type ViewingReply } from "./viewing-loop";
 import { readState, writeState } from "./wa-state";
 import { BRIEF_OFFER_KIND, brokerOfferLine, isBriefLabel, readsAsOffer, type BriefOfferPayload } from "./brief-pure";
@@ -226,6 +227,18 @@ async function stampReply(brokerId: string, at: Date) {
 }
 
 export async function handleBrokerReply(input: { brokerId: string; phone: string; text: string; photoUrls: string[]; at: Date; quotedId?: string | null }): Promise<InboxAction> {
+  // A location or a map link is a place and nothing else: its digits read as a "1 = yes" (2026-12-15). It is noted first, and
+  // only the words around it are read as a reply.
+  if (mapLinkIn(input.text)) {
+    const placed = await noteMeetingPlace(input.brokerId, input.text, input.at).catch(() => null);
+    const words = withoutMapLink(input.text);
+    if (words) {
+      const action = await handleBrokerReply({ ...input, text: words });
+      if (action.kind !== "none" || placed == null) return action;
+    } else await stampReply(input.brokerId, input.at);
+    if (placed == null) return { kind: "none" };
+    return { kind: "viewing", listingId: placed, outcome: "place", reply: await replyTo(input.phone, "auto-viewing-place", "Thank you, noted.", input.brokerId) };
+  }
   const { brokerId, phone, text, photoUrls, at } = input;
   await stampReply(brokerId, at);
   await learnLanguage(brokerId, text);

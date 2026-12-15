@@ -20,13 +20,13 @@ import "server-only";
  */
 import { db } from "@/lib/db";
 import { waLink } from "../../../scripts/crm/public-links";
-import { viewingRep } from "./broker-message";
+import { viewingRep, shortRwf } from "./broker-message";
 import { replyLang, toLang, type Lang } from "./language";
 import { tenantNotice, sentLinesFor } from "./notice";
 import { langFor } from "./prefer-lang";
 import { freeBookingConfirmed, tookItAsk, tookItThanks, withFreeViewing } from "./phrasebook-pure";
 import { homeSpot, isExact } from "./home-spot";
-import { askPlaceMessage, lostReply, saysLost, waitForPlaceLine } from "./meet-words-pure";
+import { askPlaceMessage, lostReply, noPlaceYetReminder, saysLost, visitFeeLine, waitForPlaceLine } from "./meet-words-pure";
 import { freeThreshold, viewingFallbackCard, viewingMode } from "./viewing-loop-pure";
 import { newHomesFor } from "./follow-homes";
 import { dealEvent } from "./deal-event";
@@ -145,6 +145,22 @@ async function trace(taskId: string, kind: "viewing_proposed" | "viewing_confirm
 /** `messages`, when the caller has them: an answer a day or more after the tenant last wrote names the day they asked. */
 type DealTask = { id: string; locale: string; shortlist: unknown; messages?: unknown; profile: { waPhone: string | null } | null };
 
+/** What the home's broker asks for a visit, as they told us ("10k"); null when they ask nothing or never said. */
+export async function visitFeeFor(listingId: number): Promise<string | null> {
+  const yes = await db.brokerRequest.findFirst({ where: { listingId, status: "AVAILABLE", respondedAt: { not: null } }, orderBy: { respondedAt: "desc" }, select: { brokerUserId: true } });
+  const select = { broker: { select: { visitFee: true } } } as const;
+  const link =
+    (yes ? await db.listingBroker.findFirst({ where: { listingId, userId: yes.brokerUserId, brokerId: { not: null } }, select }) : null) ??
+    (await db.listingBroker.findFirst({ where: { listingId, brokerId: { not: null } }, orderBy: [{ role: "desc" }, { createdAt: "asc" }], select }));
+  const fee = link?.broker?.visitFee ?? 0;
+  return fee > 0 ? shortRwf(fee) : null;
+}
+/** The same as a line for the tenant. A look-up that fails says nothing. */
+async function visitFeeSaid(listingId: number, lang: Lang): Promise<string | null> {
+  const fee = await visitFeeFor(listingId).catch(() => null);
+  return fee ? visitFeeLine(lang, fee) : null;
+}
+
 /**
  * The deal sheet for a home a broker said is free — what it costs, what Mkan covers, "when can you
  * come?" — and the 72 h window in which the tenant's next day-and-time is read as the viewing.
@@ -171,7 +187,8 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
     lang,
   );
   // The "one of us goes with you" pitch is only true while Mkan's person goes (MKAN_VIEWING_MODE=rep).
-  const body = viewingMode() === "rep" ? withFreeViewing(sheet, lang, sent) : sheet;
+  const fee = viewingMode() === "free" ? await visitFeeSaid(listingId, lang) : null;
+  const body = viewingMode() === "rep" ? withFreeViewing(sheet, lang, sent) : fee ? `${sheet}\n${fee}` : sheet;
   const kept = await readViewingAsk(to);
   // A time asked at the pick (pick-time.ts) is the tenant's time the moment the broker says the home is free: it is
   // settled below like any other (books at once, the broker is told) — no second ask, no one-tap decision (databayt/mkan#128).
@@ -447,6 +464,7 @@ export async function bookViewing(input: {
     // The broker's spot, else the home's own exact pin, else its area (home-spot.ts): an area is never worded as the place.
     const spot = await homeSpot(input.listingId, input.place, chatLang);
     const phone = input.meet?.phone ?? yes?.broker.phoneNumber ?? null;
+    const feeLine = free ? await visitFeeSaid(input.listingId, chatLang) : null;
     const body = free
       ? [
           freeBookingConfirmed(chatLang, {
@@ -457,6 +475,7 @@ export async function bookViewing(input: {
             where: spot?.text ?? input.place?.trim() ?? null,
             exact: isExact(spot),
           }),
+          feeLine,
           terms ? confirmedTermsLine(chatLang, terms, moveIn) : null,
         ]
           .filter(Boolean)
@@ -535,7 +554,8 @@ export async function viewingReminders(now = new Date()): Promise<number> {
           mark === "after"
             ? afterViewingMessage(dealLang(lang), title)
             : await tenantNotice(mark === "2h" ? "reminder2h" : "reminderDay", { home: title, when: viewingLabel(v.scheduledFor, lang), day, extra: { rep } }, { phone: v.contactPhone, taskId: v.taskId, lang });
-        const body = placeless ? `${line}\n${waitForPlaceLine(lang)}` : line;
+        const body = !placeless ? line : mark === "2h" ? noPlaceYetReminder(lang, { title, label: viewingLabel(v.scheduledFor, lang), broker: await viewingBrokerPhone(v.id, v.listingId, v.brokerId).catch(() => null) }) : `${line}\n${waitForPlaceLine(lang)}`;
+        if (placeless && mark === "2h") await postSlackCard(`📍 K${v.listingId}: a viewing is in 2 h and the broker has not sent the exact place. The tenant was told not to set off yet.`).catch(() => {});
         // Labelled with the visit: the outbox marks it when it goes out (wa-outbox.ts drain).
         const channel = await sendMessages([{ kind: "TENANT_ALERT", to: v.contactPhone, body, label: reminderLabel(mark, v.id) }], `Viewing ${mark} → tenant`);
         // A manual send is a person tapping the #mkan card: it counts as sent, as before.
@@ -570,6 +590,20 @@ async function viewingBrokerPhone(visitId: number, listingId: number, brokerId: 
   const yes = await db.brokerRequest.findFirst({ where: { listingId, status: "AVAILABLE", visitId }, select: { broker: { select: { phoneNumber: true } } } }).catch(() => null);
   const phone = yes?.broker.phoneNumber ?? (brokerId ? (await db.broker.findUnique({ where: { id: brokerId }, select: { phones: true } }))?.phones[0] : null) ?? null;
   return phone ? `+${phone.replace(/\D/g, "")}` : null;
+}
+
+/** The viewing this person has coming (or had in the last 3 h), for the driver's facts; null when none. */
+export async function bookedViewingOf(address: string | null | undefined, lang: Lang, now = new Date()): Promise<{ home: string; time: string; exactPlace: string | null; brokerPhone: string | null } | null> {
+  if (!address) return null;
+  const digits = phoneKey(address);
+  const v = await db.listingVisit.findFirst({
+    where: { outcome: "Scheduled", contactPhone: { in: [`+${digits}`, digits] }, scheduledFor: { gte: new Date(now.getTime() - 3 * 3_600_000) } },
+    orderBy: { scheduledFor: "asc" },
+    select: { id: true, listingId: true, scheduledFor: true, meetingPoint: true, brokerId: true, listing: { select: { title: true } } },
+  });
+  if (!v) return null;
+  const spot = await homeSpot(v.listingId, v.meetingPoint, lang);
+  return { home: v.listing.title?.trim() || `K${v.listingId}`, time: viewingLabel(v.scheduledFor, lang), exactPlace: isExact(spot) ? spot!.text : null, brokerPhone: await viewingBrokerPhone(v.id, v.listingId, v.brokerId) };
 }
 
 /**

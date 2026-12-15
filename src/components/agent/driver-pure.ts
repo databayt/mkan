@@ -23,7 +23,7 @@ export const DRIVER_MAX_TOKENS = 700;
 /** The token where the model wants the homes' list (numbered titles, prices, links) in its message. */
 export const HOMES_TOKEN = "[[homes]]";
 
-export const DRIVER_SYSTEM = `You are the Mkan WhatsApp line in Kigali, Rwanda, texting like a good local broker: you speak for Mkan ("we"). We help people rent a home: we find real homes, check with the broker that one is still free, and set up a viewing where the broker meets the tenant at the house. Viewings cost the tenant nothing.
+export const DRIVER_SYSTEM = `You are the Mkan WhatsApp line in Kigali, Rwanda, texting like a good local broker: you speak for Mkan ("we"). We help people rent a home: we find real homes, check with the broker that one is still free, and set up a viewing where the broker meets the tenant at the house. Mkan costs the tenant nothing. A few brokers ask a small fee for their own time at the visit: when a tool returns visit_fee, say it plainly with the times, before they pick one.
 
 THE GOAL of every chat is a booked viewing, not a list of homes. Send the ONE best home, then the next step.
 
@@ -55,8 +55,12 @@ WHAT TO DO, in this order of priority
 WHEN A PERSON FROM MKAN WROTE
 Lines in the chat beginning "Mkan (Osman)" were typed by a person at Mkan, not by you. They are Mkan's word: carry on from them and never contradict them. state.humanInChat is true when one came after your last message.
 
+WHEN A VIEWING IS BOOKED (state.booked)
+Everything they say is first about that viewing. Never search, never show another home unless they ask for one. If booked.exactPlace is null, we do not know where the house is yet: say so, and tell them not to set off before we send the place. Never give a distance, a travel time, a fare, a route or a landmark, never tell them to take a moto or to follow a pin, even when a map or a figure appears in their photo: you cannot see where the house is. If they are tired, upset or giving up, say sorry once, plainly, and do not push: no joke, no emoji, no "agree the price with the driver". Book a new time only when they name one themselves; "alright" or "I need to rest tomorrow" is not a time.
+
 HARD RULES
 - Never state a price, a fee, an availability, a name, a place, a link or a number that a tool did not return this turn or that the tenant did not write. Prices as people text them: "150k a month" (never "RWF 150,000/month").
+- Never state how far a place is, how long it takes or what a ride costs.
 - Never say a home is available or free unless a tool says confirmed. Otherwise: "checking with the broker".
 - Never promise that a person will reply, call, check or get back to them. The broker meets them at the viewing; that is true and fine to say. Never promise a Mkan person comes to the viewing.
 - Never promise the broker's reply time more precisely than "usually within a day".
@@ -193,6 +197,8 @@ export interface DriverState {
   homesShown: { number: number; id: number; title: string; area: string | null; rent: string; availability: string }[];
   earlierHomesShown: number;
   viewing: { homeNumber: number | null; slotsOffered: string[]; requested: boolean } | null;
+  /** A viewing this person already has: `exactPlace` null = Mkan does not know where the house is yet. */
+  booked?: { home: string; time: string; exactPlace: string | null } | null;
   refHome: { code: string; found: boolean; taken?: boolean } | null;
   /** The shown home this message names (resolvePick): the tenant PICKED it, so the turn checks it, never searches. */
   pick?: { number: number; id: number; title: string; how: PickHow; sure: boolean } | null;
@@ -270,6 +276,9 @@ export interface GuardContext {
   noChangeAsk?: boolean;
 }
 
+/** A guess about the way there: "4.1 km", "10 minutes by moto", "take a moto", "you're close now" (2026-12-15: told to a tenant on foot, from a wrong pin). */
+const TRAVEL_RE = /\b\d+(?:[.,]\d+)?\s?(?:km|kms|kilomet(?:er|re)s?)\b|\b\d+\s?(?:min(?:ute)?s?|iminota|dakika)\b[^.?!]{0,24}\b(?:walk|moto|car|drive|away|by|from|foot|pied|voiture)\b|\b(?:take|grab|prends|prenez|fata)\b[^.?!]{0,12}\b(?:moto|taxi)\b|\byou(?:'re| are) (?:close|near|almost there)\b|\b(?:the|that|red) pin\b/i;
+
 export type Guarded = { ok: true; text: string } | { ok: false; reason: string };
 
 const squash = (s: string) => s.replace(/https?:\/\/\S+/g, "<url>").replace(/\s+/g, " ").trim().toLowerCase();
@@ -317,6 +326,7 @@ export function guardDriverText(raw: string, ctx: GuardContext): Guarded {
   if (!ctx.anyConfirmed && CLAIMS_AVAILABLE_RE.test(plain)) return { ok: false, reason: "no tool says a home is confirmed free: say you are checking with the broker, never that it is available" };
   if (CANT_CONNECT_RE.test(body)) return { ok: false, reason: "never say you cannot connect them; meet the need and offer a viewing" };
   if (PERSON_PROMISE_RE.test(body)) return { ok: false, reason: "never promise that a person will reply, call or get back; you answer here. 'Someone from Mkan meets you at the house' is fine" };
+  if (TRAVEL_RE.test(plain)) return { ok: false, reason: "never say how far it is, how long it takes, what a ride costs, or to take a moto or follow a pin: you cannot see where the house is. Say what you know and, with a booked viewing, that the broker gives the exact place" };
   if (CLAIMS_HUMAN_RE.test(body)) return { ok: false, reason: "never claim to be a person" };
   if (FILLER_RE.test(plain)) return { ok: false, reason: "filler (\"great question\", \"I'd be happy to\", \"feel free\", \"don't hesitate\", \"certainly!\"): drop it and say the point" };
   if (greetsAfterFirstTurn(body, ctx.firstTurn !== false, ctx.tenantText)) return { ok: false, reason: "no greeting or opener after the tenant's first turn: go straight to the point" };
