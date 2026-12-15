@@ -44,6 +44,7 @@ import { parseBrokerReply } from "./broker-reply";
 import { homeForRef, homeForShortCode } from "./home-ref";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { isPersonal } from "./personal";
+import { noteAnger } from "./anger";
 import { answerCheckIn, askConnect, askWhichHome, takeWhichHome } from "./connect";
 import { wantsBroker } from "./connect-pure";
 import { viewingMode } from "./viewing-loop-pure";
@@ -220,6 +221,7 @@ export async function handleTenantWhatsApp(input: {
   // The person's language, read once for this message (prefer-lang.ts): stored per address, moved only by clear evidence.
   const lang: WaLang = await notePersonWords(digits, rest || raw, (current ?? latest)?.locale);
   const d = await waDict(lang);
+  if (!personal && !tiktok) await noteAnger("tenant", profile.waPhone ?? `+${digits}`, rest);
   if ((row?.turns ?? 0) >= MAX_TURNS_PER_HOUR) return { reply: busyText(d, "rate"), taskId: current?.id ?? null };
 
   // "Are you a bot?" gets the truth; the team hears it in #mkan.

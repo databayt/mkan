@@ -6873,10 +6873,15 @@
           "means": "Tenants wait too long and leave.",
           "fix": "Ask during working hours and move to the next broker after 2 hours."
         },
-        "brokerShareAgreed": {
-          "t": "Brokers who agreed Mkan's terms",
-          "means": "Brokers say yes but don't agree to share.",
-          "fix": "Ask the terms with the tenant: 10% of the commission and a free viewing."
+        "brokerThumbs": {
+          "t": "Brokers who got to talk to the tenant",
+          "means": "We connect people who never manage to talk.",
+          "fix": "Read the 👎 chats and ask the broker what went wrong."
+        },
+        "brokerCalm": {
+          "t": "Brokers with no complaint",
+          "means": "Some brokers are annoyed with us.",
+          "fix": "Open the 😟 cards in #mkan and answer them yourself."
         },
         "freshAsked": {
           "t": "Asks about fresh homes",
@@ -6907,6 +6912,11 @@
           "t": "Answers marked helpful",
           "means": "The bot's answers miss what people asked.",
           "fix": "Read the thumbs-down chats and fix the reading or the ranking."
+        },
+        "tenantCalm": {
+          "t": "Tenants with no complaint",
+          "means": "Some tenants are unhappy with us.",
+          "fix": "Open the 😟 cards in #mkan and answer them yourself."
         },
         "returning": {
           "t": "Tenants who come back",

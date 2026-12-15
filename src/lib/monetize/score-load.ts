@@ -44,7 +44,7 @@ export async function loadScoreQueries(now = Date.now()): Promise<ScoreQueries> 
   const since = new Date(now - 30 * DAY);
   const since90 = new Date(now - 90 * DAY);
   const live = new Date(LIVE_SINCE);
-  const [post30, people, asks, deals, brokers, feedback, stops, shareYes, toAsk, intro, picks, told, tiktok, fresh, liveRoad, brief] = await Promise.all([
+  const [post30, people, asks, deals, brokers, feedback, stops, shareYes, toAsk, intro, picks, told, tiktok, fresh, liveRoad, brief, angry] = await Promise.all([
     db.blockSnapshot
       .findFirst({ where: { block: "post", at: { lte: since } }, orderBy: { at: "desc" }, select: { at: true, metrics: true } })
       .then((r) => (r ? pointOf(r.at, r.metrics) : null))
@@ -85,15 +85,17 @@ export async function loadScoreQueries(now = Date.now()): Promise<ScoreQueries> 
              COUNT(*) FILTER (WHERE "lastReplyAt" >= ${since} AND "replyMinutes" IS NOT NULL)::int AS "replyN"
       FROM "Broker" WHERE "mergedIntoId" IS NULL`.catch(() => [{ asked: 0, optOut: 0, saidYes: 0, agreed: 0, replyMedianMin: null, replyN: 0 }]),
     // 1–5 answers (deal.ts follow-ups) and the web thumbs.
-    db.$queryRaw<{ tenantAvg: number | null; tenantN: number; brokerAvg: number | null; brokerN: number; up: number; down: number }[]>`
+    db.$queryRaw<{ tenantAvg: number | null; tenantN: number; brokerAvg: number | null; brokerN: number; up: number; down: number; brokerUp: number; brokerDown: number }[]>`
       SELECT AVG((payload->>'score')::float) FILTER (WHERE payload->>'kind' = 'score' AND payload->>'who' = 'tenant') AS "tenantAvg",
              COUNT(*) FILTER (WHERE payload->>'kind' = 'score' AND payload->>'who' = 'tenant')::int AS "tenantN",
              AVG((payload->>'score')::float) FILTER (WHERE payload->>'kind' = 'score' AND payload->>'who' = 'broker') AS "brokerAvg",
              COUNT(*) FILTER (WHERE payload->>'kind' = 'score' AND payload->>'who' = 'broker')::int AS "brokerN",
-             COUNT(*) FILTER (WHERE payload->>'kind' = 'good' AND "createdAt" >= ${since})::int AS up,
-             COUNT(*) FILTER (WHERE payload->>'kind' = 'bad' AND "createdAt" >= ${since})::int AS down
+             COUNT(*) FILTER (WHERE payload->>'kind' = 'good' AND COALESCE(payload->>'who', 'tenant') = 'tenant' AND "createdAt" >= ${since})::int AS up,
+             COUNT(*) FILTER (WHERE payload->>'kind' = 'bad' AND COALESCE(payload->>'who', 'tenant') = 'tenant' AND "createdAt" >= ${since})::int AS down,
+             COUNT(*) FILTER (WHERE payload->>'kind' = 'good' AND payload->>'who' = 'broker' AND "createdAt" >= ${since})::int AS "brokerUp",
+             COUNT(*) FILTER (WHERE payload->>'kind' = 'bad' AND payload->>'who' = 'broker' AND "createdAt" >= ${since})::int AS "brokerDown"
       FROM "AgentEvent" WHERE kind = 'feedback' AND "createdAt" >= ${since90}`.catch(() => [
-      { tenantAvg: null, tenantN: 0, brokerAvg: null, brokerN: 0, up: 0, down: 0 },
+      { tenantAvg: null, tenantN: 0, brokerAvg: null, brokerN: 0, up: 0, down: 0, brokerUp: 0, brokerDown: 0 },
     ]),
     db.$queryRaw<{ stops: number; wa: number }[]>`
       SELECT COALESCE((SELECT jsonb_array_length(value::jsonb) FROM "WaState" WHERE key = 'tenant-stop' AND jsonb_typeof(value::jsonb) = 'array'), 0)::int AS stops,
@@ -189,6 +191,14 @@ export async function loadScoreQueries(now = Date.now()): Promise<ScoreQueries> 
         FROM "Deal" WHERE "createdAt" >= ${live}`,
     ]).catch(() => null),
     readBriefCounts(briefSource, since),
+    // People who wrote something unhappy (agent/anger.ts, one row a person a day), counted once each. Nothing recorded yet
+    // is null, never "everyone is calm": the reader must have run for a day first.
+    db.$queryRaw<{ tenants: number; brokers: number; brokersWritten: number; since: Date | null }[]>`
+      SELECT COUNT(DISTINCT split_part(key, ':', 3)) FILTER (WHERE key LIKE 'angry:tenant:%' AND "updatedAt" >= ${since})::int AS tenants,
+             COUNT(DISTINCT split_part(key, ':', 3)) FILTER (WHERE key LIKE 'angry:broker:%' AND "updatedAt" >= ${since})::int AS brokers,
+             (SELECT COUNT(DISTINCT "to") FROM "OutboundMessage" WHERE kind <> 'TENANT_ALERT' AND status = 'SENT' AND "sentAt" >= ${since})::int AS "brokersWritten",
+             MIN("updatedAt") AS since
+      FROM "WaState" WHERE key LIKE 'angry:%'`.catch(() => null),
   ]);
   const b = brokers[0]!;
   const f = feedback[0]!;
@@ -207,6 +217,7 @@ export async function loadScoreQueries(now = Date.now()): Promise<ScoreQueries> 
     deals: deals[0]!,
     ...(fresh?.[0] ? { fresh: fresh[0] } : {}),
     ...(brief ? { brief } : {}),
+    ...(angry?.[0]?.since ? { angry: { tenants: angry[0].tenants, brokers: angry[0].brokers, brokersWritten: angry[0].brokersWritten } } : {}),
     ...(liveRoad
       ? { live: { asked: liveRoad[0][0]?.asked ?? 0, yes: liveRoad[0][0]?.yes ?? 0, viewing: liveRoad[1][0]?.booked ?? 0, viewed: liveRoad[1][0]?.viewed ?? 0, paid: liveRoad[1][0]?.paid ?? 0 } }
       : {}),

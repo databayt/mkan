@@ -35,6 +35,7 @@ import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements } from "./req
 import { answerTerms, introBrokerUpdate, introReplyFor } from "./deal-intro";
 import { readViewingTime, viewingLabel } from "./deal-pure";
 import { answerCheckIn, answerConnect, answerFee } from "./connect";
+import { noteAnger } from "./anger";
 import { mapLinkIn, withoutMapLink } from "./meet-words-pure";
 import { brokerViewingReply, noteMeetingPlace, type ViewingReply } from "./viewing-loop";
 import { readState, writeState } from "./wa-state";
@@ -245,6 +246,7 @@ export async function handleBrokerReply(input: { brokerId: string; phone: string
   const { brokerId, phone, text, photoUrls, at } = input;
   await stampReply(brokerId, at);
   await learnLanguage(brokerId, text);
+  await noteAnger("broker", phone, text, at);
   // A person answers "are you a bot?" (wa-outbox flags it in #mkan); the inbox stays quiet.
   if (parseBrokerReply(text).asksIfBot) return { kind: "none" };
   // The broker answers the ask they quoted (2026-11-06: a reply to Monday's ask used to mark Tuesday's

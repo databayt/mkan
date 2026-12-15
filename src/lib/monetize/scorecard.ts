@@ -72,7 +72,9 @@ export const PARTS: PartDef[] = [
   // Brokers: do they answer, fast, agree Mkan's terms, stay, like the tenants we send.
   { key: "brokerAnswerRate", tile: "brokers", op: ">=", target: 0.3, unit: "pct", minN: 5, days: 30 },
   { key: "brokerReplyMin", tile: "brokers", op: "<=", target: 60, unit: "min", minN: 3, days: 30 },
-  { key: "brokerShareAgreed", tile: "brokers", op: ">=", target: 0.5, unit: "pct", minN: 5, days: 0 },
+  // Mkan is free: no share is asked, so what counts is whether the tenant we connected was worth it, and whether we annoyed them.
+  { key: "brokerThumbs", tile: "brokers", op: ">=", target: 0.8, unit: "pct", minN: 5, days: 30 },
+  { key: "brokerCalm", tile: "brokers", op: ">=", target: 0.95, unit: "pct", minN: 5, days: 30 },
   // Brokers are asked about homes that are still fresh (a ~10-day-old ad is mostly gone: the root cause found 2026-11-29), and the demand-led briefs get a home offered.
   { key: "freshAsked", tile: "brokers", op: ">=", target: 0.7, unit: "pct", minN: 5, days: 30 },
   { key: "briefToOffer", tile: "brokers", op: ">=", target: 0.3, unit: "pct", minN: 5, days: 30 },
@@ -81,6 +83,7 @@ export const PARTS: PartDef[] = [
   // Tenants: what they say, whether they come back, whether they hear back in time.
   { key: "tenantRating", tile: "tenants", op: ">=", target: 4.3, unit: "score", minN: 3, days: 90 },
   { key: "thumbsUp", tile: "tenants", op: ">=", target: 0.8, unit: "pct", minN: 5, days: 30 },
+  { key: "tenantCalm", tile: "tenants", op: ">=", target: 0.95, unit: "pct", minN: 5, days: 30 },
   { key: "returning", tile: "tenants", op: ">=", target: 0.2, unit: "pct", minN: 5, days: 30 },
   { key: "noStop", tile: "tenants", op: ">=", target: 0.95, unit: "pct", minN: 5, days: 0 },
   { key: "answeredIn3h", tile: "tenants", op: ">=", target: 0.5, unit: "pct", minN: 5, days: 30 },

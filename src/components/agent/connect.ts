@@ -177,6 +177,8 @@ export async function answerCheckIn(phone: string, text: string, lang: Lang, now
   await drop(checkKey(phone));
   if (!c) return null;
   await writeState(check.key, { ...c, [check.side === "tenant" ? "tenantThumb" : "brokerThumb"]: thumb });
+  const taskId = check.key.split(":")[1];
+  if (taskId) await appendTaskEvent(taskId, "feedback", "done", { kind: thumb === "up" ? "good" : "bad", who: check.side, at: now.toISOString() }).catch(() => {});
   if (thumb === "down") await postSlackCard(`👎 K${c.listingId} (${c.title}): the ${check.side} says they did not get to talk. They were asked what went wrong; read their next message.`).catch(() => {});
   return { reply: checkInThanks(lang, thumb === "up"), up: thumb === "up" };
 }

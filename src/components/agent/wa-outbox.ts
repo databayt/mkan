@@ -185,6 +185,15 @@ async function drain(dry: boolean, log: Log, sendsOff: boolean): Promise<{ sent:
   const cap = dailyCap();
   const brokerPhones = [...new Set(rows.filter((r) => r.kind !== "TENANT_ALERT").map((r) => phoneKey(r.to)))];
   const resting = sendsOff ? new Map<string, RestReason>() : await restingBrokers(brokerPhones, now);
+  // Each broker's last word to us, against what they were sent today: two in a row with no word back is the day's limit.
+  const words = brokerPhones.length ? await db.broker.findMany({ where: { phones: { hasSome: phoneVariants(brokerPhones) } }, select: { phones: true, lastReplyAt: true } }) : [];
+  const lastWord = new Map<string, Date>();
+  for (const b of words) for (const p of b.phones) if (b.lastReplyAt && (lastWord.get(phoneKey(p))?.getTime() ?? 0) < b.lastReplyAt.getTime()) lastWord.set(phoneKey(p), b.lastReplyAt);
+  const unansweredToday = new Map<string, number>();
+  for (const s of sentRows) {
+    const k = phoneKey(s.to);
+    if (s.kind !== "TENANT_ALERT" && s.sentAt && s.sentAt.getTime() > (lastWord.get(k)?.getTime() ?? 0)) unansweredToday.set(k, (unansweredToday.get(k) ?? 0) + 1);
+  }
   const plan = planOutbox<(typeof rows)[number] & OutboxRow>({
     now,
     rows,
@@ -194,6 +203,8 @@ async function drain(dry: boolean, log: Log, sendsOff: boolean): Promise<{ sent:
     optedOutBrokers: new Set(brokers.filter((b) => b.optOut).map((b) => b.id)),
     optedOutPhones: new Set([...optedOutByPhone.flatMap((b) => b.phones.map(phoneKey)), ...optedOutPosters.map((p) => phoneKey(p.user.phoneNumber ?? ""))]),
     resting,
+    unansweredToday,
+    wroteToday: new Set([...lastWord].filter(([, at]) => at >= startOfKigaliDay(now)).map(([k]) => k)),
     brokerSendsOff: sendsOff,
     stoppedTenants: new Set((await readState<string[]>("tenant-stop", [])).map(phoneKey)),
     cap,

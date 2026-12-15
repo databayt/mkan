@@ -93,6 +93,10 @@ export interface PlanInput<R extends OutboxRow = OutboxRow> {
   optedOutPhones?: Set<string>;
   /** phoneKey() → why that broker gets no new ask now (brokerRest). */
   resting?: Map<string, RestReason>;
+  /** phoneKey() → broker messages SENT today since that broker's last word to us. */
+  unansweredToday?: Map<string, number>;
+  /** phoneKey()s of brokers who wrote to us today. */
+  wroteToday?: Set<string>;
   /** Broker sends are off (broker-sends.ts): every broker row is skipped, tenant alerts still go. */
   brokerSendsOff?: boolean;
   /** phoneKey()s of tenants who said STOP: nothing reaches them — no deal sheet, no reminder, no alert. */
@@ -120,8 +124,21 @@ export const isPickAsk = (label: string | null | undefined) => !!label && label.
  */
 export const isSubscriberLine = (label: string | null | undefined) => !!label && label.startsWith('sub-');
 
+/** Sunday in Kigali. */
+export const isKigaliSunday = (d: Date): boolean => new Date(d.getTime() + KIGALI_OFFSET_MS).getUTCDay() === 0;
+/**
+ * What Mkan starts by itself: a brief, a nudge, a chase, a check-in. On Sunday it waits for Monday unless the broker wrote
+ * first that day (databayt/mkan#153). An ask about the very home a tenant just picked still goes: someone is waiting for it.
+ */
+export const isOurIdea = (row: Pick<OutboxRow, 'kind' | 'label'>): boolean =>
+  row.kind !== 'TENANT_ALERT' && (row.kind === 'BROKER_ASK' || /^(?:auto-nudge|auto-viewing-chase|auto-intro-fu|auto-signing|connect-check|brief:|digest)/.test(row.label ?? ''));
+/** A booking, a place, a number they asked for: the broker needs it today whatever else they were sent. */
+const isNeeded = (label: string | null | undefined) => /^auto-(?:connected|viewing-(?:booked|cancel|moved|taken|tenant)|answer|terms|intro$)/.test(label ?? '');
+/** Messages a broker may get in a day after their last word to us. A conversation they take part in has no such limit. */
+export const MAX_UNANSWERED_A_DAY = 2;
+
 export type RestReason = 'broker-week' | 'broker-resting';
-export type HoldReason = 'quiet-hours' | 'daily-cap' | 'broker-today' | RestReason;
+export type HoldReason = 'quiet-hours' | 'daily-cap' | 'broker-today' | 'broker-sunday' | 'broker-unanswered' | RestReason;
 export type SkipReason = 'opted-out' | 'stale' | 'sends-off' | 'tenant-stop' | 'stale-alert';
 
 /**
@@ -189,6 +206,15 @@ export function inWindowFor(row: Pick<OutboxRow, 'kind' | 'label'>, now: Date): 
   return h >= start && h < end;
 }
 
+/** How much of `from`…`to` was a Kigali Sunday. */
+export function sundayMsBetween(from: Date, to: Date): number {
+  let total = 0;
+  for (let day = startOfKigaliDay(from).getTime(); day < to.getTime(); day += DAY_MS) {
+    if (isKigaliSunday(new Date(day))) total += Math.max(0, Math.min(day + DAY_MS, to.getTime()) - Math.max(day, from.getTime()));
+  }
+  return total;
+}
+
 /** The first moment at or after `from` that the row may go out (its own send window). */
 export function firstSendableAt(row: Pick<OutboxRow, 'kind' | 'label'>, from: Date): Date {
   const [start, end] = sendWindowFor(row);
@@ -253,6 +279,7 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
   const plan: Plan<R> = { send: [], skip: [], hold: [] };
   const today = kigaliDay(now);
   const takenToday = new Set<string>();
+  const unansweredToday = new Map(input.unansweredToday ?? []);
   for (const [key, at] of input.lastSentAt) if (kigaliDay(at) === today) takenToday.add(key);
   let budget = Math.max(0, cap - input.sentToday);
   const reserve = alertReserve(cap);
@@ -282,7 +309,9 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
       plan.skip.push({ row, reason: 'opted-out' });
       continue;
     }
-    if (!isAlert && now.getTime() - row.createdAt.getTime() > STALE_HOURS * 3_600_000) {
+    // What waited out a Sunday is not late for it.
+    const waited = now.getTime() - row.createdAt.getTime() - (isOurIdea(row) ? sundayMsBetween(row.createdAt, now) : 0);
+    if (!isAlert && waited > STALE_HOURS * 3_600_000) {
       plan.skip.push({ row, reason: 'stale' });
       continue;
     }
@@ -297,6 +326,16 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
     const reply = !isAlert && !!row.label && row.label.startsWith('auto-');
     if (!isAlert && !reply && takenToday.has(key)) {
       plan.hold.push({ row, reason: 'broker-today' });
+      continue;
+    }
+    if (!isAlert && isKigaliSunday(now) && isOurIdea(row) && !input.wroteToday?.has(phoneKey(row.to))) {
+      plan.hold.push({ row, reason: 'broker-sunday' });
+      continue;
+    }
+    // Two messages in a day with no word back is enough, whatever they are labelled.
+    const unanswered = unansweredToday.get(phoneKey(row.to)) ?? 0;
+    if (!isAlert && unanswered >= MAX_UNANSWERED_A_DAY && !isNeeded(row.label)) {
+      plan.hold.push({ row, reason: 'broker-unanswered' });
       continue;
     }
     // A tenant's own pick, re-asked of a silent broker (broker.ts pickBroker, one a week per broker): the
@@ -317,6 +356,7 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
     plan.send.push(row);
     if (!toRep) budget -= 1;
     if (!isAlert && !reply) takenToday.add(key);
+    if (!isAlert) unansweredToday.set(phoneKey(row.to), unanswered + 1);
   }
   return plan;
 }

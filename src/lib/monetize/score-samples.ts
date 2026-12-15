@@ -41,7 +41,9 @@ export interface ScoreRaw {
   /** Deals: booked in 30 days, of those viewed or further, paid in 30 days. */
   deals: { booked: number; viewed: number; paid: number };
   brokers: { asked: number; optOut: number; saidYes: number; agreed: number; replyMedianMin: number | null; replyN: number };
-  feedback: { tenantAvg: number | null; tenantN: number; brokerAvg: number | null; brokerN: number; up: number; down: number };
+  feedback: { tenantAvg: number | null; tenantN: number; brokerAvg: number | null; brokerN: number; up: number; down: number; brokerUp?: number; brokerDown?: number };
+  /** People who wrote something unhappy in 30 days (agent/anger.ts), and the brokers we wrote to. Absent: not counted yet. */
+  angry?: { tenants: number; brokers: number; brokersWritten: number };
   /** Median tenant messages before the first broker ask, over the chats that reached one (30 days). */
   messagesToAsk: { median: number | null; n: number };
   /** Broker asks sent in 30 days (same population as `asks.sent`) and how many were about a home posted ≤ FRESH_DAYS before the ask. */
@@ -67,6 +69,8 @@ const latestOf = (points: PostPoint[], pick: (p: PostPoint) => number | null): n
   return null;
 };
 const ratio = (n: number, of: number): Sample => ({ value: of > 0 ? n / of : null, n: of });
+/** The share of people with no unhappy message. Not counted yet is "not enough data", never 100%. */
+const calm = (angry: number | undefined, of: number | undefined): Sample => (angry == null || !of ? { value: null, n: 0 } : { value: 1 - Math.min(angry, of) / of, n: of });
 
 /** The newest point at or before `t`, else the oldest one (a page younger than the window). */
 function baseAt(points: PostPoint[], t: number, pick: (p: PostPoint) => number | null): PostPoint | null {
@@ -126,7 +130,8 @@ export function buildSamples(r: ScoreRaw): {
 
     brokerAnswerRate: ratio(r.asks.answered, r.asks.sent),
     brokerReplyMin: { value: r.brokers.replyMedianMin, n: r.brokers.replyN },
-    brokerShareAgreed: ratio(r.brokers.agreed, r.brokers.saidYes),
+    brokerThumbs: ratio(r.feedback.brokerUp ?? 0, (r.feedback.brokerUp ?? 0) + (r.feedback.brokerDown ?? 0)),
+    brokerCalm: calm(r.angry?.brokers, r.angry?.brokersWritten),
     // Not read yet is "not enough data", never 0%.
     freshAsked: r.fresh ? ratio(r.fresh.fresh, r.fresh.asked) : { value: null, n: 0 },
     briefToOffer: r.brief ? ratio(r.brief.briefsWithOffer, r.brief.briefsSent) : { value: null, n: 0 },
@@ -135,6 +140,7 @@ export function buildSamples(r: ScoreRaw): {
 
     tenantRating: { value: r.feedback.tenantAvg, n: r.feedback.tenantN },
     thumbsUp: ratio(r.feedback.up, r.feedback.up + r.feedback.down),
+    tenantCalm: calm(r.angry?.tenants, r.people30),
     returning: ratio(r.returning30, r.people30),
     noStop: r.waTenants > 0 ? { value: 1 - Math.min(r.stops, r.waTenants) / r.waTenants, n: r.waTenants } : { value: null, n: 0 },
     // The tenant hears back, on their WhatsApp, within 3 h of their pick — not "the broker answered" (a web chat nobody could tell counted).
