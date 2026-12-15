@@ -189,3 +189,14 @@ describe("after", () => {
     expect(h.sent[0]!.body).toContain("couldn't reach");
   });
 });
+
+describe("the words that start a connection", () => {
+  it.each(["connect me with the broker", "yes connect me", "Connect me please", "nimero ya broker", "Can I talk to the broker?"])("%s", async (t) => {
+    const { wantsBroker } = await import("@/components/agent/connect-pure");
+    expect(wantsBroker(t)).toBe(true);
+  });
+  it.each(["yes", "connect me to wifi?", "don't call the broker", "is the broker fee 10k?"])("not: %s", async (t) => {
+    const { wantsBroker } = await import("@/components/agent/connect-pure");
+    expect(wantsBroker(t)).toBe(false);
+  });
+});
