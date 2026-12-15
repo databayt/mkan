@@ -49,8 +49,8 @@ export const SILENT_ASK_MIN_HOURS = 24;
 /** Brokers asked about one home for one tenant, at most. */
 export const MAX_BROKERS_PER_HOME = 3;
 
-/** Asks in a row without an answer before a broker cools: no new ask. */
-export const COOL_AFTER_ASKS = 3;
+/** Asks in a row without an answer before a broker cools: no new ask. Two, not three (12-15): after two silent asks only 11 of 73 next asks were answered (15%) against 29% overall. */
+export const COOL_AFTER_ASKS = 2;
 /** How long a cooling broker gets no new ask, from the last unanswered one. */
 export const COOL_DAYS = 14;
 
