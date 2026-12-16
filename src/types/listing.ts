@@ -44,6 +44,8 @@ export interface Listing {
     latitude: number;
     longitude: number;
     zoneKey?: string | null;
+    neighbourhood?: string | null;
+    sector?: string | null;
   } | null;
   host: {
     id: string;

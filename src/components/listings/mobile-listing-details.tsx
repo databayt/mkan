@@ -21,7 +21,7 @@ import { useDictionary } from '@/components/internationalization/dictionary-cont
 import { useLocale } from '@/components/internationalization/use-locale';
 import { formatNumber } from '@/lib/i18n/formatters';
 import { qualifiesAsGuestFavorite } from '@/lib/guest-favorite';
-import { zoneLabel } from '@/lib/geo/zone';
+import { zonePlace } from '@/lib/geo/zone';
 
 /**
  * The hero strip's raw <img>, with the blur-up applied by hand.
@@ -109,10 +109,10 @@ const MobileListingDetails: React.FC<MobileListingDetailsProps> = ({
 
   const typeLabels = dict?.rental?.property?.types as Record<string, string> | undefined;
   const typeLabel = (listing?.propertyType && typeLabels?.[listing?.propertyType]) || (listing?.propertyType ?? "place");
-  const zLabel = listing?.location?.zoneKey ? zoneLabel(listing.location.zoneKey, locale) : null;
+  const zoned = zonePlace(listing?.location, locale);
   const formattedLocation = listing?.location
-    ? zLabel
-      ? `${zLabel}، ${listing.location.city || ''}`
+    ? zoned
+      ? zoned
       : `${listing.location.city || ''}, ${listing.location.country || ''}`
     : '';
   const overviewTitle = listing?.location
@@ -157,7 +157,7 @@ const MobileListingDetails: React.FC<MobileListingDetailsProps> = ({
   const getLocationString = () => {
     if (!listing?.location) return 'Location';
     if (typeof listing.location === 'string') return listing.location;
-    if (zLabel) return `${zLabel}، ${listing.location.city || ''}`;
+    if (zoned) return zoned;
     return `${listing.location.city || ''}, ${listing.location.state || ''}`.trim() || 'Location';
   };
 

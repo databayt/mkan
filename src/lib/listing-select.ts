@@ -65,6 +65,8 @@ export const SEARCH_LISTING_SELECT = {
       latitude: true,
       longitude: true,
       zoneKey: true,
+      neighbourhood: true,
+      sector: true,
     },
   },
   host: {

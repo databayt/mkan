@@ -7,6 +7,8 @@
 
 import { classifyPoint, cityNameAr, cityNameEn, type CityCode } from "./sudan-places";
 import { getPortSudanZoneLabel, resolvePortSudanZone } from "./portsudan-zones";
+import { zoneLabel as kigaliZoneLabel } from "./kigali-zones";
+import { districtName } from "./rwanda-places";
 
 export {
   PORT_SUDAN_ZONES,
@@ -58,10 +60,37 @@ export function zoneLabel(key: string | null | undefined, locale: string): strin
   const psLabel = getPortSudanZoneLabel(key, locale);
   if (psLabel) return psLabel;
 
-  // 2. Check national place codes
+  // 2. Kigali's districts (KIGALI_GASABO). The Sudan codes below answer "Sudan" for any key they don't know.
+  if (key.startsWith("KIGALI_")) return districtName(key.slice("KIGALI_".length), siteLang(locale)) || null;
+
+  // 3. Check national place codes
   try {
     return locale === "ar" ? cityNameAr(key as CityCode) : cityNameEn(key as CityCode);
   } catch {
     return key;
   }
+}
+
+const siteLang = (locale: string): "en" | "ar" | "rw" | "fr" =>
+  locale === "ar" || locale === "rw" || locale === "fr" ? locale : "en";
+
+interface PlacedLocation {
+  city?: string | null;
+  zoneKey?: string | null;
+  neighbourhood?: string | null;
+  sector?: string | null;
+}
+
+/**
+ * "Nyarutarama, Kigali" — the most exact area a home is placed in, then its city, joined by the viewer's
+ * own comma. Null when the area is unknown, so the caller can fall back to its own line.
+ */
+export function zonePlace(location: PlacedLocation | null | undefined, locale: string): string | null {
+  if (!location) return null;
+  const area =
+    kigaliZoneLabel(location.neighbourhood, siteLang(locale)) ??
+    kigaliZoneLabel(location.sector, siteLang(locale)) ??
+    zoneLabel(location.zoneKey, locale);
+  if (!area) return null;
+  return location.city ? `${area}${locale === "ar" ? "، " : ", "}${location.city}` : area;
 }

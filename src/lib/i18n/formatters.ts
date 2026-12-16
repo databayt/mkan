@@ -39,7 +39,8 @@ export function formatCurrency(
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(amount);
-    if (locale === 'fr') return `${formatted} ${currencyCode}`;
+    // French groups with U+202F, which some fonts draw with no width (map pins read "2900000"): use U+00A0.
+    if (locale === 'fr') return `${formatted.replace(/\u202f/g, '\u00a0')}\u00a0${currencyCode}`;
     return locale === 'ar' ? `${formatted} ${manual.ar}` : `${currencyCode} ${formatted}`;
   }
 

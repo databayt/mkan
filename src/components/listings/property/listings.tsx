@@ -14,7 +14,7 @@ import { addFavoriteProperty, removeFavoriteProperty } from '@/lib/actions/user-
 import { useSession } from 'next-auth/react'
 import { formatCurrency, formatNumber } from '@/lib/i18n/formatters'
 import { qualifiesAsGuestFavorite } from '@/lib/guest-favorite'
-import { zoneLabel } from '@/lib/geo/zone'
+import { zonePlace } from '@/lib/geo/zone'
 import { listingSegment } from '@/lib/listing-code'
 import { coverBlurOf } from '@/lib/image-variants'
 
@@ -36,8 +36,7 @@ export const PropertyListings = ({ properties, favoriteIds = [] }: PropertyListi
   const buildLocationSubtitle = (l: Listing): string | undefined => {
     if (!l.location) return undefined
     const prefix = sp?.entireHome ?? (locale === 'ar' ? 'شقة بالكامل في' : 'Entire home in')
-    const zLabel = l.location.zoneKey ? zoneLabel(l.location.zoneKey, locale) : null
-    const place = zLabel && l.location.city ? `${zLabel}، ${l.location.city}` : zLabel || l.location.city || l.location.address
+    const place = zonePlace(l.location, locale) || l.location.city || l.location.address
     return place ? `${prefix} ${place}` : undefined
   }
 

@@ -24,7 +24,7 @@ import { useDictionary } from "@/components/internationalization/dictionary-cont
 import { useLocale } from "@/components/internationalization/use-locale";
 import { formatCurrency, formatNumber } from "@/lib/i18n/formatters";
 import { trackEvent } from "@/lib/analytics/beacon";
-import { zoneLabel } from "@/lib/geo/zone";
+import { zonePlace } from "@/lib/geo/zone";
 import { listingSegment } from "@/lib/listing-code";
 import { coverBlurOf } from "@/lib/image-variants";
 
@@ -104,10 +104,10 @@ export default function ListingDetailsClient({ listing, reviewsSlot, meetHostSlo
             });
     }, [listing.id]);
 
-    const zLabel = listing.location?.zoneKey ? zoneLabel(listing.location.zoneKey, locale) : null;
+    const zoned = zonePlace(listing.location, locale);
     const locationString = listing.location
-        ? zLabel
-            ? `${zLabel}، ${listing.location.city}`
+        ? zoned
+            ? zoned
             : `${listing.location.city}, ${listing.location.state}`
         : (dict?.property?.detail?.locationUnavailable ?? "Location not available");
 
@@ -116,8 +116,8 @@ export default function ListingDetailsClient({ listing, reviewsSlot, meetHostSlo
     const typeLabels = dict?.rental?.property?.types as Record<string, string> | undefined;
     const typeLabel = (listing.propertyType && typeLabels?.[listing.propertyType]) || (listing.propertyType ?? "place");
     const formattedLocation = listing.location
-        ? zLabel
-            ? `${zLabel}، ${listing.location.city}`
+        ? zoned
+            ? zoned
             : `${listing.location.city}, ${listing.location.country}`
         : "";
     const overviewTitle = listing.location
