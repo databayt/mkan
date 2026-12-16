@@ -185,7 +185,7 @@ describe("queueDemandBrief respects every cap", () => {
   });
 
   it("skips a broker who has a message queued or sent today, and one asked within 72 h", async () => {
-    h.db.outboundMessage.findMany.mockResolvedValue([
+    h.db.outboundMessage.findMany.mockImplementation(async (q: { where: { status: unknown } }) => q.where.status === "FAILED" ? [] : [
       { to: pool[0]!.phones[0], status: "QUEUED", createdAt: hoursAgo(1), sentAt: null, label: "Eric" },
       { to: pool[1]!.phones[0], status: "SENT", createdAt: hoursAgo(50), sentAt: hoursAgo(50), label: "Eric" },
       // the line's own thanks do not count as an ask
@@ -199,6 +199,12 @@ describe("queueDemandBrief respects every cap", () => {
     expect(to).toContain(pool[2]!.phones[0]);
   });
 
+  it("skips a number WhatsApp said does not exist", async () => {
+    h.db.outboundMessage.findMany.mockImplementation(async (q: { where: { status: unknown } }) => (q.where.status === "FAILED" ? [{ to: pool[0]!.phones[0] }] : []));
+    expect((await queueDemandBrief("t1", now)).sent).toBe(5);
+    expect(h.sent.map((m) => m.to)).not.toContain(pool[0]!.phones[0]);
+  });
+
   it("does nothing for the same tenant within 72 h, when sends are gated off, or when the outbox is off", async () => {
     h.db.agentEvent.count.mockResolvedValue(1);
     expect(await queueDemandBrief("t1", now)).toMatchObject({ sent: 0, why: "already" });
@@ -209,5 +215,13 @@ describe("queueDemandBrief respects every cap", () => {
     delete process.env.MKAN_WA_OUTBOX;
     expect(await queueDemandBrief("t1", now)).toMatchObject({ sent: 0, why: "outbox-off" });
     expect(h.sent).toHaveLength(0);
+  });
+});
+
+describe("briefSlotsFrom", () => {
+  it("a brief written at night counts its times from the next morning's send, with time to answer", async () => {
+    const { briefSlotsFrom } = await import("@/components/agent/brief-pure");
+    expect(briefSlotsFrom(new Date("2026-12-15T18:31:00Z")).toISOString()).toBe("2026-12-16T10:00:00.000Z"); // 20:31 → 08:00 + 4 h
+    expect(briefSlotsFrom(new Date("2026-12-16T08:00:00Z")).toISOString()).toBe("2026-12-16T12:00:00.000Z");
   });
 });

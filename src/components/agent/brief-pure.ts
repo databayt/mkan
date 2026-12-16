@@ -16,6 +16,7 @@
 import { brokerFitScore, type BrokerFit } from "./demand-pure";
 import { greetName, needLines, needSummary, shortRwf } from "./broker-message";
 import { brokerRest } from "../../../scripts/wa/outbox-pure";
+import { nextSendAt } from "./broker-care-pure";
 import type { Requirements } from "./requirements";
 
 /** Brokers one brief reaches, at most. */
@@ -39,6 +40,11 @@ export const isBriefLabel = (label: string | null | undefined): boolean => !!lab
 
 type Lang = "EN" | "FR" | "RW";
 const langOf = (l: string | null | undefined): Lang => (l === "FR" || l === "RW" ? l : "EN");
+
+/** Hours a broker has to answer a brief before the first time it offers. */
+export const BRIEF_LEAD_HOURS = 4;
+/** The moment a brief's times are counted from: when the line may send it, plus the time to answer. */
+export const briefSlotsFrom = (now: Date): Date => new Date(nextSendAt(now).getTime() + BRIEF_LEAD_HOURS * 3_600_000);
 
 /** Is a brief called for: a real brief, and fewer than BRIEF_BELOW homes a broker confirmed. */
 export const briefDue = (confirmed: number, realBrief: boolean): boolean => realBrief && confirmed < BRIEF_BELOW;

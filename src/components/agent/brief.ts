@@ -13,7 +13,7 @@ import { REST_DAYS, startOfKigaliDay } from "../../../scripts/wa/outbox-pure";
 import { answerStats, SILENT_LOOKBACK_DAYS } from "./broker-rank";
 import { appendTaskEvents, wasIntroduced } from "./broker";
 import { gateForTask } from "./broker-sends";
-import { BRIEF_GAP_HOURS, BRIEF_LABEL, BRIEF_SENT_KIND, briefMessage, briefNeed, pickBriefBrokers, type BriefBroker, type BriefSentPayload } from "./brief-pure";
+import { BRIEF_GAP_HOURS, BRIEF_LABEL, BRIEF_SENT_KIND, briefMessage, briefNeed, briefSlotsFrom, pickBriefBrokers, type BriefBroker, type BriefSentPayload } from "./brief-pure";
 import { viewingLabel } from "./deal-pure";
 import { optInDemand, openDemand } from "./demand";
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements } from "./requirements";
@@ -95,12 +95,17 @@ export async function queueDemandBrief(taskId: string, now = new Date()): Promis
     const c = contact.get(phoneKey(b.phones[0]!));
     return { ...b, askedLong: s.askedLong, answeredLong: s.answeredLong, answerMinutes: s.replyMin ?? null, lastTwoSilent: !!s.lastTwoSilent, lastContactAt: c?.last ?? null, sentAts: c?.sent ?? [], heldToday: c?.held ?? false };
   });
-  const picked = pickBriefBrokers(brokers, query, now);
+  // A number WhatsApp said does not exist takes no place from a broker who can be reached.
+  const dead = new Set(
+    (await db.outboundMessage.findMany({ where: { to: { in: phones }, status: "FAILED", error: { contains: '"exists":false' } }, distinct: ["to"], select: { to: true } })).map((m) => phoneKey(m.to)),
+  );
+  const picked = pickBriefBrokers(brokers.filter((b) => !dead.has(phoneKey(b.phones[0]!))), query, now);
   if (picked.length === 0) return { sent: 0, why: "no-brokers" };
 
   // The times Mkan's person can be at the house: the same two slots every other ask offers.
   const { offerSlots } = await import("./viewing-loop");
-  const slotTimes = await offerSlots(now).catch(() => [] as Date[]);
+  // Read from when it is sent (written at night, it goes at 08:00), with time for a broker to answer first.
+  const slotTimes = await offerSlots(briefSlotsFrom(now)).catch(() => [] as Date[]);
   const slots = slotTimes.map((t) => ({ en: viewingLabel(t, "en"), rw: viewingLabel(t, "rw"), fr: viewingLabel(t, "fr") }));
 
   // The request is what makes a broker's reply a lead for this tenant, and their number what alerts them.
