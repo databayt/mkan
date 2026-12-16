@@ -107,8 +107,20 @@ describe("buildSearchWhere: country condition", () => {
   });
 
   it("RW matches a Kigali zone by its slug path", () => {
-    const json = JSON.stringify(buildSearchWhere(parse({ location: "Remera" }), "RW"));
-    expect(json).toContain("startsWith");
+    const where = buildSearchWhere(parse({ location: "Remera" }), "RW");
+    // The columns a Kigali home's zone lives in; zoneKey holds only its district.
+    expect(where.location).toMatchObject({
+      OR: expect.arrayContaining([
+        { neighbourhood: { startsWith: "gasabo/remera/" } },
+        { sector: "gasabo/remera" },
+      ]),
+    });
+    expect(buildSearchWhere(parse({ location: "gasabo/remera" }), "RW")).toEqual(where);
+  });
+
+  it("RW: a zone beside the city name narrows to the zone, the city alone does not", () => {
+    expect(JSON.stringify(buildSearchWhere(parse({ location: "Remera, Kigali" }), "RW"))).not.toContain('"city"');
+    expect(JSON.stringify(buildSearchWhere(parse({ location: "Kigali" }), "RW"))).toContain('"city"');
   });
 });
 

@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { type LocationSuggestion } from "@/lib/schemas/search-schema";
+import { useCountry } from "@/hooks/use-country";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 import { useLocale } from "@/components/internationalization/use-locale";
 import { useNearby, nearbyErrorMessage } from "@/hooks/use-nearby";
@@ -234,6 +235,35 @@ const SUGGESTED_DESTINATIONS = {
   ],
 } as const;
 
+// The Rwanda site's two client-side rows, in its four languages: Nearby, then Kigali as a whole. Its zones
+// come ranked from the server like Port Sudan's; "Kigali" is the token the query stores.
+const KIGALI_ROWS = {
+  en: { nearby: "Nearby", nearbyHint: "Find what's around you", city: "Kigali", cityHint: "All homes in Kigali" },
+  fr: { nearby: "À proximité", nearbyHint: "Trouvez ce qu'il y a autour de vous", city: "Kigali", cityHint: "Tous les logements à Kigali" },
+  rw: { nearby: "Hafi yawe", nearbyHint: "Reba ibiri hafi yawe", city: "Kigali", cityHint: "Inzu zose z'i Kigali" },
+  ar: { nearby: "بالقرب منك", nearbyHint: "اعثر على ما حولك", city: "كيغالي", cityHint: "كل المنازل في كيغالي" },
+} as const;
+
+interface SuggestedDestination {
+  city: string;
+  state: string;
+  country: string;
+  searchValue: string;
+  displayName: string;
+  description: string;
+  backgroundColor: string;
+  imageSrc?: string;
+}
+
+const kigaliDestinations = (locale: string): SuggestedDestination[] => {
+  const t = KIGALI_ROWS[locale as keyof typeof KIGALI_ROWS] ?? KIGALI_ROWS.en;
+  const nearby = SUGGESTED_DESTINATIONS.en[0];
+  return [
+    { ...nearby, displayName: t.nearby, description: t.nearbyHint },
+    { city: "Kigali", state: "", country: "Rwanda", searchValue: "Kigali", displayName: t.city, description: t.cityHint, backgroundColor: "#eaf7ec" },
+  ];
+};
+
 // Every zone gets a tile that says something about the place — a train for the
 // railway quarter, a plane for the airport district, an anchor for the port
 // corridor. The six Airbnb destination PNGs the curated list used only covered
@@ -361,7 +391,9 @@ export default function LocationDropdown({
   const { isLocating, errorCode, locate } = useNearby();
 
   const activeLocale = (locale === "ar" ? "ar" : "en") as "en" | "ar";
-  const suggestedDestinations = SUGGESTED_DESTINATIONS[activeLocale];
+  const country = useCountry();
+  const suggestedDestinations: readonly SuggestedDestination[] =
+    country === "RW" ? kigaliDestinations(locale) : SUGGESTED_DESTINATIONS[activeLocale];
   const nearbyDict = dict.search?.nearby;
   const geoError = errorCode ? nearbyErrorMessage(errorCode, nearbyDict, activeLocale) : null;
 
@@ -372,7 +404,7 @@ export default function LocationDropdown({
     }
   };
 
-  const handleSelectSuggested = async (dest: (typeof suggestedDestinations)[number]) => {
+  const handleSelectSuggested = async (dest: SuggestedDestination) => {
     if (dest.city !== "Nearby") {
       onLocationSelect({
         city: dest.city,

@@ -37,7 +37,7 @@ import {
   getPortSudanZone,
   matchPortSudanZoneByText,
 } from "@/lib/geo/portsudan-zones";
-import { KIGALI_ZONES, districtZone, zoneNamed, zoneWithin } from "@/lib/geo/kigali-zones";
+import { KIGALI_ZONES, KIGALI_ZONE_BY_SLUG, districtZone, zoneNamed, zoneWithin, type KigaliZone } from "@/lib/geo/kigali-zones";
 import { catalogueCountry, type Country } from "@/lib/country";
 
 // Cache tags used to invalidate search results when listings change.
@@ -292,14 +292,17 @@ export const zoneSuggestionsFor = unstable_cache(
     let counts = new Map<string, number>();
 
     try {
+      // A Kigali home's place in the gazetteer is its neighbourhood, else its sector (kigaliZoneWhere
+      // searches the same two); zoneKey holds only its district there (KIGALI_GASABO).
+      const zone = country === "RW" ? Prisma.sql`COALESCE(l.neighbourhood, l.sector)` : Prisma.sql`l."zoneKey"`;
       const rows = await db.$queryRaw<{ zone: string; n: bigint }[]>`
-        SELECT l."zoneKey" AS zone, COUNT(li.id)::bigint AS n
+        SELECT ${zone} AS zone, COUNT(li.id)::bigint AS n
         FROM "Location" l
         JOIN "Listing" li ON li."locationId" = l.id
         WHERE li."isPublished" = true AND li.draft = false
-          AND l."zoneKey" IS NOT NULL
+          AND ${zone} IS NOT NULL
           ${sqlCountry(country)}
-        GROUP BY l."zoneKey";
+        GROUP BY 1;
       `;
       counts = new Map(rows.map((r) => [r.zone.toLowerCase(), Number(r.n)]));
     } catch {
@@ -426,6 +429,25 @@ async function rankNearbyIds(
 
 // Build the Prisma where clause from a normalized filters object. Shared
 // by the findMany and count paths so they can't drift apart.
+/**
+ * The homes in a Kigali zone. Slugs are paths (gasabo/remera/nyarutarama), so a sector or district also
+ * covers what is under it; a home placed only as far as its district is found by `state`.
+ */
+function kigaliZoneWhere(zone: KigaliZone): Prisma.LocationWhereInput {
+  const under = { startsWith: `${zone.slug}/` };
+  return {
+    OR: [
+      { neighbourhood: zone.slug },
+      { neighbourhood: under },
+      { sector: zone.slug },
+      { sector: under },
+      zone.level === "district"
+        ? { state: { equals: zone.nameEn, mode: "insensitive" } }
+        : { address: { contains: zone.nameEn, mode: "insensitive" } },
+    ],
+  };
+}
+
 export function buildSearchWhere(
   f: ReturnType<typeof listingFilterSchema.parse>,
   country: Country
@@ -437,11 +459,11 @@ export function buildSearchWhere(
 
   if (f.location) {
     const locLower = f.location.toLowerCase().trim();
-    // Port Sudan's gazetteer is Sudan only; a Rwanda search is the generic term branch, plus the Kigali
-    // zone the text names (a zone key is a path, so a district or sector also covers what is under it).
+    // Port Sudan's gazetteer is Sudan only; a Rwanda search is the Kigali zone the text names, else the
+    // generic term branch.
     const matchedZone =
       country === "RW" ? null : getPortSudanZone(f.location) ?? matchPortSudanZoneByText(f.location);
-    const kigaliZone = country === "RW" ? zoneNamed(f.location) : undefined;
+    const kigaliZone = country === "RW" ? KIGALI_ZONE_BY_SLUG.get(locLower) ?? zoneNamed(f.location) : undefined;
 
     if (matchedZone) {
       where.location = {
@@ -453,6 +475,8 @@ export function buildSearchWhere(
           { address: { contains: matchedZone.slug, mode: "insensitive" } },
         ],
       };
+    } else if (kigaliZone) {
+      where.location = kigaliZoneWhere(kigaliZone);
     } else if (
       country !== "RW" &&
       (locLower === "port sudan" ||
@@ -480,7 +504,6 @@ export function buildSearchWhere(
       const matchTerms = terms.length > 0 ? terms : [f.location.trim()];
       where.location = {
         OR: [
-          ...(kigaliZone ? [{ zoneKey: { startsWith: kigaliZone.slug } } satisfies Prisma.LocationWhereInput] : []),
           ...matchTerms.flatMap((term): Prisma.LocationWhereInput[] => [
           { zoneKey: { contains: term, mode: "insensitive" } },
           { city: { contains: term, mode: "insensitive" } },

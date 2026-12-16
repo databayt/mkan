@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { getHomeListingsFor } from "@/lib/search-queries";
 import { createMetadata } from "@/lib/metadata";
 import { JsonLd, organizationJsonLd, webSiteJsonLd } from "@/components/seo/json-ld";
-import type { Country } from "@/lib/country";
+import { rwLive, type Country } from "@/lib/country";
 import { Listing } from "@/types/listing";
 import HomeContent from "./home-content";
 import { getDictionary } from "@/components/internationalization/dictionaries";
@@ -47,6 +47,8 @@ async function getPublishedListings(lang: Locale, country: Country): Promise<Lis
 
 export async function HomePageBody({ lang, country }: { lang: Locale; country: Country }) {
   const [listings, d] = await Promise.all([getPublishedListings(lang, country), getDictionary(lang)]);
+  // The strip is Kigali's (its homes and its chat): off the Sudan home once Rwanda has its own site.
+  const kigaliStrip = country === "RW" || !rwLive();
 
   return (
     <>
@@ -54,7 +56,7 @@ export async function HomePageBody({ lang, country }: { lang: Locale; country: C
       <JsonLd data={organizationJsonLd(country)} />
       <JsonLd data={webSiteJsonLd(lang, country)} />
       {/* "Today on Mkan" (2026-11-15): rendered here, on the server, and handed to the client page as a node. */}
-      <HomeContent listings={listings} locale={lang} country={country} strip={<TodayStrip lang={lang} d={d} />} />
+      <HomeContent listings={listings} locale={lang} country={country} strip={kigaliStrip ? <TodayStrip lang={lang} d={d} /> : null} />
     </>
   );
 }
