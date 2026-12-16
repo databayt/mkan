@@ -117,7 +117,8 @@ verify() {  # verify <sha> → 0 when production serves it and the three pages a
   for i in $(seq 1 48); do b=$(health_build); [ "$b" = "$want" ] && break; sleep 15; done
   [ "$b" = "$want" ] || { echo "health still reports '${b}', not $want" >>"$SLOG"; return 1; }
   for p in /en/find /en/monetize /api/monetize/live; do
-    code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE$p")
+    # -L: the Rwanda pages (/find) forward from www.mkan.sd to www.mkan.rw (databayt/mkan#158).
+    code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 30 "$SITE$p")
     echo "verify $p $code" >>"$SLOG"
     [ "$code" = 200 ] || return 1
   done
@@ -146,7 +147,7 @@ if [ -n "$LAST_IMAGE" ]; then
   say "✗ $TARGET did not verify — rolling back to $LAST_IMAGE"
   CF_BUILD_DIR="$BUILD_DIR" bash scripts/deploy-cloudflare.sh "$ENV_FILE" rollback "$LAST_IMAGE" >>"$SLOG" 2>&1
   sleep 90
-  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE/en/find")
+  code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 30 "$SITE/en/find")
   post "⚠️ mkan auto-deploy of $TARGET failed its checks and was rolled back to the last good image (/en/find now $code). Log: scripts/crm/.data/sprint/$(basename "$SLOG")"
 else
   post "🆘 mkan auto-deploy of $TARGET failed its checks and there is no last good image on record to roll back to — Abdout, look now. Log: scripts/crm/.data/sprint/$(basename "$SLOG")"
