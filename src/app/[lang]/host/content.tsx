@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useLocale } from '@/components/internationalization/use-locale';
+import { intlLocale } from '@/lib/i18n/formatters';
 import HostDashboard from '@/components/host/host-dashboard';
 import { getHostListings } from '@/components/host/actions';
 import { useAuthRedirect } from '@/hooks/use-auth-redirect';
@@ -12,8 +14,7 @@ type HostListing = Awaited<ReturnType<typeof getHostListings>>[number];
 
 export default function BecomeAHostContent() {
   const router = useRouter();
-  const pathname = usePathname();
-  const currentLocale = pathname.startsWith('/ar') ? 'ar' : 'en';
+  const { locale: currentLocale } = useLocale();
   const { session, status } = useAuthRedirect();
   const dict = useDictionary();
   const [backendListings, setBackendListings] = useState<HostListing[]>([]);
@@ -43,7 +44,7 @@ export default function BecomeAHostContent() {
   // published ones are managed under /hosting/listings. Mapped to the shape the
   // dashboard card renders (title + start date), newest first (query order).
   const dashboardListings = useMemo(() => {
-    const dateLocale = currentLocale === 'ar' ? 'ar' : 'en-US';
+    const dateLocale = intlLocale(currentLocale);
     return backendListings
       .filter((listing) => !listing.isPublished)
       .map((listing) => {

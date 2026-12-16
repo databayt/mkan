@@ -1,3 +1,4 @@
+import { i18n } from '@/components/internationalization/config';
 import { useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useSession, getSession } from 'next-auth/react';
@@ -47,7 +48,8 @@ export const useAuthRedirect = () => {
         console.log('🔒 No session found, redirecting to login');
       }
       // Extract locale from current path
-      const currentLocale = pathname.startsWith('/ar') ? 'ar' : 'en';
+      const first = pathname.split('/')[1];
+      const currentLocale = i18n.locales.find((l) => l === first) ?? 'en';
       // Capture current URL as callback
       const currentUrl = window.location.pathname + window.location.search;
       const encodedCallbackUrl = encodeURIComponent(currentUrl);

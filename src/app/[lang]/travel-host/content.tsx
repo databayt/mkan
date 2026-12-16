@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { useRouter, usePathname } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { useLocale } from '@/components/internationalization/use-locale';
 import { Bus, Plus, Building2, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,8 +16,7 @@ type TransportOffice = Awaited<ReturnType<typeof getMyTransportOffices>>[number]
 
 export default function TransportHostContent() {
   const router = useRouter();
-  const pathname = usePathname();
-  const currentLocale = pathname.startsWith('/ar') ? 'ar' : 'en';
+  const { locale: currentLocale } = useLocale();
   const { session, status } = useAuthRedirect();
   const dict = useDictionary();
   const t = dict.travel.host;

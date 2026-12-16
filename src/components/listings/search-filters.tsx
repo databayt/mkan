@@ -8,6 +8,7 @@ import { motion, AnimatePresence, LayoutGroup } from "framer-motion"
 import { PropertyType, Amenity } from "@prisma/client"
 import { Slider } from "@/components/ui/slider"
 import { FilterIcon, type FilterIconName } from "./filter-icons"
+import { filterLabel } from "./filter-labels"
 import { PropertyTypeIcon } from "@/components/host/property-type-icons"
 import { useSearch, EMPTY_FILTERS, type FilterState } from "./search-provider"
 import { useLocale } from "@/components/internationalization/use-locale"
@@ -385,7 +386,7 @@ function PriceBox({
           }}
           aria-label={label}
           style={{
-            width: 64,
+            width: 84, // "10,000,000": monthly rents in francs run to eight digits
             textAlign: "center",
             fontSize: 14,
             color: C.text,
@@ -777,7 +778,7 @@ export function SearchFilters() {
                                 />
                               </span>
                               <span style={{ fontSize: 13, color: C.text, textAlign: "center" }}>
-                                {r[locale === "ar" ? "ar" : "en"]}
+                                {filterLabel(r, locale)}
                               </span>
                             </button>
                           )
@@ -908,7 +909,7 @@ export function SearchFilters() {
                               onClick={() => (a.amenity ? toggleAmenity(a.amenity) : toggleCosmetic(`am:${a.en}`))}
                               icon={<FilterIcon name={a.icon} size={20} />}
                             >
-                              {a[locale === "ar" ? "ar" : "en"]}
+                              {filterLabel(a, locale)}
                             </Pill>
                           )
                         })}
@@ -920,7 +921,7 @@ export function SearchFilters() {
                               onClick={() => toggleAmenity(a)}
                               icon={<FilterIcon name={AMENITY_META[a].icon} size={20} />}
                             >
-                              {AMENITY_META[a][locale === "ar" ? "ar" : "en"]}
+                              {filterLabel(AMENITY_META[a], locale)}
                             </Pill>
                           ))}
                       </div>
@@ -995,10 +996,10 @@ export function SearchFilters() {
                             >
                               <FilterIcon name={s.icon} size={30} style={{ color: C.text, marginBottom: 8 }} />
                               <span style={{ fontSize: 15, fontWeight: 500, color: C.text }}>
-                                {s[locale === "ar" ? "ar" : "en"]}
+                                {filterLabel(s, locale)}
                               </span>
                               <span style={{ fontSize: 12, color: C.sub, lineHeight: "16px" }}>
-                                {locale === "ar" ? s.subAr : s.subEn}
+                                {filterLabel({ en: s.subEn, ar: s.subAr }, locale)}
                               </span>
                             </button>
                           )
@@ -1028,7 +1029,7 @@ export function SearchFilters() {
                               onClick={() => toggleType(pt)}
                               icon={<PropertyTypeIcon type={TYPE_META[pt].id} size={22} />}
                             >
-                              {TYPE_META[pt][locale === "ar" ? "ar" : "en"]}
+                              {filterLabel(TYPE_META[pt], locale)}
                             </Pill>
                           ))}
                         </div>
@@ -1057,7 +1058,7 @@ export function SearchFilters() {
                               onClick={() => toggleCosmetic(`ax:${f.en}`)}
                               icon={null}
                             >
-                              {f[locale === "ar" ? "ar" : "en"]}
+                              {filterLabel(f, locale)}
                             </Pill>
                           ))}
                         </div>
@@ -1086,7 +1087,7 @@ export function SearchFilters() {
                               onClick={() => toggleCosmetic(`lang:${l.en}`)}
                               icon={null}
                             >
-                              {l[locale === "ar" ? "ar" : "en"]}
+                              {filterLabel(l, locale)}
                             </Pill>
                           ))}
                         </div>
@@ -1246,7 +1247,7 @@ export function SearchFilters() {
                           <FilterIcon name={meta.icon} size={30} style={{ color: C.text }} />
                         </span>
                         <span style={{ fontSize: 14, color: C.text, textAlign: "center" }}>
-                          {meta[locale === "ar" ? "ar" : "en"]}
+                          {filterLabel(meta, locale)}
                         </span>
                       </button>
                     )
@@ -1370,7 +1371,7 @@ export function SearchFilters() {
                       onClick={() => toggleAmenity(a)}
                       icon={<FilterIcon name={AMENITY_META[a].icon} size={20} />}
                     >
-                      {AMENITY_META[a][locale === "ar" ? "ar" : "en"]}
+                      {filterLabel(AMENITY_META[a], locale)}
                     </Pill>
                   ))}
                 </div>
@@ -1432,7 +1433,7 @@ export function SearchFilters() {
                         onClick={() => toggleType(pt)}
                         icon={<PropertyTypeIcon type={TYPE_META[pt].id} size={22} />}
                       >
-                        {TYPE_META[pt][locale === "ar" ? "ar" : "en"]}
+                        {filterLabel(TYPE_META[pt], locale)}
                       </Pill>
                     ))}
                   </div>

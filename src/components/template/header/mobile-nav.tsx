@@ -5,9 +5,9 @@ import Link from "next/link";
 import Image from "next/image";
 import { Menu } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
-import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { useLocale } from "@/components/internationalization/use-locale";
 import { SdOnly } from "@/components/country-only";
 import { cdn } from "@/lib/cdn";
 import {
@@ -77,6 +77,46 @@ const translations = {
     travel: "السفر",
     travelDesc: "احجز تذاكر الباص بين المدن",
   },
+  fr: {
+    menu: "Menu",
+    close: "Fermer",
+    becomeHost: "Devenir hôte",
+    switchToHosting: "Passer en mode hôte",
+    becomeHostDesc: "Louer votre logement et gagner un revenu en plus, c'est facile.",
+    referHost: "Recommander un hôte",
+    findCoHost: "Trouver un co-hôte",
+    giftCards: "Cartes cadeaux",
+    helpCenter: "Centre d'aide",
+    loginOrSignup: "Se connecter ou s'inscrire",
+    logout: "Se déconnecter",
+    wishlists: "Favoris",
+    trips: "Voyages",
+    profile: "Profil",
+    account: "Compte",
+    language: "Langue",
+    travel: "Voyager",
+    travelDesc: "Réservez des billets de bus entre les villes",
+  },
+  rw: {
+    menu: "Ibikubiyemo",
+    close: "Funga",
+    becomeHost: "Ba nyir'inzu ukodesha",
+    switchToHosting: "Jya ku ruhande rwa nyir'inzu",
+    becomeHostDesc: "Biroroshye gutangira gukodesha no kwinjiza andi mafaranga.",
+    referHost: "Rangira undi nyir'inzu",
+    findCoHost: "Shaka uwo mufatanya gukodesha",
+    giftCards: "Amakarita y'impano",
+    helpCenter: "Ubufasha",
+    loginOrSignup: "Injira cyangwa wiyandikishe",
+    logout: "Sohoka",
+    wishlists: "Ibyo ukunda",
+    trips: "Ingendo",
+    profile: "Umwirondoro",
+    account: "Konti",
+    language: "Ururimi",
+    travel: "Ingendo",
+    travelDesc: "Gura amatike ya bisi hagati y'imijyi",
+  },
 } as const;
 
 // Airbnb mobile menu row: 24px glyph, 16px regular #222 text, ~56px touch row.
@@ -98,8 +138,7 @@ const MobileNav = ({ isLandingPage = false }: MobileNavProps) => {
   // the heaviest chunk shipping with the home header for a one-shot fade).
   const [closing, setClosing] = React.useState(false);
   const { data: session, status } = useSession();
-  const pathname = usePathname();
-  const locale = pathname?.startsWith("/ar") ? "ar" : "en";
+  const { locale } = useLocale();
   const t = translations[locale];
   const isAuthed = status === "authenticated" && !!session?.user;
 

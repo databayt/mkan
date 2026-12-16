@@ -544,6 +544,7 @@ export function deriveCityFromTitle(title: string | null | undefined): CityCode 
 const PLACE_BY_CODE = new Map(PLACES.map((p) => [p.code, p]));
 const STATE_BY_CODE = new Map(STATES.map((s) => [s.code, s]));
 
+export const isCityCode = (key: string): key is CityCode => key !== 'OTHER' && PLACE_BY_CODE.has(key as CityCode);
 export const cityNameEn = (code: CityCode): string => PLACE_BY_CODE.get(code)?.nameEn ?? 'Sudan';
 export const cityNameAr = (code: CityCode): string => PLACE_BY_CODE.get(code)?.nameAr ?? 'السودان';
 export const stateNameEn = (code: StateCode): string => STATE_BY_CODE.get(code)?.nameEn ?? 'Sudan';

@@ -25,4 +25,10 @@ describe("the place line on a home", () => {
     expect(zonePlace({ city: "Port Sudan", zoneKey: "digna" }, "en")).toMatch(/^.+, Port Sudan$/);
     expect(zonePlace({ city: "بورتسودان", zoneKey: "digna" }, "ar")).toMatch(/^.+، بورتسودان$/);
   });
+
+  it("has no name for a key nobody knows, so a Port Sudan home never reads 'Sudan, Port Sudan'", () => {
+    expect(zoneLabel("portsudan", "en")).toBeNull();
+    expect(zonePlace({ city: "Port Sudan", zoneKey: "portsudan" }, "en")).toBeNull();
+    expect(zoneLabel("KHARTOUM", "en")).toBe("Khartoum");
+  });
 });

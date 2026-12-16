@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { useLocale } from '@/components/internationalization/use-locale';
 import { Home, Bus, ChevronDown } from 'lucide-react';
 import {
   DropdownMenu,
@@ -20,8 +20,7 @@ interface BecomeHostMenuProps {
 }
 
 export function BecomeHostMenu({ isLandingPage = false, className }: BecomeHostMenuProps) {
-  const pathname = usePathname();
-  const currentLocale = pathname.startsWith('/ar') ? 'ar' : 'en';
+  const { locale: currentLocale } = useLocale();
   const dict = useDictionary();
 
   return (

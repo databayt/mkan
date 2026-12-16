@@ -45,5 +45,50 @@ export const pickerTranslations = {
       "0": "يناير", "1": "فبراير", "2": "مارس", "3": "أبريل", "4": "مايو", "5": "يونيو",
       "6": "يوليو", "7": "أغسطس", "8": "سبتمبر", "9": "أكتوبر", "10": "نوفمبر", "11": "ديسمبر"
     }
+  },
+  fr: {
+    dates: "Dates",
+    flexible: "Flexible",
+    exactDates: "Dates exactes",
+    plusMinus1Day: "± 1 jour",
+    plusMinus2Days: "± 2 jours",
+    plusMinus3Days: "± 3 jours",
+    plusMinus7Days: "± 7 jours",
+    plusMinus14Days: "± 14 jours",
+    howLongStay: "Combien de temps souhaitez-vous rester ?",
+    weekend: "Week-end",
+    week: "Semaine",
+    month: "Mois",
+    goAnytime: "Partir à tout moment",
+    goIn: "Partir en",
+    whenGo: "Quand voulez-vous partir ?",
+    monthsName: {
+      "0": "janvier", "1": "février", "2": "mars", "3": "avril", "4": "mai", "5": "juin",
+      "6": "juillet", "7": "août", "8": "septembre", "9": "octobre", "10": "novembre", "11": "décembre"
+    }
+  },
+  rw: {
+    dates: "Amatariki",
+    flexible: "Bihinduka",
+    exactDates: "Amatariki nyayo",
+    plusMinus1Day: "± umunsi 1",
+    plusMinus2Days: "± iminsi 2",
+    plusMinus3Days: "± iminsi 3",
+    plusMinus7Days: "± iminsi 7",
+    plusMinus14Days: "± iminsi 14",
+    howLongStay: "Uzamara igihe kingana iki?",
+    weekend: "Impera y'icyumweru",
+    week: "Icyumweru",
+    month: "Ukwezi",
+    goAnytime: "Igihe icyo ari cyo cyose",
+    goIn: "Mu kwezi kwa",
+    whenGo: "Urashaka kugenda ryari?",
+    monthsName: {
+      "0": "Mutarama", "1": "Gashyantare", "2": "Werurwe", "3": "Mata", "4": "Gicurasi", "5": "Kamena",
+      "6": "Nyakanga", "7": "Kanama", "8": "Nzeri", "9": "Ukwakira", "10": "Ugushyingo", "11": "Ukuboza"
+    }
   }
 } as const;
+
+export const pickerText = (locale: string) =>
+  pickerTranslations[locale as keyof typeof pickerTranslations] ?? pickerTranslations.en;

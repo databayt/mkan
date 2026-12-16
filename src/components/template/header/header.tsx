@@ -15,6 +15,7 @@ import MobileNav from "./mobile-nav";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useCountry } from "@/hooks/use-country";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
+import { useLocale } from "@/components/internationalization/use-locale";
 
 const SiteHeader = () => {
   const { data: session, status } = useSession();
@@ -26,11 +27,11 @@ const SiteHeader = () => {
     pathname.includes("/managers") || pathname.includes("/tenants") || pathname.includes("/offices");
   // The transport landing overlays this header on its dark hero exactly like
   // the homes landing does, so it gets the same transparent white-text look.
-  const isTransportLanding = /^\/(en|ar)\/travel\/?$/.test(pathname ?? "");
+  const isTransportLanding = /^\/(en|ar|rw|fr)\/travel\/?$/.test(pathname ?? "");
   // "/country-rw": the Rwanda host's home renders from that internal page (proxy rewrite); tolerate it in
   // case the server-side pathname is the rewritten one.
-  const isLandingPage = pathname === "/" || /^\/(en|ar)(\/country-rw)?$/.test(pathname ?? "") || isTransportLanding;
-  const currentLocale = pathname.startsWith('/ar') ? 'ar' : 'en';
+  const isLandingPage = pathname === "/" || /^\/(en|ar|rw|fr)(\/country-rw)?$/.test(pathname ?? "") || isTransportLanding;
+  const { locale: currentLocale } = useLocale();
   const dict = useDictionary();
   const country = useCountry();
 
@@ -126,7 +127,6 @@ const SiteHeader = () => {
 
           {filteredNavItems.map((item, index) => {
             const commonClasses = `text-sm font-light ${isLandingPage ? "text-white" : "text-gray-700"} hover:opacity-80`;
-            const currentLocale = pathname?.startsWith("/ar") ? "ar" : "en";
             // Dictionary first, constant pair as the fallback — so a nav label
             // is translated the same way every other string on the page is.
             const label =

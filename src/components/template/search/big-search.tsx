@@ -6,7 +6,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
 import { useRouter, usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { pickerTranslations } from "./picker-translations";
+import { pickerText } from "./picker-translations";
 import { useLocale } from "@/components/internationalization/use-locale";
 import { useLocationSuggestions } from "./hooks/use-location-suggestions";
 import { useSearchValidation } from "@/hooks/useSearchValidation";
@@ -254,9 +254,9 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
 
   // Helper for formatting flexible date text
   const getMonthsListText = (months: string[], loc: string) => {
-    if (months.length === 0) return loc === "ar" ? "أي شهر" : "any month";
+    if (months.length === 0) return loc === "ar" ? "أي شهر" : loc === "fr" ? "n'importe quel mois" : loc === "rw" ? "ukwezi uko ari ko kose" : "any month";
     
-    const t = pickerTranslations[loc === "ar" ? "ar" : "en"];
+    const t = pickerText(loc);
     const monthNames = months.map(m => {
       const [_, monthStr = "1"] = m.split("-");
       const monthIdx = parseInt(monthStr, 10) - 1;
@@ -274,12 +274,14 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
   };
 
   const getFlexibleDisplayText = (duration: "weekend" | "week" | "month", months: string[], loc: string) => {
-    const t = pickerTranslations[loc === "ar" ? "ar" : "en"];
+    const t = pickerText(loc);
     const durationText = duration === "weekend" ? t.weekend : duration === "week" ? t.week : t.month;
     const monthsText = getMonthsListText(months, loc);
     
     if (loc === "ar") {
       return `أي ${durationText} في ${monthsText}`;
+    } else if (loc === "fr" || loc === "rw") {
+      return `${durationText} · ${monthsText}`;
     } else {
       return `Any ${durationText} in ${monthsText}`;
     }

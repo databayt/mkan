@@ -1,14 +1,14 @@
 "use client"
 
 import { useRef, useState, useCallback, useEffect } from "react"
-import { ar, enUS } from "date-fns/locale"
+import { ar, enUS, fr } from "date-fns/locale"
 import { type DateRange } from "react-day-picker"
 import { Calendar } from "@/components/ui/calendar"
 import { useLocale } from "@/components/internationalization/use-locale"
 import { useDictionary } from "@/components/internationalization/use-dictionary"
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react"
 
-import { pickerTranslations } from "./picker-translations"
+import { pickerText, pickerTranslations } from "./picker-translations"
 
 export { pickerTranslations }
 
@@ -48,7 +48,7 @@ export default function BigSearchDatePicker({
   const { locale } = useLocale()
   const dict = useDictionary()
   const isAr = locale === "ar"
-  const t = pickerTranslations[isAr ? "ar" : "en"]
+  const t = pickerText(locale ?? "en")
 
   const handleDateSelect = (range: DateRange | undefined) => {
     if (range) {
@@ -191,7 +191,7 @@ export default function BigSearchDatePicker({
               mode="range"
               min={1}
               defaultMonth={dateRange?.from ?? new Date()}
-              locale={isAr ? ar : enUS}
+              locale={isAr ? ar : locale === "fr" ? fr : enUS}
               selected={dateRange}
               onSelect={handleDateSelect}
               numberOfMonths={compact ? 1 : 2}
