@@ -12,7 +12,7 @@
  *   1. a manual override (`pnpm wa:personal set <address> <kind>`)
  *   2. a known broker number (Broker.phones)
  *   3. the personal list (`pnpm wa:personal add`) — left to the handler's own gate (whatsapp-chat.ts)
- *   4. our own surfaces: a K-code, a `ref:` / ` s:` marker, the mkan.sd page, an agent-shown home → tenant
+ *   4. our own surfaces: a K-code, a `ref:` / ` s:` marker, the mkan.sd / mkan.rw page, an agent-shown home → tenant
  *   5. a person offering a home / a broker describing themselves
  *   6. a long private history with the line owner → personal (beats housing words in one new line)
  *   7. housing words in the new lines, or earlier from them → tenant
@@ -151,7 +151,7 @@ function surfaceOf(lines: readonly string[]): { tag: string; weak?: boolean } | 
   if (HOME_REF_RE.test(all)) return { tag: "k-code" };
   if (REF_RE.test(all)) return { tag: "ref-marker" };
   if (readShareMarker(all) || lines.some((l) => readShareMarker(l))) return { tag: "share-marker" };
-  if (/\bmkan\.sd\b|\btiktok_bio\b|\bmkan_today\b/i.test(all)) return { tag: "mkan-page" };
+  if (/\bmkan\.(?:sd|rw)\b|\btiktok_bio\b|\bmkan_today\b/i.test(all)) return { tag: "mkan-page" };
   if (tiktokLink(all)) return { tag: "tiktok-link", weak: true };
   return null;
 }

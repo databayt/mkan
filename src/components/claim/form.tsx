@@ -44,6 +44,13 @@ const COPY = {
     pending: "Tegereza gato…",
     note: "Ushobora guhindura ibiciro, amafoto n'amagambo umaze kwinjira, kandi nta kintu gitangazwa utabyemeye.",
   },
+  fr: {
+    confirm: "Oui, ces annonces sont les miennes et j'en suis le propriétaire",
+    password: "Choisissez un mot de passe",
+    submit: "Récupérer le compte",
+    pending: "Un instant…",
+    note: "Vous pourrez modifier les prix, les photos et les textes une fois connecté, et rien n'est publié sans votre accord.",
+  },
 } as const;
 
 export function ClaimForm({ token, lang }: { token: string; lang: Lang }) {

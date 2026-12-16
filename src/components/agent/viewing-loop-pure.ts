@@ -294,7 +294,7 @@ export function meetingSpot(place: string | null | undefined, loc: PlaceFacts, l
   const named = place?.trim();
   if (named) return { kind: "place", text: named };
   if (loc && realPin(loc.latitude, loc.longitude)) return { kind: "pin", text: `📍 ${mapLink(loc.latitude!, loc.longitude!)}` };
-  const area = zoneLabel(loc?.neighbourhood ?? loc?.sector ?? null, lang === "ar" || lang === "rw" ? lang : "en");
+  const area = zoneLabel(loc?.neighbourhood ?? loc?.sector ?? null, lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en");
   return area ? { kind: "area", text: area } : null;
 }
 

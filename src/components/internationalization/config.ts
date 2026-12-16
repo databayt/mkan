@@ -1,6 +1,6 @@
 export const i18n = {
   defaultLocale: 'ar',
-  locales: ['en', 'ar', 'rw'], // en + ar (default, RTL) + rw (Kinyarwanda)
+  locales: ['en', 'ar', 'rw', 'fr'], // en + ar (default, RTL) + rw (Kinyarwanda) + fr (French)
 } as const;
 
 export type Locale = (typeof i18n)['locales'][number];
@@ -28,6 +28,14 @@ export const localeConfig = {
     nativeName: 'Ikinyarwanda',
     dir: 'ltr',
     flag: '🇷🇼',
+    dateFormat: 'dd/MM/yyyy',
+    currency: 'SDG',
+  },
+  'fr': {
+    name: 'French',
+    nativeName: 'Français',
+    dir: 'ltr',
+    flag: '🇫🇷',
     dateFormat: 'dd/MM/yyyy',
     currency: 'SDG',
   },

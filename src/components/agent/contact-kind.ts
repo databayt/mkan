@@ -12,7 +12,7 @@ import "server-only";
  *
  * Labels stick (tenant, broker, landlord, personal, vendor) until `pnpm wa:personal set` / `remove`. `unknown` —
  * a bare greeting with no history — is read again the next time the person writes more than a greeting. A
- * surface of ours (a K-code, `ref:`, ` s:`, the mkan.sd page) turns any non-manual label into tenant.
+ * surface of ours (a K-code, `ref:`, ` s:`, the mkan.sd / mkan.rw page) turns any non-manual label into tenant.
  */
 import { z } from "zod";
 import { db } from "@/lib/db";

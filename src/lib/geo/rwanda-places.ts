@@ -180,9 +180,10 @@ export function checkPlace(
   return { city: 'OTHER', state: 'UNKNOWN', agreement: 'SUSPECT_FOREIGN', note: 'coordinates fall outside Rwanda' };
 }
 
-export const districtName = (code: string, lang: 'en' | 'ar' | 'rw' = 'en'): string => {
+export const districtName = (code: string, lang: 'en' | 'ar' | 'rw' | 'fr' = 'en'): string => {
   const d = DISTRICT_BY_CODE.get(code as RwandaDistrict['code']);
   if (!d) return '';
+  // fr: the French names of Kigali districts are the English ones
   return lang === 'ar' ? d.nameAr : lang === 'rw' ? d.nameRw : d.nameEn;
 };
 

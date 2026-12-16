@@ -129,7 +129,7 @@ const labels = (at: Date) => ({ en: viewingLabel(at, "en"), rw: viewingLabel(at,
 const brokerLabel = (what: string, listingId: number) => `auto-viewing-${what}:${listingId}`;
 const langOf = (l: string | null | undefined): Lang => toLang(l);
 /** deal-pure's own wording still has en / ar / rw only (the lines not in the phrasebook): its callers read this. */
-const dealLang = (l: Lang): DealLang => (l === "ar" || l === "rw" ? l : "en");
+const dealLang = (l: Lang): DealLang => (l === "ar" || l === "rw" || l === "fr" ? l : "en");
 
 /** The rep's gap between viewings and the days they marked off (WaState `rep-off:<date>`, set by the word `off`). */
 async function slotOpts(): Promise<SlotOpts> {

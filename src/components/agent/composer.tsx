@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 /** About six lines of text before the box scrolls. */
 const MAX_HEIGHT_PX = 168;
-const SPEECH_LANG: Record<string, string> = { ar: "ar-SA", en: "en-US", rw: "rw-RW" };
+const SPEECH_LANG: Record<string, string> = { ar: "ar-SA", en: "en-US", rw: "rw-RW", fr: "fr-FR" };
 
 type Recognition = {
   lang: string;

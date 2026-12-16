@@ -69,7 +69,7 @@ export interface WriterHome {
 }
 
 export interface WriterFacts {
-  lang: "en" | "ar" | "rw";
+  lang: "en" | "ar" | "rw" | "fr";
   search: string[];
   widened: string[];
   count: number;

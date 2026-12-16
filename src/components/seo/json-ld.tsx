@@ -1,4 +1,5 @@
-import { SITE_NAME, SITE_URL } from "@/lib/metadata";
+import { SITE_NAME, SITE_URL, originFor } from "@/lib/metadata";
+import type { Country } from "@/lib/country";
 
 /**
  * schema.org JSON-LD helpers. Every builder returns a plain object; render it
@@ -21,28 +22,29 @@ export function JsonLd({ data }: { data: object }) {
   );
 }
 
-export function organizationJsonLd(): object {
+export function organizationJsonLd(country: Country = "SD"): object {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: SITE_NAME,
-    url: SITE_URL,
+    url: originFor(country),
     logo: `${SITE_URL}/og-default.png`,
   };
 }
 
-export function webSiteJsonLd(locale: string): object {
+export function webSiteJsonLd(locale: string, country: Country = "SD"): object {
+  const origin = originFor(country);
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: SITE_NAME,
-    url: `${SITE_URL}/${locale}`,
+    url: `${origin}/${locale}`,
     inLanguage: locale,
     potentialAction: {
       "@type": "SearchAction",
       target: {
         "@type": "EntryPoint",
-        urlTemplate: `${SITE_URL}/${locale}/search?location={search_term_string}`,
+        urlTemplate: `${origin}/${locale}/search?location={search_term_string}`,
       },
       "query-input": "required name=search_term_string",
     },

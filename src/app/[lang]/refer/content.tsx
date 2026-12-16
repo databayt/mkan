@@ -59,6 +59,23 @@ const t = {
     footMid: " n'ubwoko bw'ibyashyizweho bwujuje ibisabwa gusa. Ibihembo birangira ku wa 1 Nyakanga 2026. ",
     terms: "Hakurikizwa amabwiriza",
   },
+  fr: {
+    heading: "Parrainez un hôte, gagnez de l'argent",
+    yourReferrals: "Vos parrainages",
+    moreWays: "Autres façons de partager",
+    share: "Partager le lien de parrainage",
+    copied: "Lien copié",
+    home: "Logement",
+    homeEarn: "Vous gagnerez de SDG 105 à SDG 1,000",
+    experience: "Expérience",
+    experienceEarn: "Vous gagnerez SDG 50",
+    service: "Service",
+    serviceEarn: "Vous gagnerez SDG 100",
+    footPre: "Réservé aux membres Mkan. ",
+    eligible: "Lieux éligibles",
+    footMid: " et types d'annonces éligibles uniquement. Les récompenses expirent le 1er juillet 2026. ",
+    terms: "Conditions applicables",
+  },
 } as const;
 
 /** Airbnb overflow icon — three 1.5r dots, 16px, fill currentColor. */

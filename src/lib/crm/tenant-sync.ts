@@ -11,7 +11,7 @@ import { testPhones } from "@/components/agent/broker-sends";
 import { isOurPhone } from "./ours";
 import { readState, writeState } from "@/components/agent/wa-state";
 import { chatSig } from "@/components/agent/chat-link";
-import { publicAppUrl } from "../../../scripts/crm/public-links";
+import { rwandaAppUrl } from "../../../scripts/crm/public-links";
 import { enqueueCrm } from "./crm-ops";
 import { buildSweepFields, type TenantRow } from "./tenant-sync-pure";
 
@@ -79,7 +79,7 @@ export async function sweepFieldsFor(row: TenantRow, stopped: Set<string>): Prom
     db.crmOp.findFirst({ where: { object: "tenant", key: row.id, status: "QUEUED" }, select: { id: true } }),
   ]);
   const sig = row.task ? chatSig(row.task.id) : null;
-  const chatLink = row.task ? `${publicAppUrl()}/en/find?c=${row.task.id}${sig ? `&s=${sig}` : ""}` : null;
+  const chatLink = row.task ? `${rwandaAppUrl()}/en/find?c=${row.task.id}${sig ? `&s=${sig}` : ""}` : null;
   const phone = (row.waPhone ?? row.webPhone ?? "").replace(/[^\d]/g, "");
   return buildSweepFields(row, { stageKnown: !!linked || !!pending, stopped: !!phone && stopped.has(phone), chatLink });
 }

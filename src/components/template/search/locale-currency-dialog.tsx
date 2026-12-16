@@ -9,6 +9,7 @@ import {
   useSwitchLocaleHref,
 } from "@/components/internationalization/use-locale";
 import type { Locale } from "@/components/internationalization/config";
+import { useCountry } from "@/hooks/use-country";
 
 const t = {
   en: {
@@ -40,6 +41,16 @@ const t = {
     chooseCurrency: "Hitamo ifaranga",
     close: "Funga",
     trigger: "Hitamo ururimi n'ifaranga",
+  },
+  fr: {
+    languageRegion: "Langue et région",
+    currency: "Devise",
+    translation: "Traduction",
+    translationDesc: "Traduire automatiquement les descriptions et les avis en français.",
+    chooseLanguage: "Choisissez une langue et une région",
+    chooseCurrency: "Choisissez une devise",
+    close: "Fermer",
+    trigger: "Choisir une langue et une devise",
   },
 } as const;
 
@@ -75,7 +86,17 @@ const LANGUAGES: LangOption[] = [
   { language: "한국어", region: "대한민국" },
 ];
 
+// Rwanda's site (databayt/mkan#158) offers its own four languages, all functional, and RWF.
+const LANGUAGES_RW: LangOption[] = [
+  { locale: "en", language: "English", region: "Rwanda" },
+  { locale: "fr", language: "Français", region: "Rwanda" },
+  { locale: "rw", language: "Ikinyarwanda", region: "Rwanda" },
+  { locale: "ar", language: "العربية", region: "Rwanda" },
+];
+
 type CurrencyOption = { name: string; code: string; symbol: string };
+
+const RWF: CurrencyOption = { name: "Rwandan franc", code: "RWF", symbol: "FRw" };
 
 const CURRENCIES: CurrencyOption[] = [
   { name: "Sudanese pound", code: "SDG", symbol: "ج.س" },
@@ -108,6 +129,9 @@ const CURRENCIES: CurrencyOption[] = [
   { name: "Swedish krona", code: "SEK", symbol: "kr" },
 ];
 
+// Rwanda lists RWF first and without the Sudanese pound.
+const CURRENCIES_RW: CurrencyOption[] = [RWF, ...CURRENCIES.filter((c) => c.code !== "SDG")];
+
 const CURRENCY_STORAGE_KEY = "mkan_currency";
 
 interface LocaleCurrencyDialogProps {
@@ -122,6 +146,10 @@ export default function LocaleCurrencyDialog({
   const router = useRouter();
   const getSwitchLocaleHref = useSwitchLocaleHref();
   const labels = t[locale] ?? t.en;
+  // Server snapshot is Sudan, so this never mismatches; the dialog body only mounts once opened.
+  const country = useCountry();
+  const languages = country === "RW" ? LANGUAGES_RW : LANGUAGES;
+  const currencies = country === "RW" ? CURRENCIES_RW : CURRENCIES;
 
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"language" | "currency">("language");
@@ -134,7 +162,8 @@ export default function LocaleCurrencyDialog({
         ? window.localStorage.getItem(CURRENCY_STORAGE_KEY)
         : null;
     if (stored) setCurrency(stored);
-  }, []);
+    else if (country === "RW") setCurrency("RWF");
+  }, [country]);
 
   const selectLanguage = (opt: LangOption) => {
     if (opt.locale && opt.locale !== locale) {
@@ -274,7 +303,7 @@ export default function LocaleCurrencyDialog({
                   {labels.chooseLanguage}
                 </h2>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 md:grid-cols-3 lg:grid-cols-4">
-                  {LANGUAGES.map((opt, i) => {
+                  {languages.map((opt, i) => {
                     const active = opt.locale === locale;
                     return (
                       <button
@@ -303,7 +332,7 @@ export default function LocaleCurrencyDialog({
                   {labels.chooseCurrency}
                 </h2>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 md:grid-cols-3 lg:grid-cols-4">
-                  {CURRENCIES.map((c) => {
+                  {currencies.map((c) => {
                     const active = c.code === currency;
                     return (
                       <button

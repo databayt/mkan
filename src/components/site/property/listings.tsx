@@ -20,9 +20,11 @@ import { coverBlurOf } from '@/lib/image-variants'
 interface PropertyListingsProps {
   properties: Listing[]
   favoriteIds?: number[]
+  /** Heading override (the Rwanda home); defaults to the Port Sudan dictionary title. */
+  title?: string
 }
 
-export const PropertyListings = ({ properties, favoriteIds = [] }: PropertyListingsProps) => {
+export const PropertyListings = ({ properties, favoriteIds = [], title }: PropertyListingsProps) => {
   const router = useRouter()
   const { locale } = useLocale()
   const dict = useDictionary()
@@ -106,7 +108,7 @@ export const PropertyListings = ({ properties, favoriteIds = [] }: PropertyListi
         </span>
       </h3> */}
       <Link href={`/${locale}/search`} className="text-xl font-bold mb-6 flex items-center gap-1 hover:text-gray-700 transition-colors">
-        {dict?.home?.sections?.popular ?? 'Popular homes in Portsudan'}
+        {title ? title : (dict?.home?.sections?.popular ?? 'Popular homes in Portsudan')}
         <svg className="w-3 h-3 mt-1 rtl:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={4} d="M9 5l7 7-7 7" />
         </svg>

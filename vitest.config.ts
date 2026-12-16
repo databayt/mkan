@@ -6,6 +6,9 @@ export default defineConfig({
     environment: "jsdom",
     include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"],
     globals: true,
+    // next-auth/lib imports "next/server" without the extension, which Node's ESM loader refuses when it is
+    // left external; inlined, Vite resolves it. tests/lib/auth-hosts.test.ts runs the real route handler.
+    server: { deps: { inline: ["next-auth"] } },
     setupFiles: ["./tests/setup.ts"],
     coverage: {
       provider: "v8",

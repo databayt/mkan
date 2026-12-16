@@ -21,7 +21,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { listingPath } from "@/lib/listing-code";
-import { publicAppUrl, waLink } from "../../../scripts/crm/public-links";
+import { publicAppUrl, rwandaAppUrl, waLink } from "../../../scripts/crm/public-links";
 import { lastTenantAt, reachedAt, REASK_GAP_DAYS, TENANT_REACH, tenantActive, tenantGate, tenantNumber } from "./broker-gate";
 import { askedOnLabel, viewingLabel } from "./deal-pure";
 import { ALERT_LABEL, inSendWindow, phoneKey, REST_DAYS, brokerRest, startOfKigaliDay } from "../../../scripts/wa/outbox-pure";
@@ -131,7 +131,7 @@ export function homeLink(ad: string | null | undefined, home: HomeForLink | null
   if (isUrl(ad)) return ad;
   const found = home?.sourceUrl;
   if (isUrl(found)) return found;
-  return home?.isPublished ? `${publicAppUrl()}${listingPath("en", home)}` : null;
+  return home?.isPublished ? `${rwandaAppUrl()}${listingPath("en", home)}` : null;
 }
 
 /** Where the line remembers it has introduced Mkan to a broker's number (WaState). */
@@ -729,13 +729,13 @@ async function tellWhatsAppTenants(tasks: AnsweredTask[], listingId: number, ans
     // The broker's silence is told once, in the person's language and never as the chat's last words again (notice.ts).
     if (answer === "NO_REPLY") return tenantActive(t.messages, now) ? [{ kind: "TENANT_ALERT" as const, to, body: await tenantNotice("brokerPending", { home: titleIn(t, listingId) }, { phone: to, taskId: t.id, locale: t.locale }), label: ALERT_LABEL.brokerAnswer }] : [];
     // A day or more after they last wrote: name the day they asked, and ask whether they're still looking.
-    const askedOn = askedOnLabel(lastTenantAt(t.messages), now, t.locale === "ar" || t.locale === "rw" ? t.locale : "en");
+    const askedOn = askedOnLabel(lastTenantAt(t.messages), now, t.locale === "ar" || t.locale === "rw" || t.locale === "fr" ? t.locale : "en");
     // A pick that is taken goes on at once to the next best homes, never "your other homes are here: <link>".
     if (answer === "RENTED") {
       const next = nextBestAfterTaken((t.shortlist as ShortlistItem[] | null) ?? [], listingId);
       if (next.length > 0) {
-        const lang = (t.locale === "ar" || t.locale === "rw" ? t.locale : "en") as "en" | "ar" | "rw";
-        const homes = homeLines(next, lang, publicAppUrl()).join("\n\n");
+        const lang = (t.locale === "ar" || t.locale === "rw" || t.locale === "fr" ? t.locale : "en") as "en" | "ar" | "rw" | "fr";
+        const homes = homeLines(next, lang, rwandaAppUrl()).join("\n\n");
         return [{ kind: "TENANT_ALERT" as const, to, body: `${takenNextMessage(t.locale, titleIn(t, listingId), homes, next.length, askedOn)}\n\n${link}`, label: ALERT_LABEL.brokerAnswer }];
       }
     }

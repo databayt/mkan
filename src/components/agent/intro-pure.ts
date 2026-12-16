@@ -122,15 +122,18 @@ export function followUpTenantMessage(lang: DealLang, mark: TenantMark, title: s
   if (mark === "tenant-48h") {
     if (lang === "ar") return `ما زلنا نسأل عن ${title}: هل رأيته؟ ردّ بـ 1 نعم · 2 ليس بعد · 3 لا يناسبني. إن لم يعد يهمّك، ردّ 3 ولن نسألك مجدداً.`;
     if (lang === "rw") return `Turacyabaza kuri ${title}: wayibonye? Subiza 1 yego · 2 si ubu · 3 ntibimbereye. Niba utacyayishaka, subiza 3 ntituzongera kukubaza.`;
+    if (lang === "fr") return `Nous revenons une dernière fois sur ${title} : avez-vous pu la visiter ? Répondez 1 oui · 2 pas encore · 3 ça ne me convient pas. Si vous avez trouvé autre chose, répondez 3 et nous ne vous le redemanderons pas.`;
     return `Checking in once more on ${title}: did you get to see it? Reply 1 yes · 2 not yet · 3 not for me. If you've moved on, reply 3 and we won't ask again.`;
   }
   if (mark === "tenant-24h") {
     if (lang === "ar") return `هل رأيت ${title}؟ ردّ بـ 1 نعم · 2 ليس بعد · 3 لا يناسبني.`;
     if (lang === "rw") return `Wabonye ${title}? Subiza 1 yego · 2 si ubu · 3 ntibimbereye.`;
+    if (lang === "fr") return `Avez-vous pu visiter ${title} ? Répondez 1 oui · 2 pas encore · 3 ça ne me convient pas.`;
     return `Did you get to see ${title}? Reply 1 yes · 2 not yet · 3 not for me.`;
   }
   if (lang === "ar") return `هل استأجرت ${title}؟ ردّ بنعم أو لا. وكيف كانت مساعدة مكان، من 1 إلى 5؟`;
   if (lang === "rw") return `Wafashe ${title}? Subiza yego cyangwa oya. Kandi Mkan yagufashije ite, kuva kuri 1 kugeza kuri 5?`;
+  if (lang === "fr") return `Avez-vous pris ${title} ? Répondez OUI ou NON. Et comment Mkan vous a-t-il aidé, de 1 à 5 ?`;
   return `Did you take ${title}? Reply YES or NO. And how did Mkan do, from 1 to 5?`;
 }
 

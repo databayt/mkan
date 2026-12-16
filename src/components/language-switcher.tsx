@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useSwitchLocaleHref, useLocale } from '@/components/internationalization/use-locale';
-import { i18n, localeConfig, type Locale } from '@/components/internationalization/config';
+import { localeConfig, type Locale } from '@/components/internationalization/config';
 import { useDictionary } from '@/components/internationalization/use-dictionary';
 import {
   DropdownMenu,
@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Languages } from "lucide-react";
+import { useOfferedLocales } from "@/hooks/use-country";
 import { cn } from "@/lib/utils";
 
 interface LanguageSwitcherProps {
@@ -19,11 +20,10 @@ interface LanguageSwitcherProps {
   variant?: "dropdown" | "inline" | "toggle" | "text";
 }
 
-// With 3+ locales "the other one" is ambiguous: cycle through i18n.locales.
-function nextLocaleOf(current: Locale): Locale {
-  const locales = i18n.locales as readonly Locale[];
+// With 3+ locales "the other one" is ambiguous: cycle through the locales this site offers.
+function nextLocaleOf(current: Locale, locales: readonly Locale[]): Locale {
   const idx = locales.indexOf(current);
-  return locales[(idx + 1) % locales.length]!;
+  return locales[(idx + 1) % locales.length] ?? current;
 }
 
 export function LanguageSwitcher({
@@ -33,10 +33,12 @@ export function LanguageSwitcher({
   const getSwitchLocaleHref = useSwitchLocaleHref();
   const { locale: currentLocale, isRTL } = useLocale();
   const dict = useDictionary();
+  // The country's own languages on www.mkan.rw (and on .sd once the switch is on) — see useOfferedLocales.
+  const locales = useOfferedLocales();
 
   // Text variant - shows the next language's native name, clicks to cycle
   if (variant === "text") {
-    const nextLocale = nextLocaleOf(currentLocale);
+    const nextLocale = nextLocaleOf(currentLocale, locales);
     const nextConfig = localeConfig[nextLocale];
 
     return (
@@ -51,8 +53,8 @@ export function LanguageSwitcher({
 
   // Toggle variant - simple button that switches to the other language
   if (variant === "toggle") {
-    // Cycle to the next locale in i18n.locales order
-    const nextLocale = nextLocaleOf(currentLocale);
+    // Cycle to the next offered locale
+    const nextLocale = nextLocaleOf(currentLocale, locales);
 
     return (
       <Button
@@ -72,7 +74,7 @@ export function LanguageSwitcher({
   if (variant === "inline") {
     return (
       <div className={cn("flex gap-2", className)}>
-        {i18n.locales.map((locale) => {
+        {locales.map((locale) => {
           const config = localeConfig[locale];
           const isActive = locale === currentLocale;
 
@@ -109,7 +111,7 @@ export function LanguageSwitcher({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align={isRTL ? "start" : "end"}>
-        {i18n.locales.map((locale) => {
+        {locales.map((locale) => {
           const config = localeConfig[locale];
           const isActive = locale === currentLocale;
 

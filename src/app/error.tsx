@@ -58,6 +58,16 @@ const COPY = {
     goHome: 'Subira ahabanza',
     contact: 'Iki kibazo nigikomeza, nyamuneka vugana n’abatanga ubufasha',
   },
+  fr: {
+    title: 'Oups ! Une erreur s’est produite',
+    description:
+      'Une erreur inattendue est survenue. Notre équipe a été prévenue et travaille à la corriger.',
+    devDetails: 'Détails de l’erreur (développement uniquement)',
+    errorId: 'ID de l’erreur :',
+    retry: 'Réessayer',
+    goHome: 'Retour à l’accueil',
+    contact: 'Si le problème persiste, veuillez contacter le support',
+  },
 } as const;
 
 export default function Error({

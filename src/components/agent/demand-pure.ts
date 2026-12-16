@@ -162,8 +162,9 @@ export function normalisePhone(input: string): string | null {
 }
 
 /** The line over homes a saved search found later (demand.ts matchRequest). */
-export function matchedText(lang: "en" | "ar" | "rw"): string {
+export function matchedText(lang: "en" | "ar" | "rw" | "fr"): string {
   if (lang === "ar") return "وصلت منازل جديدة تناسب بحثك:";
   if (lang === "rw") return "Haje inzu nshya zihuye n'ibyo ushaka:";
+  if (lang === "fr") return "De nouveaux logements correspondant à votre recherche viennent d'arriver :";
   return "New homes that fit your search came in:";
 }

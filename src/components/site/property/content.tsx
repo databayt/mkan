@@ -7,9 +7,11 @@ import { useDictionary } from "@/components/internationalization/dictionary-cont
 interface PropertyContentProps {
   properties: Listing[];
   isLoading?: boolean;
+  /** Overrides the list heading (the Rwanda home passes its Kigali title). */
+  title?: string;
 }
 
-export const PropertyContent = ({ properties: initialProperties, isLoading = false }: PropertyContentProps) => {
+export const PropertyContent = ({ properties: initialProperties, isLoading = false, title }: PropertyContentProps) => {
   const dict = useDictionary();
   // Derive published listings from props instead of mirroring into state via
   // an effect — eliminates an unnecessary re-render and a setState-in-effect.
@@ -42,7 +44,7 @@ export const PropertyContent = ({ properties: initialProperties, isLoading = fal
     <div className="w-full">
       <div className="flex relative">
         <div className="flex-1">
-          <PropertyListings properties={properties} />
+          <PropertyListings properties={properties} title={title} />
         </div>
       </div>
     </div>

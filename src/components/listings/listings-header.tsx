@@ -21,6 +21,7 @@ import BigSearch from "@/components/template/search/big-search";
 import SmallSearch from "@/components/template/search/small-search";
 import SearchTabs from "@/components/template/search/search-tabs";
 import LocaleCurrencyDialog from "@/components/template/search/locale-currency-dialog";
+import { SdOnly } from "@/components/country-only";
 import useSearchHeaderStore, { type SearchSegment } from "@/hooks/useSearchHeaderStore";
 
 const dropdownTranslations = {
@@ -80,6 +81,25 @@ const dropdownTranslations = {
     manageListings: "Gucunga ibyashyizweho",
     account: "Konti",
     travel: "Gutembera",
+  },
+  fr: {
+    becomeHost: "Devenir hôte",
+    switchToHosting: "Passer en mode hôte",
+    helpCenter: "Centre d'aide",
+    becomeHostDesc: "Il est facile de se lancer dans l'hébergement et de gagner un revenu complémentaire.",
+    referHost: "Parrainer un hôte",
+    findCoHost: "Trouver un co-hôte",
+    giftCards: "Cartes cadeaux",
+    loginOrSignup: "Connexion ou inscription",
+    logout: "Déconnexion",
+    messages: "Messages",
+    trips: "Voyages",
+    wishlists: "Favoris",
+    favorites: "Coups de cœur",
+    profile: "Profil",
+    manageListings: "Gérer les annonces",
+    account: "Compte",
+    travel: "Voyager",
   },
 } as const;
 
@@ -504,12 +524,14 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                       homes rather than a discovery link, so it sits in the top
                       block instead of down with refer / co-host / gift cards.
                       Mirrors the row in the mobile menu sheet. */}
-                  <DropdownMenuItem asChild>
-                    <Link href={`/${locale}/travel`} className={MENU_ROW}>
-                      <BusGlyph />
-                      <span>{labels.travel}</span>
-                    </Link>
-                  </DropdownMenuItem>
+                  <SdOnly>
+                    <DropdownMenuItem asChild>
+                      <Link href={`/${locale}/travel`} className={MENU_ROW}>
+                        <BusGlyph />
+                        <span>{labels.travel}</span>
+                      </Link>
+                    </DropdownMenuItem>
+                  </SdOnly>
 
                   <DropdownMenuSeparator className="h-px" style={MENU_SEP_STYLE} />
 

@@ -23,16 +23,17 @@ import type { Lang } from "./language";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
 import type { CostEstimate, CostLine } from "./cost";
 
-export type DealLang = "en" | "ar" | "rw";
+export type DealLang = "en" | "ar" | "rw" | "fr";
 
 /**
- * The wording in this file is en / ar / rw. A French or Swahili chat reads English here for the lines not yet moved to
+ * The wording in this file is en / ar / rw / fr (the DealLang functions below; the rest take a Lang and
+ * have fr already). A Swahili chat reads English here for the lines not yet moved to
  * the phrasebook (the ones that are — viewing notices, reminders, follow-ups, the free-viewing line — speak all five).
  */
 /** Free mode (the default, MKAN_VIEWING_MODE): the broker meets the tenant alone, so no line promises a Mkan person. */
 const isFreeMode = (): boolean => process.env.MKAN_VIEWING_MODE?.trim().toLowerCase() !== "rep";
 
-export const dealLang = (l: string | null | undefined): DealLang => (l === "ar" || l === "rw" ? l : "en");
+export const dealLang = (l: string | null | undefined): DealLang => (l === "ar" || l === "rw" || l === "fr" ? l : "en");
 
 export const rwf = (n: number) => `RWF ${Math.round(n).toLocaleString("en-US")}`;
 const KIGALI_MS = 2 * 3_600_000;
@@ -764,6 +765,7 @@ export function dealNudgeMessage(lang: Lang, title: string, rep: string, slotsLi
   const free = isFreeMode();
   if (lang === "ar") return `«${title}» ما زال متاحاً. أخبرني باليوم والساعة المناسبين لك وأؤكد المعاينة مع الوسيط.${free ? "" : ` يحضر ${rep} من مكان معك.`}`;
   if (lang === "rw") return `"${title}" iracyahari. Mbwira umunsi n'isaha bikubereye, mbyemeze na komisiyoneri.${free ? "" : ` ${rep} wo muri Mkan azazana nawe.`}`;
+  if (lang === "fr") return `« ${title} » est toujours libre. Dites-moi quel jour et quelle heure vous conviennent et je fixe la visite avec le courtier.${free ? "" : ` ${rep} de Mkan vous accompagne.`}`;
   return `"${title}" is still free. Tell me a day and time that suits you and I'll fix the viewing with the broker.${free ? "" : ` ${rep} from Mkan comes with you.`}`;
 }
 
@@ -775,12 +777,14 @@ export function dealNudgeMessage(lang: Lang, title: string, rep: string, slotsLi
 export function afterViewingUnsureText(lang: DealLang, title: string): string {
   if (lang === "ar") return `شكراً لإخبارك. لأتأكد: هل تريد أخذ «${title}» أم لا يناسبك؟`;
   if (lang === "rw") return `Murakoze kumbwira. Kugira ngo mbyumve neza: urashaka gufata "${title}", cyangwa ntiyagukunze?`;
+  if (lang === "fr") return `Merci de me l'avoir dit. Pour être sûr : voulez-vous prendre « ${title} », ou ça ne vous convient pas ?`;
   return `Thanks for telling me. Just to be sure: do you want to take "${title}", or is it not for you?`;
 }
 
 export function afterViewingMessage(lang: DealLang, title: string): string {
   if (lang === "ar") return `كيف كانت معاينة «${title}»؟ هل تريد أخذه أم لا يناسبك؟`;
   if (lang === "rw") return `Gusura "${title}" byagenze bite? Urashaka kuyifata, cyangwa ntiyagukunze?`;
+  if (lang === "fr") return `Comment s'est passée la visite de « ${title} » ? Voulez-vous la prendre, ou ça ne vous convient pas ?`;
   return `How did the viewing of "${title}" go? Do you want to take it, or is it not for you?`;
 }
 
@@ -809,10 +813,12 @@ export function afterViewingWantText(lang: DealLang, title: string, rep = "Mkan"
   if (isFreeMode()) {
     if (lang === "ar") return `رائع! أخبرت الوسيط أنك تريد «${title}». هو من يرتب معك التوقيع وما تدفعه.`;
     if (lang === "rw") return `Ni byiza! Nabwiye komisiyoneri ko ushaka "${title}". Ni we muzumvikana gusinya n'ibyo uzishyura.`;
+    if (lang === "fr") return `Parfait ! J'ai dit au courtier que vous voulez « ${title} ». C'est lui qui s'occupe avec vous de la signature et de ce qu'il y a à payer.`;
     return `Great! I've told the broker you want "${title}". They'll sort out the signing and what to pay with you.`;
   }
   if (lang === "ar") return `رائع! أخبرت الوسيط أنك تريد «${title}». ${rep} من مكان، الذي حضر المعاينة معك، يرتب معكما توقيع العقد وما تدفعه.`;
   if (lang === "rw") return `Ni byiza! Nabwiye komisiyoneri ko ushaka "${title}". ${rep} wo muri Mkan, wari kumwe nawe mu gusura, ni we utegura gusinya amasezerano n'ibyo uzishyura.`;
+  if (lang === "fr") return `Parfait ! J'ai dit au courtier que vous voulez « ${title} ». ${rep} de Mkan, qui était avec vous à la visite, organise avec vous deux la signature et ce qu'il y a à payer.`;
   return `Great! I've told the broker you want "${title}". ${rep} from Mkan, who came to the viewing with you, arranges the signing and what to pay with you both.`;
 }
 
@@ -826,6 +832,7 @@ export function tenantWantsBrokerMessage(v: { title: string; ref: string; rep: s
 export function afterViewingNotText(lang: DealLang): string {
   if (lang === "ar") return "شكراً لإخبارك. ما الذي يجب أن يتغير: المنطقة، الميزانية أم الحجم؟ اكتبه وسأبحث لك عن منازل أخرى.";
   if (lang === "rw") return "Murakoze kumbwira. Ni iki gikwiye guhinduka: agace, amafaranga cyangwa ubunini? Bwandike ngushakire izindi nzu.";
+  if (lang === "fr") return "Merci de me l'avoir dit. Qu'est-ce qui doit changer : le quartier, le budget ou la taille ? Écrivez-le et je chercherai d'autres logements.";
   return "Thanks for telling me. What should change — the area, the budget or the size? Write it and I'll look for other homes.";
 }
 
@@ -857,7 +864,7 @@ export function offerHomeLine(lang: ConfirmLang, h: OfferHome): string {
  * finds any (never one already shown or taken), else the question that unblocks the search.
  */
 export function afterViewingNotHomesText(lang: ConfirmLang, homes: readonly OfferHome[]): string {
-  if (homes.length === 0) return afterViewingNotText(lang === "ar" || lang === "rw" ? lang : "en");
+  if (homes.length === 0) return afterViewingNotText(lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en");
   // One home, plain words (Track E): no list, no code. The next best one; a second only if they ask.
   const line = offerHomeLine(lang, homes[0]!);
   switch (lang) {
@@ -885,6 +892,8 @@ export function afterViewingLikedText(lang: DealLang, v: { title: string; rent: 
     return [`رائع! أخبرت الوسيط أنك تريد «${v.title}».`, money ? `الإيجار ${money.rent} في الشهر${money.up ? `، وما يُدفع عند التوقيع نحو ${money.up}` : ""}.` : null, `أي يوم يناسبك للتوقيع؟ أرسل اليوم والوقت، وأتفق عليه مع الوسيط.${isFreeMode() ? "" : ` ${v.rep} من مكان يحضر معك.`}`].filter(Boolean).join(" ");
   if (lang === "rw")
     return [`Ni byiza! Nabwiye komisiyoneri ko ushaka "${v.title}".`, money ? `Ubukode ni ${money.rent} ku kwezi${money.up ? `, kandi mu gusinya wishyura hafi ${money.up}` : ""}.` : null, `Ni uwuhe munsi wasinyaho? Ohereza umunsi n'isaha, ndabyumvikanaho na komisiyoneri.${isFreeMode() ? "" : ` ${v.rep} wo muri Mkan azaba ahari.`}`].filter(Boolean).join(" ");
+  if (lang === "fr")
+    return [`Parfait ! J'ai dit au courtier que vous voulez « ${v.title} ».`, money ? `Le loyer est de ${money.rent} par mois${money.up ? `, et environ ${money.up} se paient à la signature` : ""}.` : null, `Quel jour vous convient pour signer ? Envoyez un jour et une heure, je le fixe avec le courtier.${isFreeMode() ? "" : ` ${v.rep} de Mkan sera là, comme à la visite.`}`].filter(Boolean).join(" ");
   return [`Great! I've told the broker you want "${v.title}".`, money ? `Rent is ${money.rent} a month${money.up ? `, and about ${money.up} is paid when you sign` : ""}.` : null, `Which day suits you to sign? Send a day and time and I'll fix it with the broker.${isFreeMode() ? "" : ` ${v.rep} from Mkan will be there, as at the viewing.`}`].filter(Boolean).join(" ");
 }
 
@@ -892,6 +901,7 @@ export function afterViewingLikedText(lang: DealLang, v: { title: string; rent: 
 export function signingNotedText(lang: DealLang, v: { title: string; label: string; rep: string }): string {
   if (lang === "ar") return `تمام: التوقيع على «${v.title}» ${v.label}. أطلب من الوسيط تأكيده الآن، وسأراسلك هنا فور رده.${isFreeMode() ? "" : ` ${v.rep} من مكان سيحضر.`}`;
   if (lang === "rw") return `Yego: gusinya "${v.title}" ${v.label}. Ndimo kubisaba komisiyoneri, nzakwandikira hano akimara gusubiza.${isFreeMode() ? "" : ` ${v.rep} wo muri Mkan azaba ahari.`}`;
+  if (lang === "fr") return `C'est noté : signature de « ${v.title} » ${v.label}. Je demande au courtier de confirmer maintenant et je vous écris ici dès qu'il répond.${isFreeMode() ? "" : ` ${v.rep} de Mkan sera là.`}`;
   return `Got it: signing for "${v.title}" on ${v.label}. I'm asking the broker to confirm it now and I'll message you here as soon as they answer.${isFreeMode() ? "" : ` ${v.rep} from Mkan will be there.`}`;
 }
 
@@ -906,6 +916,7 @@ export function signingBrokerMessage(v: { title: string; ref: string; label: str
 export function afterViewingClosedText(lang: DealLang): string {
   if (lang === "ar") return "شكراً لك! ما اتفقنا عليه محفوظ، وسنكمل معك من هناك.";
   if (lang === "rw") return "Murakoze! Ibyo twumvikanyeho birakomeje, tuzakomeza uko byagenze.";
+  if (lang === "fr") return "Merci ! Ce que nous avons convenu tient toujours, et nous continuons à partir de là.";
   return "Thank you! What we agreed stands, and we carry on from there.";
 }
 
@@ -913,5 +924,6 @@ export function afterViewingClosedText(lang: DealLang): string {
 export function signingAskAgainText(lang: DealLang, title: string): string {
   if (lang === "ar") return `أي يوم ووقت يناسبك لتوقيع «${title}»؟ مثلاً «غداً 10 صباحاً».`;
   if (lang === "rw") return `Ni uwuhe munsi n'isaha wasinyaho "${title}"? Urugero: "ejo saa yine".`;
+  if (lang === "fr") return `Quel jour et à quelle heure vous conviennent pour signer « ${title} » ? Par exemple « demain 10 h ».`;
   return `Which day and time suits you to sign for "${title}"? For example "tomorrow 10am".`;
 }

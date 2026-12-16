@@ -38,7 +38,8 @@ export const loadDays = cache(async (): Promise<string[]> =>
  */
 export async function loadNote(day: string, homes: TodayHome[], lang: NoteLang): Promise<string | null> {
   const row = await db.dailyNote.findUnique({ where: { day }, select: { en: true, ar: true, rw: true } }).catch(() => null);
-  const stored = row ? (lang === "ar" ? row.ar : lang === "rw" ? row.rw : row.en) ?? row.en : null;
+  // fr has no stored column (no schema change): its note is always the French template read from the homes.
+  const stored = row && lang !== "fr" ? (lang === "ar" ? row.ar : lang === "rw" ? row.rw : row.en) ?? row.en : null;
   if (stored) return stored;
   const facts = noteFacts(day, homes);
   return facts ? templateNote(facts, lang) : null;

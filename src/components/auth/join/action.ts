@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 
 import { sendVerificationEmail } from "@/lib/mail";
+import { visitorOrigin } from "@/lib/country-server";
 import { generateVerificationToken } from "@/lib/tokens";
 import { RegisterSchema } from "../validation";
 import { getUserByEmail } from "../user";
@@ -38,6 +39,7 @@ export const register = async (values: z.infer<typeof RegisterSchema>) => {
   await sendVerificationEmail(
     verificationToken.email,
     verificationToken.token,
+    (await visitorOrigin()) ?? undefined,
   );
 
   return { success: "Confirmation email sent!" };

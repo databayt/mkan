@@ -37,6 +37,11 @@ describe("a bare greeting", () => {
 });
 
 describe("decideKind — rules first", () => {
+  it("the Rwanda site's page is a surface too, switch on or off", () => {
+    for (const t of ["Check K5811 for me mkan.rw", "hello mkan.rw", "MKAN.RW"]) expect(decideKind(input([t])), t).toMatchObject({ kind: "tenant", source: "surface" });
+    for (const t of ["hello mkan.rwanda", "mkan.rwx"]) expect(decideKind(input([t]))?.source, t).not.toBe("surface");
+  });
+
   it("our own surfaces are always a tenant: a code, ref:, ' s:', the mkan.sd page", () => {
     for (const t of ["Check K5811 for me mkan.sd", "hello k5811", `Hello ref:${"a1b2c3d4".repeat(3)}`, "Hello s:fb-kimironko", "Hi mkan_today", "tiktok_bio"]) expect(decideKind(input([t])), t).toMatchObject({ kind: "tenant", source: "surface" });
   });

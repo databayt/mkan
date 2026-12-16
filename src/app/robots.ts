@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
-import { SITE_URL } from "@/lib/metadata";
+import { originFor } from "@/lib/metadata";
+import { requestCountry } from "@/lib/country-server";
 
 /**
  * SEO-tool crawlers: no search traffic comes from them, and one sweep held the
@@ -9,7 +10,9 @@ import { SITE_URL } from "@/lib/metadata";
  */
 const SEO_CRAWLERS = ["AhrefsBot", "SemrushBot", "DotBot", "MJ12bot", "DataForSeoBot", "PetalBot", "BLEXBot", "Barkrowler"];
 
-export default function robots(): MetadataRoute.Robots {
+// Per host (databayt/mkan#158): the sitemap line names the origin the crawler asked.
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const origin = originFor(await requestCountry());
   return {
     rules: [
       { userAgent: SEO_CRAWLERS, disallow: "/" },
@@ -41,6 +44,6 @@ export default function robots(): MetadataRoute.Robots {
         ],
       },
     ],
-    sitemap: `${SITE_URL}/sitemap.xml`,
+    sitemap: `${origin}/sitemap.xml`,
   };
 }

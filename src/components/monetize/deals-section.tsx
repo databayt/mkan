@@ -23,7 +23,7 @@ const SUBMIT = "h-10 rounded-[10px] border-0 px-4 text-sm font-semibold text-whi
 export function DealsSection({ deals, asks = null, labels, locale, payoutSet, held = [], momoMode = null, firstTen = null }: { deals: DealRow[]; labels: MonetizeLabels; locale: Locale; payoutSet: boolean; held?: HeldIntro[]; momoMode?: "sandbox" | "production" | null; firstTen?: FirstTen | null; asks?: AskBoard | null }) {
   const L = labels.deals;
   const now = new Date();
-  const timeOf = (iso: string) => viewingLabel(new Date(iso), locale === "ar" || locale === "rw" ? locale : "en");
+  const timeOf = (iso: string) => viewingLabel(new Date(iso), locale === "ar" || locale === "rw" || locale === "fr" ? locale : "en");
   return (
     <section id="deals" aria-labelledby="deals-title" className="scroll-mt-28 pb-10">
       <h2 id="deals-title" className={cn("text-[22px] font-semibold leading-tight", INK)}>

@@ -69,7 +69,7 @@ type CardDict = NonNullable<ReturnType<typeof useDictionary>>["agent"]["card"] |
 
 /** Where the home is, as a tenant says it: its neighbourhood in their language, else the district. */
 export function placeName(item: Pick<ShortlistItem, "zone" | "district">, locale: Locale): string | null {
-  const zone = zoneLabel(item.zone, locale === "ar" ? "ar" : locale === "rw" ? "rw" : "en");
+  const zone = zoneLabel(item.zone, locale);
   if (zone) return zone;
   return item.district ? districtName(item.district.toUpperCase(), locale) || item.district : null;
 }

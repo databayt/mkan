@@ -10,7 +10,7 @@ import { i18n, type Locale } from "./config"
  * Sets a secure `NEXT_LOCALE` cookie and redirects to the new locale URL so the
  * cookie is committed before the destination page renders.
  *
- * @param locale - The locale to switch to (en or ar)
+ * @param locale - The locale to switch to (en, ar, rw or fr)
  * @param pathname - The current pathname; its locale segment is swapped out
  */
 export async function setLocale(locale: Locale, pathname: string) {
@@ -26,7 +26,7 @@ export async function setLocale(locale: Locale, pathname: string) {
     path: "/",
   })
 
-  // Swap the leading /en or /ar segment for the target locale.
-  const newPath = pathname.replace(/^\/(en|ar)(\/|$)/, `/${locale}$2`)
+  // Swap the leading locale segment for the target locale.
+  const newPath = pathname.replace(/^\/(en|ar|rw|fr)(\/|$)/, `/${locale}$2`)
   redirect(newPath)
 }

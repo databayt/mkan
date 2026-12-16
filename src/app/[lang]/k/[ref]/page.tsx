@@ -49,6 +49,7 @@ const COPY = {
   en: { code: "Code {ref}", taken: "This one is taken.", takenHint: "Here are a few like it that are still free.", takenWords: "Hi, {ref} is taken. Can you show me similar homes?", more: "More homes like this", approx: "Approximate area", mute: "Mute", unmute: "Turn sound on", ask: "Ask about this home", video: "Video of the home", share: "Send this home to a friend", copied: "Link copied" },
   ar: { code: "الرمز {ref}", taken: "تم تأجير هذا المنزل.", takenHint: "هذه منازل مشابهة لا تزال متاحة.", takenWords: "مرحباً، {ref} مؤجَّر. هل تعرض عليّ منازل مشابهة؟", more: "منازل أخرى مثل هذا", approx: "منطقة تقريبية", mute: "كتم الصوت", unmute: "تشغيل الصوت", ask: "اسأل عن هذا المنزل", video: "فيديو المنزل", share: "أرسل هذا المنزل لصديق", copied: "تم نسخ الرابط" },
   rw: { code: "Kode {ref}", taken: "Iyi nzu yamaze gufatwa.", takenHint: "Dore andi asa nayo acyahari.", takenWords: "Mwiriwe, {ref} yamaze gufatwa. Mwanyereka andi asa nayo?", more: "Andi mazu nk'iyi", approx: "Agace kegereye", mute: "Funga ijwi", unmute: "Fungura ijwi", ask: "Baza kuri iyi nzu", video: "Videwo y'inzu", share: "Oherereza inshuti iyi nzu", copied: "Link yakopowe" },
+  fr: { code: "Code {ref}", taken: "Celui-ci est pris.", takenHint: "En voici quelques-uns du même genre, encore libres.", takenWords: "Bonjour, {ref} est pris. Pouvez-vous me montrer des logements similaires ?", more: "Plus de logements comme celui-ci", approx: "Zone approximative", mute: "Couper le son", unmute: "Activer le son", ask: "Se renseigner sur ce logement", video: "Vidéo du logement", share: "Envoyer ce logement à un ami", copied: "Lien copié" },
 } as const;
 
 const fetchHome = cache(async (id: number) =>
@@ -113,9 +114,9 @@ async function trustFacts(h: Home) {
   };
 }
 
-const langOf = (lang: string): "en" | "ar" | "rw" => (lang === "ar" || lang === "rw" ? lang : "en");
+const langOf = (lang: string): "en" | "ar" | "rw" | "fr" => (lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en");
 
-function placeOf(h: Home, lang: "en" | "ar" | "rw"): string | null {
+function placeOf(h: Home, lang: "en" | "ar" | "rw" | "fr"): string | null {
   const zone = zoneLabel(h.location?.neighbourhood ?? h.location?.sector ?? null, lang);
   if (zone) return zone;
   const district = (h.location?.state ?? "").toUpperCase();
@@ -193,7 +194,7 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
   const source = c?.source as Record<string, string> | undefined;
   const currency = home.currency ?? "RWF";
   const money = (n: number) => formatCurrency(n, lang, currency);
-  const num = (n: number) => n.toLocaleString(l === "ar" ? "ar" : "en", { maximumFractionDigits: 1 });
+  const num = (n: number) => n.toLocaleString(l === "ar" ? "ar" : l === "fr" ? "fr" : "en", { maximumFractionDigits: 1 });
   const ref_ = `K${home.id}`;
   const lost = !!home.lostAt;
   // A taken home leads somewhere: 2–3 like it that are still free, and the WhatsApp line (2026-11-22).

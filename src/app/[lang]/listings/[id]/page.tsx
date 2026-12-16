@@ -18,6 +18,7 @@ import Review from "@/components/listings/review";
 import MeetHost from "@/components/listings/meet-host";
 import Footer from "@/components/site/footer";
 import { createMetadata, SITE_URL } from "@/lib/metadata";
+import { rwLive } from "@/lib/country";
 import { JsonLd, listingJsonLd, breadcrumbJsonLd } from "@/components/seo/json-ld";
 import { getDictionary } from "@/components/internationalization/dictionaries";
 import { getListingReviews, getHostOtherReviewCount } from "@/lib/actions/review-actions";
@@ -93,6 +94,8 @@ export async function generateMetadata({
     // Unpublished/draft listings 404 in the page itself; keep any crawler
     // that raced the transition from indexing the URL.
     noIndex: !listing?.isPublished,
+    // A Rwandan home is canonical on www.mkan.rw once that site is live (databayt/mkan#158).
+    country: rwLive() && listing?.location?.country === "Rwanda" ? "RW" : undefined,
   });
 }
 

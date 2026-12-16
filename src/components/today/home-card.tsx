@@ -11,7 +11,7 @@ import { formatCurrency } from "@/lib/i18n/formatters";
 import { scrubTitle } from "@/lib/redact";
 import type { TodayHome } from "@/lib/tt/homes";
 
-type Lang3 = "en" | "ar" | "rw";
+type Lang3 = "en" | "ar" | "rw" | "fr";
 
 /**
  * One posted home on /today: its video poster (the video itself, muted, when it has no poster) linking to

@@ -21,7 +21,7 @@ export interface HomeFacts {
 /** "200k", "1.2M": how a rent is texted in Kigali. */
 export const rentWord = (n: number): string => (n >= 1_000_000 ? `${Number((n / 1_000_000).toFixed(1))}M` : `${Math.round(n / 1000)}k`);
 
-const panel = (l: Lang): "en" | "ar" | "rw" => (l === "ar" || l === "rw" ? l : "en");
+const panel = (l: Lang): "en" | "ar" | "rw" | "fr" => (l === "ar" || l === "rw" || l === "fr" ? l : "en");
 
 export function homeFacts(item: ShortlistItem, lang: Lang): HomeFacts {
   const zone = zoneLabel(item.zone, panel(lang));

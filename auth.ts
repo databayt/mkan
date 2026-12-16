@@ -1,13 +1,14 @@
 import NextAuth from "next-auth"
 import { UserRole } from "@prisma/client"
 import { PrismaAdapter } from "@auth/prisma-adapter"
-import type { DefaultSession } from "next-auth"
+import type { DefaultSession, NextAuthConfig } from "next-auth"
 import { db } from "./src/lib/db"
 import { getUserById } from "./src/components/auth/user"
 import { getTwoFactorConfirmationByUserId } from "./src/components/auth/verification/2f-confirmation"
 import { getAccountByUserId } from "./src/components/auth/account"
 import authConfig from "./auth.config"
 import { validateEnv } from "./src/lib/env-check"
+import { visitorOrigin } from "./src/lib/country-server"
 
 // Validate environment variables
 validateEnv();
@@ -27,12 +28,9 @@ declare module "next-auth" {
   }
 }
 
-export const {
-  handlers: { GET, POST },
-  auth,
-  signIn,
-  signOut,
-} = NextAuth({
+// Exported so the auth route can run it on a host other than NEXTAUTH_URL's (see
+// src/app/api/auth/[...nextauth]/route.ts). NextAuth() fills in its env defaults on this same object.
+export const authOptions: NextAuthConfig = {
   pages: {
     signIn: "/login",
     error: "/error",
@@ -99,6 +97,21 @@ export const {
     },
   },
   callbacks: {
+    // Auth.js builds the origin from NEXTAUTH_URL (www.mkan.sd), so on the Rwanda site it would send a
+    // login or logout back to .sd with no session. Keep the visitor on the host they are on, limited to
+    // our known hosts. On www.mkan.sd this is Auth.js's own default rule, unchanged.
+    async redirect({ url, baseUrl }) {
+      const base = (await visitorOrigin()) ?? baseUrl;
+      if (url.startsWith("/")) return `${base}${url}`;
+      try {
+        const target = new URL(url);
+        if (target.origin === base) return url;
+        if (target.origin === baseUrl) return `${base}${target.pathname}${target.search}${target.hash}`;
+      } catch {
+        // not a URL: fall through to the base
+      }
+      return base;
+    },
     async signIn({ user, account }) {
       if (isDevelopment) {
         console.log("Sign-in attempt:", {
@@ -192,4 +205,11 @@ export const {
   // Production security settings
   useSecureCookies: isProduction,
   ...authConfig,
-})
+}
+
+export const {
+  handlers: { GET, POST },
+  auth,
+  signIn,
+  signOut,
+} = NextAuth(authOptions)

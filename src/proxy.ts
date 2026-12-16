@@ -14,6 +14,15 @@ import { match } from '@formatjs/intl-localematcher';
 import Negotiator from 'negotiator';
 import { i18n } from './components/internationalization/config';
 import {
+  COUNTRIES,
+  RW_INTERNAL_SEGMENT,
+  countryOfHost,
+  isRwOnlyPath,
+  offeredLocales,
+  rwLive,
+  type Country,
+} from './lib/country';
+import {
   publicRoutes,
   authRoutes,
   protectedPrefixes,
@@ -38,10 +47,17 @@ const STALE_HOSTS = new Set([
   'mkan.databayt.org',
   'www.mk.databayt.org',
 ]);
+// The Rwanda site's apex goes to its www the same way (databayt/mkan#158).
+const RW_APEX = COUNTRIES.RW.apex;
+const RW_CANONICAL_HOST = new URL(COUNTRIES.RW.origin).host;
 
 // ---------------------------------------------------------------------------
 // Auth helpers
 // ---------------------------------------------------------------------------
+
+// The /find agent's anonymous visitor cookie (AGENT_COOKIE in src/components/agent/profile.ts —
+// not imported: that module reaches the database and the proxy stays light).
+const AGENT_COOKIE = 'mkan_agent';
 
 const SESSION_COOKIE =
   process.env.NODE_ENV === 'production' ? '__Secure-next-auth.session-token' : 'next-auth.session-token';
@@ -237,9 +253,14 @@ function addSecurityHeaders(response: NextResponse, requestId?: string, persistL
 // Locale detection
 // ---------------------------------------------------------------------------
 
-function getLocale(request: NextRequest) {
+function getLocale(request: NextRequest, country: Country) {
+  // The languages this host offers: Rwanda's four, Sudan's two once the switch is on, and until then
+  // exactly the three Sudan has always negotiated over.
+  const offered = offeredLocales(country).filter((l) => locales.includes(l));
+  const fallback = country === 'RW' ? COUNTRIES.RW.defaultLocale : defaultLocale;
+
   const cookieLocale = request.cookies.get('NEXT_LOCALE')?.value;
-  if (cookieLocale && locales.includes(cookieLocale)) {
+  if (cookieLocale && offered.includes(cookieLocale)) {
     return cookieLocale;
   }
 
@@ -251,18 +272,20 @@ function getLocale(request: NextRequest) {
 
   // rw is matched only on an explicit rw/rw-RW (or kin) tag. The best-fit
   // matcher would otherwise map French browsers to Kinyarwanda (French is an
-  // official language of Rwanda) and change what every unsupported language
-  // used to resolve to. Everything else negotiates over the original locales,
-  // so en/ar behaviour is unchanged.
+  // official language of Rwanda) — on the Rwanda site a French browser gets fr,
+  // never rw. Everything else negotiates over the rest of the offered locales,
+  // so the Sudan site's behaviour is unchanged.
   const isBase = (tag: string, bases: string[]) =>
     bases.includes(tag.toLowerCase().split('-')[0] ?? '');
-  const firstRw = languages.findIndex((tag) => isBase(tag, ['rw', 'kin']));
-  if (firstRw !== -1) {
-    const firstEnAr = languages.findIndex((tag) => isBase(tag, ['en', 'ar']));
-    if (firstEnAr === -1 || firstRw < firstEnAr) return 'rw';
+  const negotiable = offered.filter((l) => l !== 'rw');
+  if (offered.includes('rw')) {
+    const firstRw = languages.findIndex((tag) => isBase(tag, ['rw', 'kin']));
+    if (firstRw !== -1) {
+      const firstOther = languages.findIndex((tag) => isBase(tag, negotiable));
+      if (firstOther === -1 || firstRw < firstOther) return 'rw';
+    }
   }
-  const negotiable = locales.filter((l) => l !== 'rw');
-  return match(languages, negotiable, defaultLocale);
+  return match(languages, negotiable, fallback);
 }
 
 // ---------------------------------------------------------------------------
@@ -282,13 +305,14 @@ export async function proxy(request: NextRequest) {
   const host = request.headers.get('host') ?? '';
   const isPageLoad =
     (request.method === 'GET' || request.method === 'HEAD') && !pathname.startsWith('/api/');
-  if (STALE_HOSTS.has(host) && isPageLoad) {
+  if ((STALE_HOSTS.has(host) || host === RW_APEX) && isPageLoad) {
     const url = request.nextUrl.clone();
     url.protocol = 'https';
-    url.host = CANONICAL_HOST;
+    url.host = host === RW_APEX ? RW_CANONICAL_HOST : CANONICAL_HOST;
     url.port = '';
     return NextResponse.redirect(url, 308);
   }
+  const country = countryOfHost(host);
 
   // One id per request, honored if a load balancer already assigned one.
   const requestId = request.headers.get('x-request-id') ?? crypto.randomUUID();
@@ -330,7 +354,7 @@ export async function proxy(request: NextRequest) {
     ? locales.find(
         (l) => pathname.startsWith(`/${l}/`) || pathname === `/${l}`
       )!
-    : getLocale(request);
+    : getLocale(request, country);
 
   // If no locale in URL, redirect to add it
   if (!pathnameHasLocale) {
@@ -346,6 +370,66 @@ export async function proxy(request: NextRequest) {
     addSecurityHeaders(response, requestId, locale);
     return response;
   }
+
+  // --- Country sites (databayt/mkan#158) ------------------------------------
+  // www.mkan.sd and www.mkan.rw are one app. Everything below is host-driven; what changes
+  // www.mkan.sd needs MKAN_RW_LIVE=1, so with the switch off Sudan is served exactly as before.
+  const bareSearch = request.nextUrl.search;
+  const rest = getPathWithoutLocale(pathname);
+  const redirectTo = (target: URL | string, status: 307 | 308, persist?: string) => {
+    const response = NextResponse.redirect(target, status);
+    addSecurityHeaders(response, requestId, persist);
+    return response;
+  };
+
+  // The internal Rwanda pages exist so the home page's ISR cache is keyed by path. They are never
+  // an address: a direct hit goes to the public path (which the Rwanda host rewrites back).
+  if (rest === `/${RW_INTERNAL_SEGMENT}` || rest.startsWith(`/${RW_INTERNAL_SEGMENT}/`)) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/${locale}${rest.slice(RW_INTERNAL_SEGMENT.length + 1) || ''}`;
+    return redirectTo(url, 308);
+  }
+
+  if (country === 'RW' && isPageLoad && /^\/travel(?:-host)?(?:\/|$)/.test(rest)) {
+    // Intercity transport is Sudan's: the Rwanda site has no travel, send the visitor home.
+    const url = request.nextUrl.clone();
+    url.pathname = `/${locale}`;
+    url.search = '';
+    return redirectTo(url, 307);
+  }
+
+  if (country === 'SD' && rwLive() && isPageLoad && isRwOnlyPath(rest)) {
+    // Rwanda-only pages (/k, /tt, /today, /find) live on www.mkan.rw. /find stays here when the
+    // visitor carries this site's session or its anonymous agent cookie: that chat is the .sd cookie's.
+    const holdsChat =
+      rest.startsWith('/find') &&
+      (request.cookies.has(SESSION_COOKIE) || request.cookies.has(AGENT_COOKIE));
+    if (!holdsChat) {
+      const target = COUNTRIES.RW.locales.includes(locale) ? locale : COUNTRIES.RW.defaultLocale;
+      return redirectTo(`${COUNTRIES.RW.origin}/${target}${rest}${bareSearch}`, 307);
+    }
+  }
+
+  // A language this host does not offer: the same path in the country default. Before the switch Sudan
+  // still offers only its legacy three, so /fr is never a public page on www.mkan.sd.
+  if (!offeredLocales(country).includes(locale)) {
+    const target = COUNTRIES[country].defaultLocale;
+    const url = request.nextUrl.clone();
+    url.pathname = `/${target}${rest === '/' ? '' : rest}`;
+    return redirectTo(url, 307, target);
+  }
+
+  // The Rwanda host's home and search render from internal pages with their own path.
+  const internalPath =
+    country === 'RW' && (rest === '/' || rest === '/search')
+      ? `/${locale}/${RW_INTERNAL_SEGMENT}${rest === '/' ? '' : rest}`
+      : null;
+  const serve = () => {
+    if (!internalPath) return passThrough();
+    const url = request.nextUrl.clone();
+    url.pathname = internalPath;
+    return NextResponse.rewrite(url, { request: { headers: forwardHeaders } });
+  };
 
   // --- Auth checking (runs only when locale is present) ------------------
 
@@ -383,7 +467,7 @@ export async function proxy(request: NextRequest) {
       addSecurityHeaders(response, requestId, persistLocale);
       return done(response);
     }
-    const response = passThrough();
+    const response = serve();
     addSecurityHeaders(response, requestId, persistLocale);
     return done(response);
   }
@@ -393,7 +477,7 @@ export async function proxy(request: NextRequest) {
   // isPublicRoute's prefix expansion would otherwise open "/host/123/…" and
   // "/travel-host/123/…" (the whole operator area) to anonymous visitors.
   if (isPublicRoute(path) && !isProtectedRoute(path)) {
-    const response = passThrough();
+    const response = serve();
     addSecurityHeaders(response, requestId, persistLocale);
     return done(response);
   }
@@ -414,7 +498,7 @@ export async function proxy(request: NextRequest) {
 
   // Everything else (authenticated users on any route, anonymous users on
   // unknown paths, etc.) — let through so the app router can resolve.
-  const response = passThrough();
+  const response = serve();
   addSecurityHeaders(response, requestId, persistLocale);
   return done(response);
 }

@@ -26,6 +26,12 @@ const t = {
     empty: "Nta bafatanyabikorwa b'abashyitsi bakwegereye",
     emptyDesc: "Abafatanyabikorwa bashya bakwegereye nibinjira, bazagaragara hano.",
   },
+  fr: {
+    placeholder: "Rechercher des co-hôtes près de chez vous",
+    search: "Rechercher",
+    empty: "Aucun co-hôte à proximité",
+    emptyDesc: "Quand de nouveaux co-hôtes à proximité nous rejoindront, ils apparaîtront ici.",
+  },
 } as const;
 
 export default function CoHostsContent() {

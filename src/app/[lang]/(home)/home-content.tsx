@@ -10,6 +10,7 @@ import PropertyFilter from "@/components/site/property-filter";
 import { Listing } from "@/types/listing";
 import Footer from "@/components/site/footer";
 import { PHASE1 } from "@/config/phase-flags";
+import type { Country } from "@/lib/country";
 
 // Below-fold marketing sections and the once-per-user pricing popup are split
 // out of the page's initial chunk — they still server-render (SEO), but their
@@ -58,17 +59,29 @@ const getPopularPortsudanListings = (listings: Listing[], limit: number) =>
     })
     .slice(0, limit);
 
+// Rwanda's counterpart: homes in Kigali (the city, or the "Kigali City" province the catalogue may carry).
+const getPopularKigaliListings = (listings: Listing[], limit: number) =>
+  [...listings]
+    .filter((l) => {
+      const place = `${l.location?.city ?? ""} ${l.location?.state ?? ""}`.toLowerCase();
+      return place.includes("kigali") || place.includes("كيغالي");
+    })
+    .slice(0, limit);
+
 
 interface HomeContentProps {
   listings: Listing[];
   locale: string;
   /** "Today on Mkan" (components/today/today-strip.tsx), server-rendered by the page; null when nothing was posted in 3 days. */
   strip?: ReactNode;
+  /** The country site this page is rendered for — decided by the route on the server, never read from the hostname here. */
+  country?: Country;
 }
 
-export default function HomeContent({ listings, locale, strip }: HomeContentProps) {
+export default function HomeContent({ listings, locale, strip, country = "SD" }: HomeContentProps) {
   const dict = useDictionary();
   const sections = dict?.home?.sections;
+  const isRw = country === "RW";
   const [filteredListings, setFilteredListings] = useState<Listing[]>(listings);
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -176,13 +189,20 @@ export default function HomeContent({ listings, locale, strip }: HomeContentProp
 
       <div ref={resultsRef} className="layout-container py-8">
         {selectedCategory ? (
-          <PropertyContent properties={filteredListings} />
+          <PropertyContent
+            properties={filteredListings}
+            title={isRw ? (sections?.popularKigali ?? "Popular homes in Kigali") : undefined}
+          />
         ) : (
           <div className="space-y-12">
             <ListingCarouselSection
-              title={sections?.popular ?? "Popular homes in Portsudan"}
-              href={`/${locale}/listings?location=Port+Sudan`}
-              listings={getPopularPortsudanListings(listings, 12)}
+              title={
+                isRw
+                  ? (sections?.popularKigali ?? "Popular homes in Kigali")
+                  : (sections?.popular ?? "Popular homes in Portsudan")
+              }
+              href={`/${locale}/listings?location=${isRw ? "Kigali" : "Port+Sudan"}`}
+              listings={isRw ? getPopularKigaliListings(listings, 12) : getPopularPortsudanListings(listings, 12)}
             />
             <ListingCarouselSection
               title={sections?.recent ?? "Recently added"}
@@ -198,9 +218,12 @@ export default function HomeContent({ listings, locale, strip }: HomeContentProp
         )}
       </div>
 
-      <div className="layout-container py-12">
-        <AirbnbInspiration />
-      </div>
+      {/* The destination cards are Sudan's cities (Khartoum, Port Sudan, Omdurman, Juba). */}
+      {!isRw && (
+        <div className="layout-container py-12">
+          <AirbnbInspiration />
+        </div>
+      )}
       <div className="layout-container py-12">
         <GiftCard />
       </div>

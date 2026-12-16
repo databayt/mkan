@@ -16,6 +16,10 @@ const notFoundTranslations = {
     notFound: 'Urupapuro ntirubonetse',
     goHome: 'Subira ahabanza',
   },
+  fr: {
+    notFound: 'Page introuvable',
+    goHome: 'Retour à l’accueil',
+  },
 } as const;
 
 export default async function NotFound() {

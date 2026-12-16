@@ -11,6 +11,7 @@ import { FilterIcon, type FilterIconName } from "./filter-icons"
 import { PropertyTypeIcon } from "@/components/host/property-type-icons"
 import { useSearch, EMPTY_FILTERS, type FilterState } from "./search-provider"
 import { useLocale } from "@/components/internationalization/use-locale"
+import { useCountry } from "@/hooks/use-country"
 import { searchListings } from "@/lib/actions/search-actions"
 import { formatNumber } from "@/lib/i18n/formatters"
 
@@ -177,7 +178,7 @@ const T = {
     recommended: "Recommended for you",
     typeOfPlace: "Type of place",
     anyType: "Any type", room: "Room", entireHome: "Entire home",
-    priceRange: "Price range", priceHint: "Trip price, includes all fees",
+    priceRange: "Price range", priceHint: "Trip price, includes all fees", monthHint: "Monthly rent", rwf: "RWF",
     minimum: "Minimum", maximum: "Maximum", currency: "SDG",
     roomsAndBeds: "Rooms and beds", bedrooms: "Bedrooms", beds: "Beds", bathrooms: "Bathrooms", any: "Any",
     amenities: "Amenities", showMore: "Show more", showLess: "Show less",
@@ -194,7 +195,7 @@ const T = {
     recommended: "موصى به لك",
     typeOfPlace: "نوع المكان",
     anyType: "أي نوع", room: "غرفة", entireHome: "منزل كامل",
-    priceRange: "نطاق السعر", priceHint: "سعر الرحلة، شامل جميع الرسوم",
+    priceRange: "نطاق السعر", priceHint: "سعر الرحلة، شامل جميع الرسوم", monthHint: "الإيجار الشهري", rwf: "ف.ر",
     minimum: "الحد الأدنى", maximum: "الحد الأقصى", currency: "ج.س",
     roomsAndBeds: "الغرف والأسرّة", bedrooms: "غرف النوم", beds: "الأسرّة", bathrooms: "الحمامات", any: "الكل",
     amenities: "وسائل الراحة", showMore: "عرض المزيد", showLess: "عرض أقل",
@@ -211,7 +212,7 @@ const T = {
     recommended: "Byakugiriwe",
     typeOfPlace: "Ubwoko bw'aho kuba",
     anyType: "Ubwoko ubwo ari bwo bwose", room: "Icyumba", entireHome: "Inzu yose",
-    priceRange: "Urugero rw'ibiciro", priceHint: "Igiciro cy'urugendo, harimo ibyishyuzwa byose",
+    priceRange: "Urugero rw'ibiciro", priceHint: "Igiciro cy'urugendo, harimo ibyishyuzwa byose", monthHint: "Ubukode bw'ukwezi", rwf: "RWF",
     minimum: "Ibyo hasi", maximum: "Ibyo hejuru", currency: "SDG",
     roomsAndBeds: "Ibyumba n'uburiri", bedrooms: "Ibyumba byo kuraramo", beds: "Uburiri", bathrooms: "Ubwiherero", any: "Byose",
     amenities: "Ibikoresho n'ibyoroshya", showMore: "Erekana byinshi", showLess: "Erekana bike",
@@ -222,6 +223,23 @@ const T = {
     propertyType: "Ubwoko bw'umutungo",
     accessibility: "Ibyorohereza abafite ubumuga", hostLanguage: "Ururimi rw'umucumbikiye",
     clearAll: "Siba byose", show: "Erekana", places: "ahantu", place: "aho", close: "Funga",
+  },
+  fr: {
+    filters: "Filtres",
+    recommended: "Recommandés pour vous",
+    typeOfPlace: "Type de logement",
+    anyType: "Tous types", room: "Chambre", entireHome: "Logement entier",
+    priceRange: "Fourchette de prix", priceHint: "Prix du séjour, tous frais inclus", monthHint: "Loyer mensuel", rwf: "RWF",
+    minimum: "Minimum", maximum: "Maximum", currency: "SDG",
+    roomsAndBeds: "Chambres et lits", bedrooms: "Chambres", beds: "Lits", bathrooms: "Salles de bain", any: "Indifférent",
+    amenities: "Équipements", showMore: "Afficher plus", showLess: "Afficher moins",
+    bookingOptions: "Options de réservation", instantBook: "Réservation instantanée", selfCheckIn: "Arrivée autonome", allowsPets: "Animaux acceptés",
+    standoutStays: "Séjours d'exception",
+    guestFavorite: "Coup de cœur voyageurs", guestFavoriteSub: "Les logements les plus appréciés sur Mkan",
+    luxe: "Luxe", luxeSub: "Logements d'exception au design remarquable",
+    propertyType: "Type de bien",
+    accessibility: "Fonctionnalités d'accessibilité", hostLanguage: "Langue de l'hôte",
+    clearAll: "Tout effacer", show: "Afficher", places: "logements", place: "logement", close: "Fermer",
   },
 } as const
 
@@ -474,17 +492,25 @@ export function SearchFilters() {
   // hid essentially the whole catalogue behind a filter nobody could widen. The
   // bounds are data-derived precisely so they track the real market; the clamp
   // is only there to stop a single absurd outlier from flattening the histogram.
+  //
+  // The Rwanda site rents by the month: its slider reads RWF per month, while the filter itself stays
+  // per night (the query matches a monthly home on priceMonth / 30), so prices convert at the edge.
+  const monthly = useCountry() === "RW"
+  const unit = monthly ? 30 : 1
+  const prices = useMemo(
+    () => listings.map((l) => (monthly ? l.priceMonth : l.pricePerNight) ?? 0).filter((p) => p > 0),
+    [listings, monthly],
+  )
   const ceil = useMemo(() => {
-    const prices = listings.map((l) => l.pricePerNight ?? 0).filter((p) => p > 0)
     const maxP = prices.length ? Math.max(...prices) : 100_000
+    if (monthly) return Math.min(10_000_000, Math.max(1_000_000, Math.ceil(maxP / 100_000) * 100_000))
     return Math.min(1_000_000, Math.max(50_000, Math.ceil(maxP / 5_000) * 5_000))
-  }, [listings])
+  }, [prices, monthly])
   // A 1,000-SDG step over a ~450,000 range is ~450 notches — fine to drag, and
   // fine-grained enough that the cheapest listings stay individually reachable.
-  const step = ceil <= 100_000 ? 500 : 1_000
+  const step = monthly ? 10_000 : ceil <= 100_000 ? 500 : 1_000
   const bins = useMemo(() => {
     const N = 30
-    const prices = listings.map((l) => l.pricePerNight ?? 0).filter((p) => p > 0)
     const arr = new Array(N).fill(0)
     if (prices.length >= 8) {
       for (const p of prices) {
@@ -499,7 +525,7 @@ export function SearchFilters() {
       const x = i / (N - 1)
       return Math.max(0.08, Math.exp(-Math.pow((x - 0.32) * 3, 2)))
     })
-  }, [listings, ceil])
+  }, [prices, ceil])
 
   // Debounced live "Show N places" count.
   useEffect(() => {
@@ -532,15 +558,15 @@ export function SearchFilters() {
     return () => clearTimeout(handle)
   }, [open, draft, getBounds, baseFilters])
 
-  const lo = draft.priceMin ?? 0
-  const hi = draft.priceMax ?? ceil
+  const lo = draft.priceMin !== undefined ? Math.round(draft.priceMin * unit) : 0
+  const hi = draft.priceMax !== undefined ? Math.round(draft.priceMax * unit) : ceil
   const setPrice = (vals: number[]) => {
     const a = vals[0] ?? 0
     const b = vals[1] ?? ceil
     setDraft((d) => ({
       ...d,
-      priceMin: a > 0 ? a : undefined,
-      priceMax: b < ceil ? b : undefined,
+      priceMin: a > 0 ? a / unit : undefined,
+      priceMax: b < ceil ? b / unit : undefined,
     }))
   }
 
@@ -803,7 +829,7 @@ export function SearchFilters() {
                     {/* Price range */}
                     <section>
                       <h2 style={sectionTitle}>{t.priceRange}</h2>
-                      <p style={{ fontSize: 14, color: C.text, marginTop: 6, marginBottom: 20 }}>{t.priceHint}</p>
+                      <p style={{ fontSize: 14, color: C.text, marginTop: 6, marginBottom: 20 }}>{monthly ? t.monthHint : t.priceHint}</p>
 
                       <div className="relative">
                         <div className="flex items-end" style={{ height: 56, gap: 2 }}>
@@ -837,7 +863,7 @@ export function SearchFilters() {
                       <div className="mt-6 flex items-center" style={{ gap: 12 }}>
                         <PriceBox
                           label={t.minimum}
-                          currency={t.currency}
+                          currency={monthly ? t.rwf : t.currency}
                           value={lo}
                           plus={false}
                           onChange={(v) => setPrice([Math.min(v, hi - step), hi])}
@@ -845,7 +871,7 @@ export function SearchFilters() {
                         <span aria-hidden style={{ width: 12, height: 1, backgroundColor: C.borderStrong, flexShrink: 0, alignSelf: "flex-end", marginBottom: 28 }} />
                         <PriceBox
                           label={t.maximum}
-                          currency={t.currency}
+                          currency={monthly ? t.rwf : t.currency}
                           value={hi}
                           plus={hi >= ceil}
                           onChange={(v) => setPrice([lo, Math.max(v, lo + step)])}
@@ -1272,7 +1298,7 @@ export function SearchFilters() {
               {/* Price range */}
               <section>
                 <h2 style={sectionTitle}>{t.priceRange}</h2>
-                <p style={{ fontSize: 14, color: C.text, marginTop: 6, marginBottom: 20 }}>{t.priceHint}</p>
+                <p style={{ fontSize: 14, color: C.text, marginTop: 6, marginBottom: 20 }}>{monthly ? t.monthHint : t.priceHint}</p>
 
                 <div className="relative">
                   <div className="flex items-end" style={{ height: 56, gap: 2 }}>
@@ -1306,7 +1332,7 @@ export function SearchFilters() {
                 <div className="mt-6 flex items-center" style={{ gap: 12 }}>
                   <PriceBox
                     label={t.minimum}
-                    currency={t.currency}
+                    currency={monthly ? t.rwf : t.currency}
                     value={lo}
                     plus={false}
                     onChange={(v) => setPrice([Math.min(v, hi - step), hi])}
@@ -1314,7 +1340,7 @@ export function SearchFilters() {
                   <span aria-hidden style={{ width: 12, height: 1, backgroundColor: C.borderStrong, flexShrink: 0, alignSelf: "flex-end", marginBottom: 28 }} />
                   <PriceBox
                     label={t.maximum}
-                    currency={t.currency}
+                    currency={monthly ? t.rwf : t.currency}
                     value={hi}
                     plus={hi >= ceil}
                     onChange={(v) => setPrice([lo, Math.max(v, lo + step)])}

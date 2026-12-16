@@ -41,6 +41,15 @@ const t = {
     terms: "Hakurikizwa amabwiriza",
     close: "Funga",
   },
+  fr: {
+    title: "Obtenez 15 % de crédit Mkan dans les hôtels",
+    body: "Séjournez dans un hôtel sélectionné et recevez un crédit Mkan à utiliser pour des logements, des expériences ou des services.",
+    cta: "Voir les hôtels",
+    excludes: "Hors frais et taxes",
+    valid: "Valable 1 an",
+    terms: "Conditions applicables",
+    close: "Fermer",
+  },
 } as const;
 
 const STORAGE_KEY = "mkan_hotel_promo_dismissed_v1";

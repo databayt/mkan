@@ -52,11 +52,14 @@ export const sendTwoFactorTokenEmail = async (
   });
 };
 
+// `origin`: the site the person is on (www.mkan.rw for a Rwandan visitor) — the link must open there,
+// where their session and language live. Defaults to the configured app URL.
 export const sendPasswordResetEmail = async (
   email: string,
   token: string,
+  origin: string = domain ?? "",
 ) => {
-  const resetLink = `${domain}/new-password?token=${token}`
+  const resetLink = `${origin}/new-password?token=${token}`
 
   await resend.emails.send({
     from: EMAIL_FROM,
@@ -68,9 +71,10 @@ export const sendPasswordResetEmail = async (
 
 export const sendVerificationEmail = async (
   email: string,
-  token: string
+  token: string,
+  origin: string = domain ?? "",
 ) => {
-  const confirmLink = `${domain}/new-verification?token=${token}`;
+  const confirmLink = `${origin}/new-verification?token=${token}`;
 
   await resend.emails.send({
     from: EMAIL_FROM,

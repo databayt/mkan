@@ -8,6 +8,7 @@ import { type Locale, localeConfig, i18n } from '@/components/internationalizati
 import { Providers } from '../providers';
 import { Toaster } from 'sonner';
 import { PHASE1 } from '@/config/phase-flags';
+import { rwLive } from '@/lib/country';
 import { CookieBanner } from '@/components/consent/cookie-banner';
 import { ConsentAwareAnalytics } from '@/components/consent/consent-aware-analytics';
 import { AvailabilityPrompt } from '@/components/hosting/availability-prompt';
@@ -104,6 +105,7 @@ export default async function LocaleLayout({
       lang={lang}
       dir={config.dir}
       className={`${inter.variable} ${thmanyahText.variable}`}
+      data-rw-live={rwLive() ? '1' : undefined}
       suppressHydrationWarning
     >
       <body
@@ -120,6 +122,17 @@ export default async function LocaleLayout({
               "document.addEventListener('load',function(e){var t=e.target;if(t&&t.hasAttribute&&t.hasAttribute('data-blur-up'))t.setAttribute('data-loaded','')},true)",
           }}
         />
+        {/* Pre-paint country (databayt/mkan#158): the Rwanda host stamps data-country="RW" on <html> before
+            first paint so Sudan-only blocks ([data-sd-only], the travel entries) never flash there.
+            Same benign-attribute rule as data-consent: <html> carries suppressHydrationWarning. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var h=location.hostname;document.documentElement.setAttribute('data-country',/(^|\\.)mkan\\.rw$|^rw\\.localhost$/.test(h)?'RW':'SD')}catch(e){}",
+          }}
+        />
+        {/* i18n-exempt — CSS rule for the country gate, not user-facing copy */}
+        <style>{`html[data-country="RW"] [data-sd-only]{display:none!important}`}</style>
         {/* Pre-paint consent gate: the cookie banner is part of the server
             HTML so it paints with the page (a post-hydration mount made it
             the LCP element at ~10s on slow phones). This parser-blocking

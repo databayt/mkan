@@ -576,6 +576,7 @@ async function applyOutcome(dealId: string, outcome: IntroOutcome, who: string, 
 const thanks = (lang: DealLang, outcome: IntroOutcome | null) => {
   if (lang === "ar") return outcome === "signed" ? "مبروك على منزلك الجديد! شكرًا لاختيارك مكان." : "شكرًا! سجّلنا ردّك.";
   if (lang === "rw") return outcome === "signed" ? "Turakwishimiye ku nzu nshya! Murakoze guhitamo Mkan." : "Murakoze! Twanditse igisubizo cyawe.";
+  if (lang === "fr") return outcome === "signed" ? "Félicitations pour votre nouveau logement ! Merci d'avoir choisi Mkan." : "Merci ! Votre réponse est notée.";
   return outcome === "signed" ? "Congratulations on your new home! Thank you for choosing Mkan." : "Thank you! We've noted your answer.";
 };
 

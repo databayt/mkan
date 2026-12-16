@@ -13,6 +13,7 @@ import { ALL_NAVIGATION_ITEMS } from "./constant";
 import { useCurrentUser } from "../../auth/use-current-user";
 import MobileNav from "./mobile-nav";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { useCountry } from "@/hooks/use-country";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 
 const SiteHeader = () => {
@@ -26,9 +27,12 @@ const SiteHeader = () => {
   // The transport landing overlays this header on its dark hero exactly like
   // the homes landing does, so it gets the same transparent white-text look.
   const isTransportLanding = /^\/(en|ar)\/travel\/?$/.test(pathname ?? "");
-  const isLandingPage = pathname === "/" || pathname === "/en" || pathname === "/ar" || isTransportLanding;
+  // "/country-rw": the Rwanda host's home renders from that internal page (proxy rewrite); tolerate it in
+  // case the server-side pathname is the rewritten one.
+  const isLandingPage = pathname === "/" || /^\/(en|ar)(\/country-rw)?$/.test(pathname ?? "") || isTransportLanding;
   const currentLocale = pathname.startsWith('/ar') ? 'ar' : 'en';
   const dict = useDictionary();
+  const country = useCountry();
 
   const handleSignOut = async () => {
     await signOut({
@@ -41,7 +45,7 @@ const SiteHeader = () => {
 
   // Filter out login/join and host items - they'll be shown separately based on auth state
   const filteredNavItems = ALL_NAVIGATION_ITEMS.filter(item => {
-    return item.href !== "/login" && item.href !== "/join" && item.href !== "/host";
+    return item.href !== "/login" && item.href !== "/join" && item.href !== "/host" && !(country === "RW" && item.href === "/travel");
   });
 
   return (
@@ -135,7 +139,7 @@ const SiteHeader = () => {
             if (item.href) {
               const localizedHref = `/${currentLocale}${item.href}`;
               return (
-                <Link key={item.href || index} href={localizedHref} className={commonClasses}>
+                <Link key={item.href || index} href={localizedHref} className={commonClasses} {...(item.href === "/travel" ? { "data-sd-only": "" } : {})}>
                   {label}
                 </Link>
               );

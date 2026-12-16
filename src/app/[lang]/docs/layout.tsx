@@ -13,7 +13,7 @@ interface DocsLayoutProps {
 
 export default async function DocsLayout({ children, params }: DocsLayoutProps) {
   const { lang } = await params
-  // Arabic has its own tree; English and Kinyarwanda read the English one.
+  // Arabic has its own tree; English, Kinyarwanda and French read the English one.
   const source = lang === "ar" ? docsArabicSource : docsSource
 
   return (

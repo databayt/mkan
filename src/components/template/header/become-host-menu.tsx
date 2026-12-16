@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { useDictionary } from '@/components/internationalization/dictionary-context';
+import { SdOnly } from '@/components/country-only';
 
 interface BecomeHostMenuProps {
   isLandingPage?: boolean;
@@ -49,19 +50,21 @@ export function BecomeHostMenu({ isLandingPage = false, className }: BecomeHostM
             </div>
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
-          <Link href={`/${currentLocale}/travel-host`} className="flex items-center gap-3 cursor-pointer">
-            <Bus className="h-4 w-4" />
-            <div>
-              <div className="font-medium">
-                {dict.navigation?.hostTransportation ?? "Host transportation"}
+        <SdOnly>
+          <DropdownMenuItem asChild>
+            <Link href={`/${currentLocale}/travel-host`} className="flex items-center gap-3 cursor-pointer">
+              <Bus className="h-4 w-4" />
+              <div>
+                <div className="font-medium">
+                  {dict.navigation?.hostTransportation ?? "Host transportation"}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {dict.navigation?.offerBusServices ?? "Offer bus services"}
+                </div>
               </div>
-              <div className="text-xs text-muted-foreground">
-                {dict.navigation?.offerBusServices ?? "Offer bus services"}
-              </div>
-            </div>
-          </Link>
-        </DropdownMenuItem>
+            </Link>
+          </DropdownMenuItem>
+        </SdOnly>
       </DropdownMenuContent>
     </DropdownMenu>
   );

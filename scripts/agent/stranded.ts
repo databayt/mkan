@@ -106,7 +106,7 @@ async function main() {
     const { askAvailabilityFor } = await import("../../src/components/agent/availability");
     const { checkText } = await import("../../src/components/agent/whatsapp-format");
     const { sendMessages } = await import("../../src/components/agent/whatsapp");
-    const { publicAppUrl } = await import("../crm/public-links");
+    const { rwandaAppUrl } = await import("../crm/public-links");
     const title = scrubTitle(item.title) || `K${r.listingId}`;
     const res = home?.lostAt ? { ok: true, asked: false, why: "taken" as const } : await askAvailabilityFor(task.id, r.listingId).catch(() => null);
     const outcome = res?.asked ? (("slow" in res && res.slow) ? "slow" : "asked") : res?.why === "already" || res?.why === "taken" || res?.why === "unreachable" || res?.why === "host" || res?.why === "confirmed" ? res.why : null;
@@ -123,7 +123,7 @@ async function main() {
       if (sheet) done += 1;
       continue;
     }
-    const body = `${lateLead(lang)}\n\n${checkText(lang, outcome, title, outcome === "host" && item.path ? markedLink(`${publicAppUrl()}${item.path}`, CHAT_SOURCE) : null)}`;
+    const body = `${lateLead(lang)}\n\n${checkText(lang, outcome, title, outcome === "host" && item.path ? markedLink(`${rwandaAppUrl()}${item.path}`, CHAT_SOURCE) : null)}`;
     await sendMessages([{ kind: "TENANT_ALERT", to, body, label: ALERT_LABEL.brokerAnswer }], `Stranded pick → tenant (home #${r.listingId})`);
     // Their answer ("2", "tomorrow 10am") continues this chat (a WhatsApp chat is one search for 24 h).
     await db.agentTask.update({ where: { id: task.id }, data: { updatedAt: new Date() } }).catch(() => {});

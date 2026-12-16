@@ -6,6 +6,7 @@ import { LoginSchema } from "@/components/auth/validation";
 import { getUserByIdentifier } from "@/components/auth/user";
 import { getTwoFactorTokenByEmail } from "@/components/auth/verification/2f-token";
 import { sendTwoFactorTokenEmail, sendVerificationEmail } from "@/lib/mail";
+import { visitorOrigin } from "@/lib/country-server";
 import { generateTwoFactorToken, generateVerificationToken } from "@/lib/tokens";
 import { getTwoFactorConfirmationByUserId } from "@/components/auth/verification/2f-confirmation";
 import { db } from "@/lib/db";
@@ -38,6 +39,7 @@ export const login = async (
     await sendVerificationEmail(
       verificationToken.email,
       verificationToken.token,
+      (await visitorOrigin()) ?? undefined,
     );
 
     return { success: "Confirmation email sent!" };

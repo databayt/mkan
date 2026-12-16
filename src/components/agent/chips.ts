@@ -13,7 +13,7 @@ const dayLabel = (iso: string, locale: Locale) =>
   new Intl.DateTimeFormat(locale === "rw" ? "en" : locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`));
 
 /** A neighbourhood in the reader's language ("Kimihurura" → "كيميهورورا"); the stored name otherwise. */
-const hoodLabel = (name: string, locale: Locale) => zoneLabel(neighbourhoodNamed(name)?.slug, locale === "ar" ? "ar" : locale === "rw" ? "rw" : "en") ?? name;
+const hoodLabel = (name: string, locale: Locale) => zoneLabel(neighbourhoodNamed(name)?.slug, locale) ?? name;
 
 /**
  * A search as the chips a tenant reads — "Long stay · Kicukiro · 2 bedrooms ·

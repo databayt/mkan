@@ -7,6 +7,7 @@ import { AuthError } from "next-auth";
 import { currentUser } from "@/lib/auth";
 import { generateVerificationToken } from "@/lib/tokens";
 import { sendVerificationEmail } from "@/lib/mail";
+import { visitorOrigin } from "@/lib/country-server";
 import { SettingsSchema } from "../validation";
 import { getUserByEmail, getUserById } from "../user";
 import { db } from "@/lib/db";
@@ -54,6 +55,7 @@ export const settings = async (
     await sendVerificationEmail(
       verificationToken.email,
       verificationToken.token,
+      (await visitorOrigin()) ?? undefined,
     );
 
     return { success: "Verification email sent!" };

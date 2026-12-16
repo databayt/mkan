@@ -7,7 +7,7 @@
  */
 import type { TodayHome } from "@/lib/tt/homes";
 
-export type NoteLang = "en" | "ar" | "rw";
+export type NoteLang = "en" | "ar" | "rw" | "fr";
 
 export interface NoteFacts {
   day: string;
@@ -29,8 +29,8 @@ const MAX_AREAS = 3;
 /** Facts from the day's homes. Null for no homes: a day with no post has no note. */
 export function noteFacts(day: string, homes: Pick<TodayHome, "id" | "priceMonth" | "currency" | "bedrooms" | "place">[]): NoteFacts | null {
   if (homes.length === 0) return null;
-  const areas: NoteFacts["areas"] = { en: [], ar: [], rw: [] };
-  for (const lang of ["en", "ar", "rw"] as const) {
+  const areas: NoteFacts["areas"] = { en: [], ar: [], rw: [], fr: [] };
+  for (const lang of ["en", "ar", "rw", "fr"] as const) {
     for (const h of homes) {
       const name = h.place[lang];
       if (name && !areas[lang].includes(name) && areas[lang].length < MAX_AREAS) areas[lang].push(name);
@@ -55,7 +55,7 @@ const rwf = (n: number) => `RWF ${n.toLocaleString("en-US")}`;
 /** "Kimironko, Remera and Kicukiro" in each language. */
 function list(names: string[], lang: NoteLang): string {
   if (names.length <= 1) return names[0] ?? "";
-  const and = lang === "ar" ? " و" : lang === "rw" ? " na " : " and ";
+  const and = lang === "ar" ? " و" : lang === "rw" ? " na " : lang === "fr" ? " et " : " and ";
   return `${names.slice(0, -1).join(lang === "ar" ? "، " : ", ")}${and}${names.at(-1)}`;
 }
 
@@ -85,6 +85,15 @@ export function templateNote(f: NoteFacts, lang: NoteLang): string {
       `Uyu munsi twashyize kuri Mkan ${f.count === 1 ? "inzu 1" : `amazu ${f.count}`}${areas ? ` muri ${areas}` : ""}.`,
       range ? `Ubukode ni ${range} ku kwezi.` : null,
       beds ? `Ibyumba: ${beds}.` : null,
+    ]
+      .filter(Boolean)
+      .join(" ");
+  }
+  if (lang === "fr") {
+    return [
+      `Aujourd'hui, nous avons publié ${f.count === 1 ? "1 logement" : `${f.count} logements`} sur Mkan${areas ? `, à ${areas}` : ""}.`,
+      range ? `Le loyer va de ${range} par mois.` : null,
+      beds ? `Chambres : ${beds}.` : null,
     ]
       .filter(Boolean)
       .join(" ");

@@ -12,7 +12,7 @@ import { TodayView } from "@/components/today/today-view";
  */
 export const revalidate = 300;
 
-const langOf = (lang: string): "en" | "ar" | "rw" => (lang === "ar" || lang === "rw" ? lang : "en");
+const langOf = (lang: string): "en" | "ar" | "rw" | "fr" => (lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en");
 
 export async function generateMetadata({ params }: { params: Promise<{ lang: Locale }> }): Promise<Metadata> {
   const { lang } = await params;

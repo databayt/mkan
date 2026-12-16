@@ -15,7 +15,7 @@ export function detectScript(text: string | null | undefined): Lang {
 /**
  * The source language of `text`. Script detection can only tell Arabic from
  * Latin, and Kinyarwanda is Latin like English — so Latin text on a record whose
- * `canonicalLocale` is "rw" is Kinyarwanda, not English. Every other input
+ * `canonicalLocale` is "rw" is Kinyarwanda, and on a "fr" record French, not English. Every other input
  * resolves exactly as detectScript() does (en/ar behaviour is unchanged).
  */
 export function detectSource(
@@ -24,13 +24,14 @@ export function detectSource(
 ): Lang {
   const script = detectScript(text);
   if (script === "en" && canonicalLocale === "rw") return "rw";
+  if (script === "en" && canonicalLocale === "fr") return "fr";
   return script;
 }
 
 /**
  * True when `text` needs translating to be shown in `displayLang`. For
- * displayLang "rw" any text needs translating unless the record's
- * canonicalLocale is "rw" (nothing can be inferred from script alone).
+ * displayLang "rw" (or "fr") any text needs translating unless the record's
+ * canonicalLocale is that same locale (nothing can be inferred from script alone).
  */
 export function needsTranslation(
   text: string | null | undefined,

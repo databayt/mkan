@@ -25,6 +25,12 @@ const COPY = {
     description: "Habayeho ikosa ritateganyijwe. Nyamuneka ongera ugerageze.",
     retry: "Ongera ugerageze",
   },
+  fr: {
+    dir: "ltr" as const,
+    title: "Une erreur s'est produite",
+    description: "Une erreur inattendue est survenue. Veuillez réessayer.",
+    retry: "Réessayer",
+  },
 } as const;
 
 export default function GlobalError({
@@ -37,7 +43,7 @@ export default function GlobalError({
   const [lang, setLang] = useState<Locale>("ar");
   useEffect(() => {
     const nav = navigator.language?.toLowerCase() ?? "";
-    setLang(nav.startsWith("en") ? "en" : nav.startsWith("rw") ? "rw" : "ar");
+    setLang(nav.startsWith("en") ? "en" : nav.startsWith("rw") ? "rw" : nav.startsWith("fr") ? "fr" : "ar");
   }, []);
   const t = COPY[lang];
 

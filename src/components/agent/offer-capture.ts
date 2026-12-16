@@ -54,7 +54,7 @@ export async function offerToOpenTenants(listingId: number, home: OfferHome, now
       const label = `${OFFER_LABEL}${listingId}`;
       await appendTaskEvent(req.taskId, "broker_replied", "done", { listingId, via: "whatsapp", offered: { place: home.area, bedrooms: home.bedrooms, priceMonth: home.rent } });
       if (!req.phone || (await db.outboundMessage.count({ where: { tenantRequestId: req.id, label } })) > 0) continue;
-      const lang = req.locale === "ar" || req.locale === "rw" ? req.locale : "en";
+      const lang = req.locale === "ar" || req.locale === "rw" || req.locale === "fr" ? req.locale : "en";
       await sendMessages([{ kind: "TENANT_ALERT", to: req.phone, body: brokerOfferLine(lang, { place: home.area, bedrooms: home.bedrooms, priceMonth: home.rent }), label, tenantRequestId: req.id }], "A broker offered a home that fits");
     } catch (err) {
       console.warn(`[agent] offer to tenant ${req.id}: ${(err as Error).message}`);

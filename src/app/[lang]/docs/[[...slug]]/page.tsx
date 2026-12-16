@@ -29,7 +29,7 @@ const ORIGIN = SITE_URL
  * The page for a locale. Arabic falls back to the English page while its
  * translation is missing, so a link from an Arabic page never 404s; the
  * page renders LTR under a "not translated yet" notice. Kinyarwanda (rw)
- * has no docs tree yet and always reads English under the same notice.
+ * and French (fr) have no docs tree yet and always read English under the same notice.
  */
 function resolvePage(lang: string, slug: string[] | undefined) {
   if (lang === "ar") {
@@ -40,7 +40,7 @@ function resolvePage(lang: string, slug: string[] | undefined) {
     return null
   }
   const page = docsSource.getPage(slug)
-  return page ? { page, source: docsSource, fallback: lang === "rw" } : null
+  return page ? { page, source: docsSource, fallback: lang === "rw" || lang === "fr" } : null
 }
 
 export function generateStaticParams({ params }: { params: { lang: string } }) {

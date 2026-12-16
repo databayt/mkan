@@ -6,14 +6,14 @@
  * stays in the middle and takes the tenant to the viewing.
  */
 import { BROKER_SOURCE, markedLink } from "@/lib/analytics/source";
-import { publicAppUrl } from "../../../scripts/crm/public-links";
+import { rwandaAppUrl } from "../../../scripts/crm/public-links";
 import type { ShortlistItem } from "./types";
 
 /** /en/k/K5808 — the same code a TikTok post and the WhatsApp line use. */
 export const homePath = (lang: string, id: number) => `/${lang}/k/K${id}`;
 
 /** The one link every word to a broker about a home carries: the availability ask, its reminder, the viewing time. Mkan's /k page, never the broker's own ad. */
-export const askLinkFor = (listingId: number) => markedLink(`${publicAppUrl()}${homePath("en", listingId)}`, BROKER_SOURCE);
+export const askLinkFor = (listingId: number) => markedLink(`${rwandaAppUrl()}${homePath("en", listingId)}`, BROKER_SOURCE);
 
 /** "K5808" (any case, "K-5808" too) → 5808; anything else → null. */
 export function homeIdOfRef(ref: string): number | null {

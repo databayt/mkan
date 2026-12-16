@@ -12,7 +12,7 @@ import "server-only";
  */
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
-import { publicAppUrl } from "../../../scripts/crm/public-links";
+import { publicAppUrl, rwandaAppUrl } from "../../../scripts/crm/public-links";
 import { chatSig } from "./chat-link";
 import { appendTaskEvents, wasIntroduced } from "./broker";
 import { demandMessage, needSummary, tenantAlertMessage } from "./broker-message";
@@ -29,12 +29,12 @@ import { ALERT_LABEL } from "../../../scripts/wa/outbox-pure";
 
 const json = (v: unknown) => v as Prisma.InputJsonValue;
 /** The web has pages in en / ar / rw only: a French or Swahili chat links to the English page (the page, never a sentence of ours). */
-const webLocale = (lang: string) => (lang === "ar" || lang === "rw" ? lang : "en");
+const webLocale = (lang: string) => (lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en");
 export const demandLink = (token: string, lang = "en") => `${publicAppUrl()}/${webLocale(lang)}/b/d/${token}`;
 /** The chat's page, signed so the phone's own chat opens in any browser (chat-link.ts), read-only. */
 export const chatLink = (taskId: string, lang = "en") => {
   const sig = chatSig(taskId);
-  return `${publicAppUrl()}/${webLocale(lang)}/find?c=${taskId}${sig ? `&s=${sig}` : ""}&m=${CHAT_SOURCE}`;
+  return `${rwandaAppUrl()}/${webLocale(lang)}/find?c=${taskId}${sig ? `&s=${sig}` : ""}&m=${CHAT_SOURCE}`;
 };
 
 /** Brokers loaded per request before scoring: the most recently active first. */
@@ -158,7 +158,7 @@ export async function matchRequest(
   const { candidates } = await searchKigali(query, { createdAfter: since, excludeIds: request.matchedListingIds });
   const ranked = rankCandidates(candidates, query).ranked;
   if (ranked.length === 0) return [];
-  const lang = (["en", "ar", "rw"].includes(request.locale) ? request.locale : "en") as "en" | "ar" | "rw";
+  const lang = (["en", "ar", "rw", "fr"].includes(request.locale) ? request.locale : "en") as "en" | "ar" | "rw" | "fr";
   const cards = await toShortlist(ranked.slice(0, 6), lang, query.near?.name);
   const ids = cards.map((c) => c.id);
 

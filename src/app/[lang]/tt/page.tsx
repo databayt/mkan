@@ -29,7 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ lang: Loc
   return createMetadata({ title: d.tt?.title ?? "Homes from our TikTok", description: d.tt?.lead, locale: lang, path: "/tt", noIndex: true });
 }
 
-const langOf = (lang: string): "en" | "ar" | "rw" => (lang === "ar" || lang === "rw" ? lang : "en");
+const langOf = (lang: string): "en" | "ar" | "rw" | "fr" => (lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en");
 
 export default async function TtPage({ params }: { params: Promise<{ lang: Locale }> }) {
   const { lang } = await params;

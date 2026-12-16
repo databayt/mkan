@@ -48,6 +48,15 @@ const COPY = {
     noListings: "Konti irahari, ariko nta byashyizweho biyihujwe nayo kugeza ubu.",
     busy: "Ntibyatangajwe",
   },
+  fr: {
+    invalid: "Ce lien n'est plus valide",
+    invalidHelp: "Les liens de réclamation expirent et ne servent qu'une seule fois. Contactez-nous et nous vous en enverrons un nouveau.",
+    heading: "Ce sont bien les vôtres ?",
+    intro: (n: number) =>
+      `Nous avons préparé un compte mkan contenant ${n === 1 ? "une de vos annonces" : `${n} de vos annonces`}. Choisissez un mot de passe et le compte est à vous — rien n'est visible pour les voyageurs tant que vous ne l'avez pas décidé.`,
+    noListings: "Le compte est prêt, mais aucune annonce ne lui est encore rattachée.",
+    busy: "Non publiée",
+  },
 } as const;
 
 export async function ClaimContent({ token, lang }: ClaimContentProps) {

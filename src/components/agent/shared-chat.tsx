@@ -25,7 +25,7 @@ export async function SharedChat({ task, lang }: { task: AgentTaskView; lang: Lo
   const sh = agent?.shared ?? {};
   const card = agent?.card ?? {};
   const homes = task.shortlist.slice(0, 12);
-  const zoneLang = lang === "ar" || lang === "rw" ? lang : "en";
+  const zoneLang = lang;
   const place = (h: ShortlistItem) => zoneLabel(h.zone, zoneLang) ?? (h.district ? districtName(h.district.toUpperCase(), zoneLang) || h.district : null);
 
   return (

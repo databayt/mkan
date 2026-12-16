@@ -554,7 +554,7 @@ async function offerToTenant(
   const payload: BriefOfferPayload = { brief: true, briefId: ask.tenantRequestId, brokerId: ask.broker.id, offered: { ...offered, text: offered.text.slice(0, 300) } };
   await appendTaskEvent(taskId, BRIEF_OFFER_KIND, "done", payload as unknown as Record<string, unknown>);
   if (!phone) return;
-  const lang = locale === "ar" || locale === "rw" ? locale : "en";
+  const lang = locale === "ar" || locale === "rw" || locale === "fr" ? locale : "en";
   await sendMessages([{ kind: "TENANT_ALERT", to: phone, body: brokerOfferLine(lang, offered), label, tenantRequestId: ask.tenantRequestId }], "Brief → a broker offered a home");
 }
 

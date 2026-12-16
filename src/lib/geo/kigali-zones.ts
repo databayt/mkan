@@ -209,9 +209,10 @@ export function resolveZone(at: { text?: string | null; lat?: number | null; lng
   return byPin ? resolved(byPin) : null;
 }
 
-export function zoneLabel(slug: string | null | undefined, lang: "en" | "ar" | "rw" = "en"): string | null {
+export function zoneLabel(slug: string | null | undefined, lang: "en" | "ar" | "rw" | "fr" = "en"): string | null {
   const z = slug ? KIGALI_ZONE_BY_SLUG.get(slug) : undefined;
   if (!z) return null;
+  // fr: place names in French are the English ones (Kimihurura, Remera, Kicukiro…)
   return lang === "ar" ? z.nameAr : lang === "rw" ? z.nameRw : z.nameEn;
 }
 

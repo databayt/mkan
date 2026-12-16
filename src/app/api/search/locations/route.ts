@@ -46,6 +46,9 @@ export async function GET(request: NextRequest) {
       {
         headers: {
           "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=7200",
+          // The list is per country, and the country comes from the Host. Shared caches key on the full
+          // URL (host included) already; this keeps any that don't from mixing the two sites.
+          Vary: "Host",
         },
       }
     );

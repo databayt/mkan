@@ -4,6 +4,7 @@ import * as z from "zod";
 
 
 import { sendPasswordResetEmail } from "@/lib/mail";
+import { visitorOrigin } from "@/lib/country-server";
 import { generatePasswordResetToken } from "@/lib/tokens";
 import { ResetSchema } from "../validation";
 import { getUserByEmail } from "../user";
@@ -27,6 +28,7 @@ export const reset = async (values: z.infer<typeof ResetSchema>) => {
   await sendPasswordResetEmail(
     passwordResetToken.email,
     passwordResetToken.token,
+    (await visitorOrigin()) ?? undefined,
   );
 
   return { success: "Reset email sent!" };

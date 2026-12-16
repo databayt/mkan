@@ -13,6 +13,8 @@
  * on /login. The apex mkan.sd and mk.databayt.org 308 there; mkan.databayt.org is the
  * Twenty CRM, not the app (reassigned 2026-08-16).
  */
+import { COUNTRIES, rwLive } from '../../src/lib/country';
+
 const CANONICAL = 'https://www.mkan.sd';
 const LOCAL = /localhost|127\.0\.0\.1|0\.0\.0\.0/i;
 
@@ -27,6 +29,16 @@ export function publicAppUrl(explicit?: string | null): string {
   const env = (process.env.NEXT_PUBLIC_APP_URL ?? '').trim();
   const ok = /^https?:\/\//.test(env) && !LOCAL.test(env);
   return (ok ? env : CANONICAL).replace(/\/+$/, '');
+}
+
+/**
+ * The origin of a link Mkan's WhatsApp line sends to a home or a chat (/k, /find — Rwanda-only pages;
+ * the homes it sends are Rwanda's). www.mkan.rw once MKAN_RW_LIVE is on, else exactly publicAppUrl().
+ * An explicit value (a `--base-url` flag) still wins.
+ */
+export function rwandaAppUrl(explicit?: string | null): string {
+  if ((explicit ?? '').trim()) return publicAppUrl(explicit);
+  return rwLive() ? COUNTRIES.RW.origin : publicAppUrl();
 }
 
 export const claimUrl = (token: string, lang = 'ar', base = publicAppUrl()): string => `${base}/${lang}/claim/${token}`;

@@ -17,7 +17,7 @@ import "server-only";
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { getDictionary } from "@/components/internationalization/dictionaries";
-import { publicAppUrl } from "../../../scripts/crm/public-links";
+import { rwandaAppUrl } from "../../../scripts/crm/public-links";
 import { appendUserMessage, reopenForTurn, type CurrentTask } from "./append";
 import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availability";
 import { askTimeAtPick, pickWaits } from "./pick-time";
@@ -189,7 +189,7 @@ export async function handleTenantWhatsApp(input: {
     const rd = await waDict(rlang);
     if (plan === "resend") {
       const view = await loadTask(viewer, host.id);
-      return view ? { reply: formatWhatsApp(view, rd, rlang, chatLink(host.id, rlang), publicAppUrl()), taskId: host.id } : { reply: null, why: "duplicate" };
+      return view ? { reply: formatWhatsApp(view, rd, rlang, chatLink(host.id, rlang), rwandaAppUrl()), taskId: host.id } : { reply: null, why: "duplicate" };
     }
     // The turn died (a restart) or only its unsent error stands: run it once more on the same words.
     if (!(await reopenForTurn(host.id))) return { reply: null, why: "held" };
@@ -468,7 +468,7 @@ export async function handleTenantWhatsApp(input: {
       // Two failed checks: the tenant is asked to send the number again — never a promise nobody keeps
       // (2026-11-08), and since 2026-11-14 never "a person will reply" either.
       if (!outcome) await handPickToPerson(taskId, item, "check-failed").catch(() => {});
-      const said = checkText(lang, outcome ?? "retry", title, outcome === "host" ? markedLink(`${publicAppUrl()}${item.path}`, CHAT_SOURCE) : null);
+      const said = checkText(lang, outcome ?? "retry", title, outcome === "host" ? markedLink(`${rwandaAppUrl()}${item.path}`, CHAT_SOURCE) : null);
       // While the broker is asked, the tenant is asked when: their silence holds nothing up (pick-time.ts).
       const when = pickWaits(outcome) ? await askTimeAtPick(profile.waPhone ?? `+${digits}`, taskId, item.id, lang).catch(() => null) : null;
       return { reply: when ? `${said}\n\n${when}` : said, taskId };
@@ -630,11 +630,11 @@ async function answerWithTurn(a: {
     const sheet = await dealSheetFor(a.taskId, refHome.id);
     if (sheet) return { reply: sheet, taskId: a.taskId };
   }
-  const reply = formatWhatsApp(view, a.d, a.lang, chatLink(a.taskId, a.lang), publicAppUrl());
+  const reply = formatWhatsApp(view, a.d, a.lang, chatLink(a.taskId, a.lang), rwandaAppUrl());
   // "Check K1234 for me" is a pick too (run.ts): the same time question rides on its answer.
   const last = view.messages.findLast((m) => m.role === "agent") as { checked?: string; pin?: { id: number } } | undefined;
   const when = last?.pin && pickWaits(last.checked) ? await askTimeAtPick(`+${a.digits}`, a.taskId, last.pin.id, a.lang).catch(() => null) : null;
-  return { reply: when ? `${reply}\n\n${when}` : reply, taskId: a.taskId, done, media: homeMedia(view, a.lang, publicAppUrl()) };
+  return { reply: when ? `${reply}\n\n${when}` : reply, taskId: a.taskId, done, media: homeMedia(view, a.lang, rwandaAppUrl()) };
 }
 
 /**

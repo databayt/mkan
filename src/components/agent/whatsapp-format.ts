@@ -22,8 +22,8 @@ import type { AgentMessage, AgentTaskView, ShortlistItem } from "./types";
 /** Every language the line speaks (language.ts). It used to be en / ar / rw, with French and Swahili answered in English. */
 export type WaLang = Lang;
 
-/** The three languages the panel dictionary and the place names exist in: fr and sw borrow English there (names, panel strings), never in a sentence of ours. */
-export const panelLocale = (lang: Lang): "en" | "ar" | "rw" => (lang === "ar" || lang === "rw" ? lang : "en");
+/** The four site locales the panel dictionary and the place names exist in (en, ar, rw, fr): sw borrows English there (names, panel strings), never in a sentence of ours. */
+export const panelLocale = (lang: Lang): "en" | "ar" | "rw" | "fr" => (lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en");
 
 /** The strings the panel already uses — read from the `agent` dictionary by the caller. */
 export interface WaDict {
@@ -265,6 +265,9 @@ export const withoutShareMarker = (text: string): string => text.replace(new Reg
 /** The words the /k/<code> page prefills after the code, so its chats count apart from TikTok's. */
 export const K_PAGE_MARK = "mkan.sd";
 
+/** The same page on the Rwanda site; the classifier (contact-kind-pure.ts) recognises both, always, whatever MKAN_RW_LIVE says. */
+export const K_PAGE_MARK_RW = "mkan.rw";
+
 /** The marker the /tt page (the TikTok profile's link) puts in its WhatsApp messages — with a code or without one. */
 export const TIKTOK_BIO_MARK = "tiktok_bio";
 
@@ -291,7 +294,7 @@ export function refSourceOf(text: string, webRef: string | null): RefSource {
   if (/\bmkan_today\b/i.test(text)) return "today";
   const hasCode = readHomeRef(text) != null;
   // The /k page's mark, unless a friend sent them there: that is the referral's person (2026-12-08).
-  if (hasCode && /\bmkan\.sd\b/i.test(text)) return readShareMarker(text) === FRIEND_SOURCE ? FRIEND_SOURCE : "k_page";
+  if (hasCode && /\bmkan\.(?:sd|rw)\b/i.test(text)) return readShareMarker(text) === FRIEND_SOURCE ? FRIEND_SOURCE : "k_page";
   if (webRef) return "web";
   // A share marker beats the guesses below, never the page markers above (2026-11-16).
   const shared = readShareMarker(text);

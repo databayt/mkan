@@ -1,5 +1,5 @@
 /**
- * Sync / verify i18n translation-key parity between en.json, ar.json and rw.json.
+ * Sync / verify i18n translation-key parity between en.json, ar.json, rw.json and fr.json.
  *
  *   tsx scripts/dev-i18n-sync.ts --verify   # report drift, exit 1 if any (CI gate)
  *   tsx scripts/dev-i18n-sync.ts --fix       # inject [EN]/[AR] placeholders for missing keys
@@ -21,6 +21,7 @@ const I18N_DIR = join(
 const EN_PATH = join(I18N_DIR, "en.json")
 const AR_PATH = join(I18N_DIR, "ar.json")
 const RW_PATH = join(I18N_DIR, "rw.json")
+const FR_PATH = join(I18N_DIR, "fr.json")
 const SCHEMA_PATH = join(process.cwd(), "prisma", "schema.prisma")
 
 const args = process.argv.slice(2)
@@ -101,6 +102,7 @@ function main() {
   const en = JSON.parse(readFileSync(EN_PATH, "utf-8")) as Json
   const ar = JSON.parse(readFileSync(AR_PATH, "utf-8")) as Json
   const rw = JSON.parse(readFileSync(RW_PATH, "utf-8")) as Json
+  const fr = JSON.parse(readFileSync(FR_PATH, "utf-8")) as Json
 
   const enKeys = new Set(getAllKeys(en))
   const arKeys = new Set(getAllKeys(ar))
@@ -112,16 +114,23 @@ function main() {
   const missingInRw = [...enKeys].filter((k) => !rwKeys.has(k)).sort()
   const extraInRw = [...rwKeys].filter((k) => !enKeys.has(k)).sort()
 
-  console.log("i18n parity check — en.json vs ar.json vs rw.json")
+  const frKeys = new Set(getAllKeys(fr))
+  const missingInFr = [...enKeys].filter((k) => !frKeys.has(k)).sort()
+  const extraInFr = [...frKeys].filter((k) => !enKeys.has(k)).sort()
+
+  console.log("i18n parity check — en.json vs ar.json vs rw.json vs fr.json")
   console.log(`  en keys: ${enKeys.size}`)
   console.log(`  ar keys: ${arKeys.size}`)
   console.log(`  rw keys: ${rwKeys.size}`)
+  console.log(`  fr keys: ${frKeys.size}`)
 
   let parityOk =
     missingInEn.length === 0 &&
     missingInAr.length === 0 &&
     missingInRw.length === 0 &&
-    extraInRw.length === 0
+    extraInRw.length === 0 &&
+    missingInFr.length === 0 &&
+    extraInFr.length === 0
   if (parityOk) {
     console.log("✓ All keys are in sync.")
   } else {
@@ -141,7 +150,18 @@ function main() {
       console.log(`\nIn rw.json but not en.json (${extraInRw.length}):`)
       extraInRw.forEach((k) => console.log(`  - ${k}`))
     }
+    if (missingInFr.length > 0) {
+      console.log(`\nMissing in fr.json (${missingInFr.length}):`)
+      missingInFr.forEach((k) => console.log(`  - ${k}`))
+    }
+    if (extraInFr.length > 0) {
+      console.log(`\nIn fr.json but not en.json (${extraInFr.length}):`)
+      extraInFr.forEach((k) => console.log(`  - ${k}`))
+    }
     if (FIX) {
+      for (const key of missingInFr) {
+        setNestedValue(fr, key, `[FR] ${String(getNestedValue(en, key))}`)
+      }
       for (const key of missingInRw) {
         setNestedValue(rw, key, `[RW] ${String(getNestedValue(en, key))}`)
       }
@@ -154,8 +174,9 @@ function main() {
       writeFileSync(EN_PATH, JSON.stringify(en, null, 2) + "\n")
       writeFileSync(AR_PATH, JSON.stringify(ar, null, 2) + "\n")
       writeFileSync(RW_PATH, JSON.stringify(rw, null, 2) + "\n")
+      writeFileSync(FR_PATH, JSON.stringify(fr, null, 2) + "\n")
       console.log(
-        `\nAdded ${missingInEn.length + missingInAr.length + missingInRw.length} placeholder(s). Replace the [EN]/[AR]/[RW] markers with real translations.`
+        `\nAdded ${missingInEn.length + missingInAr.length + missingInRw.length + missingInFr.length} placeholder(s). Replace the [EN]/[AR]/[RW]/[FR] markers with real translations.`
       )
       parityOk = true // placeholders injected — re-run after translating
     }
@@ -180,11 +201,13 @@ function main() {
       const enMap = getNestedValue(en, path)
       const arMap = getNestedValue(ar, path)
       const rwMap = getNestedValue(rw, path)
+      const frMap = getNestedValue(fr, path)
       const missing: string[] = []
       for (const v of values) {
         if (!(enMap && typeof enMap === "object" && (enMap as Json)[v] != null)) missing.push(`en ${path}.${v}`)
         if (!(arMap && typeof arMap === "object" && (arMap as Json)[v] != null)) missing.push(`ar ${path}.${v}`)
         if (!(rwMap && typeof rwMap === "object" && (rwMap as Json)[v] != null)) missing.push(`rw ${path}.${v}`)
+        if (!(frMap && typeof frMap === "object" && (frMap as Json)[v] != null)) missing.push(`fr ${path}.${v}`)
       }
       if (missing.length > 0) {
         enumOk = false
@@ -201,7 +224,7 @@ function main() {
     process.exit(0)
   }
   if (!parityOk) console.log("\nRun `pnpm i18n:sync` to add placeholder keys, then translate them.")
-  if (!enumOk) console.log("Add the missing enum labels to en.json, ar.json AND rw.json.")
+  if (!enumOk) console.log("Add the missing enum labels to en.json, ar.json, rw.json AND fr.json.")
   process.exit(1)
 }
 

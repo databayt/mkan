@@ -7,7 +7,7 @@
  *
  *   pnpm i18n:backfill
  *
- * Per missing (sourceText → opposite lang), it fills in this order:
+ * Per missing (sourceText → opposite lang, and → fr), it fills in this order:
  *   1. OVERRIDES below — hand-authored English for the formulaic Arabic seeds
  *      that the currently quota-blocked Google key cannot translate.
  *   2. Live Google — ONLY when ENABLE_CONTENT_TRANSLATION=true and a working
@@ -21,9 +21,10 @@
 import { config } from "dotenv";
 config({ override: true });
 
-type Lang = "ar" | "en";
+type Lang = "ar" | "en" | "fr";
 const opposite = (l: Lang): Lang => (l === "ar" ? "en" : "ar");
-const detectScript = (t: string): Lang =>
+// Script alone tells Arabic from Latin (never French): a Latin string is read as English, like the engine's detectScript.
+const detectScript = (t: string): "ar" | "en" =>
   /[؀-ۿ]/.test(t) ? "ar" : /[a-zA-Z]/.test(t) ? "en" : "ar";
 
 // Hand-authored ar→en for the formulaic daqna/hussein floor apartments the
@@ -142,15 +143,17 @@ async function main(): Promise<void> {
     const from = detectScript(s);
     const to = opposite(from);
     if (!have.has(key(from, to, s))) gaps.push({ src: s, from, to });
+    // French (the fr locale): every string is also warmed into fr, read from its own script's language.
+    if (!have.has(key(from, "fr", s))) gaps.push({ src: s, from, to: "fr" });
   }
-  console.log(`${strings.size} unique strings · ${gaps.length} missing opposite-language rows`);
+  console.log(`${strings.size} unique strings · ${gaps.length} missing opposite-language and fr rows`);
 
   // 3. OVERRIDES (ar→en curated copy).
   const overrideMap = new Map(OVERRIDES);
   let inserted = 0;
   let remaining: Gap[] = [];
   for (const g of gaps) {
-    const en = g.from === "ar" ? overrideMap.get(g.src) : undefined;
+    const en = g.from === "ar" && g.to === "en" ? overrideMap.get(g.src) : undefined;
     if (en) {
       await upsert(g.src, g.from, g.to, en, "manual");
       inserted++;
@@ -201,7 +204,7 @@ async function main(): Promise<void> {
     for (const g of remaining) console.log(`   [${g.from}→${g.to}] ${g.src.slice(0, 70)}`);
     process.exitCode = 1; // signal an incomplete backfill to CI
   } else {
-    console.log("🎉 Every published listing is fully bilingual.");
+    console.log("🎉 Every published listing is fully translated (ar, en, fr).");
   }
 }
 

@@ -63,7 +63,7 @@ export interface TtHome {
   priceMonth: number;
   currency: string;
   bedrooms: number | null;
-  place: { en: string | null; ar: string | null; rw: string | null };
+  place: { en: string | null; ar: string | null; rw: string | null; fr: string | null };
   postedAt: Date;
 }
 
@@ -91,7 +91,7 @@ export interface TtDb {
   listing: { findMany(args: ReturnType<typeof ttListingArgs>): Promise<ListingRowT[]> };
 }
 
-const placeIn = (l: ListingRowT, lang: "en" | "ar" | "rw"): string | null => {
+const placeIn = (l: ListingRowT, lang: "en" | "ar" | "rw" | "fr"): string | null => {
   const zone = zoneLabel(l.location?.neighbourhood ?? l.location?.sector ?? null, lang);
   if (zone) return zone;
   const district = (l.location?.state ?? "").toUpperCase();
@@ -119,7 +119,7 @@ export async function loadTtHomes(db: TtDb, now = Date.now()): Promise<TtHome[]>
       priceMonth: l.priceMonth,
       currency: l.currency ?? "RWF",
       bedrooms: l.bedrooms,
-      place: { en: placeIn(l, "en"), ar: placeIn(l, "ar"), rw: placeIn(l, "rw") },
+      place: { en: placeIn(l, "en"), ar: placeIn(l, "ar"), rw: placeIn(l, "rw"), fr: placeIn(l, "fr") },
       postedAt: p.postedAt,
     });
     if (out.length >= TT_MAX_HOMES) break;
@@ -185,7 +185,7 @@ export interface TodayHome {
   priceMonth: number;
   currency: string;
   bedrooms: number | null;
-  place: { en: string | null; ar: string | null; rw: string | null };
+  place: { en: string | null; ar: string | null; rw: string | null; fr: string | null };
   photo: string | null;
   videoUrl: string | null;
   videoPosterUrl: string | null;
@@ -205,7 +205,7 @@ function toTodayHome(l: ListingRowT, postedAt: Date): TodayHome {
     priceMonth: l.priceMonth!,
     currency: l.currency ?? "RWF",
     bedrooms: l.bedrooms,
-    place: { en: placeIn(l, "en"), ar: placeIn(l, "ar"), rw: placeIn(l, "rw") },
+    place: { en: placeIn(l, "en"), ar: placeIn(l, "ar"), rw: placeIn(l, "rw"), fr: placeIn(l, "fr") },
     photo: l.photoUrls?.[0] ?? null,
     videoUrl: l.videoUrl ?? null,
     videoPosterUrl: l.videoPosterUrl ?? null,

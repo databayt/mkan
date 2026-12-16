@@ -9,13 +9,13 @@ import { TtCta } from "@/app/[lang]/tt/tt-cta";
 import type { TodayHome } from "@/lib/tt/homes";
 import { HomeCard } from "./home-card";
 
-type Lang3 = "en" | "ar" | "rw";
+type Lang3 = "en" | "ar" | "rw" | "fr";
 
 const TIKTOK_PROFILE = "https://www.tiktok.com/@mkan.rw";
 
-/** "Sunday, 15 November" — Kigali's day, named in the reader's language (rw reads the English names). */
+/** "Sunday, 15 November" — Kigali's day, named in the reader's language (rw reads the English names, fr the French ones). */
 export function dayLabel(day: string, lang: string): string {
-  return new Intl.DateTimeFormat(lang === "ar" ? "ar" : "en", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar" : lang === "fr" ? "fr" : "en", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 }
 
 /**

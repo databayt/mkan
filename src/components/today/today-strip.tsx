@@ -63,7 +63,7 @@ export async function TodayStrip({ lang, d }: { lang: string; d: Dictionary }) {
                   {formatCurrency(h.priceMonth, lang as Locale, h.currency)} <span className="font-normal text-muted-foreground">{perMonth}</span>
                 </span>
                 <span className="block truncate text-xs text-muted-foreground">
-                  {[h.place[lang === "ar" || lang === "rw" ? lang : "en"], h.bedrooms != null ? fill(d.agent?.card?.beds ?? "{n} bd", { n: h.bedrooms }) : null].filter(Boolean).join(" · ")}
+                  {[h.place[lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en"], h.bedrooms != null ? fill(d.agent?.card?.beds ?? "{n} bd", { n: h.bedrooms }) : null].filter(Boolean).join(" · ")}
                 </span>
               </Link>
             </li>

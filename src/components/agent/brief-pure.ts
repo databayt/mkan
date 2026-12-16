@@ -205,9 +205,13 @@ export function readsAsOffer(text: string, photoCount: number, r: { price: numbe
  * The line the tenant gets when a broker offers a home to their brief — labelled as the broker's word, not
  * Mkan's verified data, and with no promise it is free: "A broker says they have …".
  */
-export function brokerOfferLine(lang: "en" | "ar" | "rw", o: { place: string | null; bedrooms: number | null; priceMonth: number | null }): string {
+export function brokerOfferLine(lang: "en" | "ar" | "rw" | "fr", o: { place: string | null; bedrooms: number | null; priceMonth: number | null }): string {
   const bits = [o.bedrooms === 0 ? "studio" : o.bedrooms != null ? `${o.bedrooms}-bed` : null, o.place, o.priceMonth ? `${shortRwf(o.priceMonth)} a month` : null].filter(Boolean).join(", ");
   if (lang === "ar") return `وسيط يقول إن عنده منزلاً${bits ? ` (${bits})` : ""}. هذا كلام الوسيط ولم نتحقق منه بعد. هل تريد أن أرتب لك زيارة؟`;
+  if (lang === "fr") {
+    const frBits = [o.bedrooms === 0 ? "studio" : o.bedrooms != null ? `${o.bedrooms} ch.` : null, o.place, o.priceMonth ? `${shortRwf(o.priceMonth)} par mois` : null].filter(Boolean).join(", ");
+    return `Un courtier dit en avoir un${frBits ? ` (${frBits})` : ""}. C'est la parole du courtier, Mkan ne l'a pas encore vérifié. Voulez-vous le visiter ?`;
+  }
   if (lang === "rw") return `Umukomisiyoneri avuga ko afite inzu${bits ? ` (${bits})` : ""}. Ni ibyo yavuze, Mkan ntirabigenzura. Wifuza ko tuyisura?`;
   return `A broker says they have one${bits ? `: ${bits}` : ""}. That is the broker's word, not checked by Mkan yet. Want to see it?`;
 }

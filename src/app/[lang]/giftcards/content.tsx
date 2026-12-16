@@ -5,6 +5,7 @@ import { ChevronDown, Tent } from "lucide-react";
 import MenuPageHeader from "@/components/menu-pages/page-header";
 import SiteFooter from "@/components/template/footer/site-footer";
 import { useLocale } from "@/components/internationalization/use-locale";
+import { useCountry } from "@/hooks/use-country";
 
 const t = {
   en: {
@@ -99,6 +100,37 @@ const t = {
     faqMore: "Ku bindi bibazo sura",
     helpCenter: "Ikigo cy'ubufasha",
   },
+  fr: {
+    redeem: "Utiliser",
+    buyNow: "Acheter maintenant",
+    title1: "Mkan",
+    title2: "cartes cadeaux",
+    subtitle: "Logements. Expériences. Services. Mkan a encore plus à offrir.",
+    giveHeading: "Vous offrez. Ils partent.",
+    giveBody:
+      "Faites découvrir l'univers de Mkan à vos proches. Fêtez les occasions spéciales, marquez les moments importants et donnez envie de voyager. Aidez-les à aller où ils veulent, quand ils veulent : les cartes cadeaux n'expirent jamais.",
+    business: "Vous achetez pour votre entreprise ?",
+    buyBulk: "Acheter des cartes cadeaux en gros",
+    pickDesign: "Choisissez votre modèle",
+    feat1: "Ce qu'ils veulent",
+    feat1Desc:
+      "Vous choisissez le modèle, le message et le montant. Ils choisissent le logement, l'expérience ou le service.",
+    feat2: "Facile à envoyer",
+    feat2Desc:
+      "Livrée en quelques minutes par SMS ou par e-mail. Vous recevrez une confirmation dès sa réception.",
+    feat3: "N'expire jamais",
+    feat3Desc:
+      "Le crédit cadeau reste utilisable dès qu'ils sont prêts à faire leurs valises.",
+    bizHeading: "Cartes cadeaux pour les entreprises",
+    bizBody:
+      "Montrez votre reconnaissance à vos employés et à vos clients avec un cadeau facile à offrir en toute occasion.",
+    bizOrders: "Pour les commandes de SDG 100,000 ou plus,",
+    contactSales: "contactez les ventes.",
+    getStarted: "Commencer",
+    faqTitle: "Questions fréquentes",
+    faqMore: "Pour d'autres questions, consultez le",
+    helpCenter: "Centre d'aide",
+  },
 } as const;
 
 const FAQ_EN = [
@@ -182,6 +214,33 @@ const FAQ_RW = [
   },
 ];
 
+const FAQ_FR = [
+  {
+    q: "Les cartes cadeaux sont-elles physiques ou numériques ?",
+    a: "Les cartes cadeaux Mkan sont numériques et envoyées par e-mail ou par SMS : il n'existe pas de carte physique.",
+  },
+  {
+    q: "Où puis-je acheter une carte cadeau physique ?",
+    a: "Nous proposons uniquement des cartes cadeaux numériques, reçues quelques minutes après l'achat.",
+  },
+  {
+    q: "Les cartes cadeaux expirent-elles ?",
+    a: "Non. Le crédit d'une carte cadeau Mkan n'expire jamais et peut être utilisé quand le bénéficiaire est prêt.",
+  },
+  {
+    q: "Où les cartes cadeaux sont-elles disponibles ?",
+    a: "Les cartes cadeaux sont disponibles dans les régions éligibles. La disponibilité est indiquée au moment du paiement.",
+  },
+  {
+    q: "Puis-je envoyer une carte cadeau à quelqu'un qui vit dans un autre pays ?",
+    a: "Oui, tant que la région du bénéficiaire accepte les cartes cadeaux Mkan.",
+  },
+  {
+    q: "Comment vérifier le solde de ma carte cadeau ?",
+    a: "Connectez-vous et ouvrez la section paiements de votre compte pour voir votre crédit cadeau actuel.",
+  },
+];
+
 // Gradient palette for the "Pick your design" gallery — a clone stand-in for
 // Airbnb's illustrated card artwork.
 const CARD_GRADIENTS = [
@@ -220,7 +279,8 @@ function GiftCardArt({ className = "" }: { className?: string }) {
 export default function GiftCardsContent() {
   const { locale } = useLocale();
   const labels = t[locale] ?? t.en;
-  const faqs = locale === "ar" ? FAQ_AR : locale === "rw" ? FAQ_RW : FAQ_EN;
+  const country = useCountry();
+  const faqs = locale === "ar" ? FAQ_AR : locale === "rw" ? FAQ_RW : locale === "fr" ? FAQ_FR : FAQ_EN;
   const [open, setOpen] = useState<number | null>(null);
 
   return (
@@ -319,7 +379,7 @@ export default function GiftCardsContent() {
                 {labels.bizBody}
               </p>
               <p className="mt-4 text-sm text-gray-600">
-                {labels.bizOrders}{" "}
+                {country === "RW" ? labels.bizOrders.replace("SDG", "RWF").replace("ج.س", "RWF") : labels.bizOrders}{" "}
                 <span className="font-semibold text-gray-900 underline">
                   {labels.contactSales}
                 </span>

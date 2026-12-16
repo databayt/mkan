@@ -8,6 +8,7 @@ import { useSession, signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { SdOnly } from "@/components/country-only";
 import { cdn } from "@/lib/cdn";
 import {
   WishlistGlyph,
@@ -193,7 +194,7 @@ const MobileNav = ({ isLandingPage = false }: MobileNavProps) => {
               {/* Travel — the intercity bus vertical. It's a peer product to
                   homes, not a discovery link, so it rides high in the sheet
                   rather than down with refer / co-host / gift cards. */}
-              {row("/travel", <BusGlyph size={24} />, t.travel)}
+              <SdOnly>{row("/travel", <BusGlyph size={24} />, t.travel)}</SdOnly>
 
               <Divider />
 
