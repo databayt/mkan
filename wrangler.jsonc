@@ -11,7 +11,10 @@
   // over the baked env.json. The container reaches Neon over TCP (PrismaPg,
   // src/lib/db.ts) with a bounded pool, not the WebSocket driver.
   "vars": {
-    "DATABASE_URL_ADAPTER": "pg"
+    "DATABASE_URL_ADAPTER": "pg",
+    // www.mkan.rw is Rwanda, www.mkan.sd is Sudan (src/lib/country.ts). Static pages read it at build time
+    // too, so the build's env file carries the same value.
+    "MKAN_RW_LIVE": "1"
   },
   "observability": {
     "enabled": true
@@ -74,6 +77,14 @@
     {
       "pattern": "*.mkan.sd/*",
       "zone_name": "mkan.sd"
+    },
+    {
+      "pattern": "mkan.rw/*",
+      "zone_name": "mkan.rw"
+    },
+    {
+      "pattern": "*.mkan.rw/*",
+      "zone_name": "mkan.rw"
     }
   ]
 }
