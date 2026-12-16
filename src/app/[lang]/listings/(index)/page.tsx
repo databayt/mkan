@@ -4,6 +4,7 @@ import type { Locale } from "@/components/internationalization/config";
 import { Metadata } from "next";
 import { Suspense } from "react";
 import { createMetadata } from "@/lib/metadata";
+import { zoneLabel } from "@/lib/geo/kigali-zones";
 import { searchListings } from "@/lib/actions/search-actions";
 import { SEARCH_CONFIG } from "@/lib/schemas/search-schema";
 import { getDictionary } from "@/components/internationalization/dictionaries";
@@ -188,7 +189,9 @@ export default async function ListingsPage({ searchParams, params: pageParams }:
   const searchSummary = [];
   const summaryQuery = (params.q ?? params.query ?? "").trim();
   if (summaryQuery) searchSummary.push(`"${summaryQuery}"`);
-  if (params.location) searchSummary.push(params.location);
+  // A Kigali area travels as its slug (gasabo/remera); the visitor reads its name.
+  const place = params.location ? zoneLabel(params.location, lang) ?? params.location : undefined;
+  if (place) searchSummary.push(place);
   if (params.guests) searchSummary.push(
     `${params.guests} ${parseInt(params.guests) > 1
       ? (d.rental?.searchPage?.guestPlural ?? "guests")
@@ -216,7 +219,7 @@ export default async function ListingsPage({ searchParams, params: pageParams }:
               {totalListings} {totalListings === 1
                 ? (d.rental?.searchPage?.placeSingular ?? "place")
                 : (d.rental?.searchPage?.placePlural ?? "places")}
-              {params.location && ` ${(d.rental?.searchPage?.inLocation ?? "in {location}").replace("{location}", params.location)}`}
+              {place && ` ${(d.rental?.searchPage?.inLocation ?? "in {location}").replace("{location}", place)}`}
             </h1>
             <p className="text-gray-500 mt-1">
               {searchSummary.join(" · ")}
