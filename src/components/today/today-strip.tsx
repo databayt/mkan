@@ -43,7 +43,7 @@ export async function TodayStrip({ lang, d }: { lang: string; d: Dictionary }) {
           {latest?.isToday ? t?.seeToday ?? "See today's homes" : t?.seeLatest ?? "See the latest homes"}
         </Link>
       </div>
-      <ul className="-mx-3 mt-3 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-3 pb-2 no-scrollbar sm:mx-0 sm:px-0">
+      <ul className="-mx-6 mt-3 flex snap-x snap-mandatory scroll-px-6 gap-2.5 overflow-x-auto px-6 pb-2 no-scrollbar md:mx-0 md:scroll-px-0 md:px-0">
         {homes.map((h, i) => {
           const label = scrubTitle(h.title) || h.ref;
           return (

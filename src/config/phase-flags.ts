@@ -48,10 +48,6 @@ export const PHASE1 = {
    *  create a Conversation, so this button had nothing to call. */
   showMessageHost: true,
 
-  /** Footer currency/language switcher buttons. Non-functional (no onClick) and mislabelled.
-   *  OFF until they actually switch. Currency/locale already work via the URL locale prefix. */
-  showFooterLocaleSwitcher: false,
-
   /** `/search` mobile map: when TRUE the top-strip preview map is replaced by a gray
    *  "Show map" placeholder and the real map mounts only on tap (saves shipping
    *  mapbox-gl ~200 KB+ to every mobile visitor, and avoids a map-canvas flash when

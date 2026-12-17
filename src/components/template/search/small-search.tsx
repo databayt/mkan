@@ -70,7 +70,7 @@ export default function SmallSearch({
       }}
     >
       {withIcon && (
-        <Image src={cdn.vendor("airbnb", `${activeTab}.png`)} alt="" width={48} height={43} className="-my-2 ms-0.5 -me-2 h-12 w-12 object-contain" />
+        <Image src={cdn.vendor("airbnb", `${activeTab}.png`)} alt="" width={48} height={43} className="-my-2 ms-0.5 -me-2 h-12 w-12 shrink-0 object-contain" />
       )}
       {/* Anywhere */}
       <button
@@ -147,14 +147,14 @@ export default function SmallSearch({
               expand("location");
             }}
             aria-label={dict?.search?.searchButton ?? "Search"}
-            className="ms-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#FF385C] text-white transition-colors hover:bg-[#E31C5F]"
+            className="ms-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#DA1249] text-white transition-colors hover:bg-[#C20F40]"
           >
             <Search className="h-[16px] w-[16px]" />
           </motion.button>
         ) : (
           <Button
             size="icon"
-            className={`ms-1 h-8 w-8 rounded-[100px] text-white ${withIcon ? "bg-[#DA1249] hover:bg-[#C20F40]" : "bg-[#FF385C] hover:bg-[#E31C5F]"}`}
+            className={`ms-1 h-8 w-8 rounded-[100px] text-white bg-[#DA1249] hover:bg-[#C20F40]`}
             onClick={(e) => {
               e.stopPropagation();
               expand("location");

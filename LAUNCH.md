@@ -29,7 +29,6 @@ Single source of truth for what's visible this phase. Each hidden section is `{P
 | `showMobileInfoCards` | `false` | Mobile "Fast wifi / Free cancellation before Aug 7" (fabricated) | Only if real, per-listing data exists |
 | `showSqFt` | `false` | Square-footage spec (imperial, usually null) | Convert to m² if populated |
 | `showMessageHost` | `false` | "Message host" buttons (inert) | Wire `src/lib/actions/message-actions.ts` |
-| `showFooterLocaleSwitcher` | `false` | Footer currency/language buttons (non-functional) | When they actually switch |
 | `deferSearchMapMobile` | `false` | `/search` mobile map: `true` = mount on tap (saves ~200 KB mapbox-gl); `false` = render on load | Owner preference toggle |
 | `availabilityReminderDays` | `14` | Days before an owner is nudged to reconfirm Available/Busy | Tune cadence |
 
