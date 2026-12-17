@@ -4,7 +4,7 @@ import { cdn } from "@/lib/cdn";
 import React, { useEffect, useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Menu, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useLocale } from "@/components/internationalization/use-locale";
 import { useDictionary } from "@/components/internationalization/use-dictionary";
@@ -130,9 +130,12 @@ const MENU_CARD_STYLE = {
   boxShadow: "0 2px 16px rgba(0,0,0,0.12)",
 } as const;
 
-// Account-menu icons live in the shared menu-glyphs module (Airbnb DLS 32-grid
-// stroke set + the authentic Help "?") — also used by the mobile menu sheet.
+// Account-menu icons live in the shared menu-glyphs module (Airbnb's literal
+// header glyphs — the hamburger, close and globe are their path data and
+// stroke widths; the rest is the same 32-grid DLS style, plus the authentic
+// Help "?"). Also used by the mobile menu sheet.
 import {
+  MenuGlyph,
   WishlistGlyph,
   TripsGlyph,
   ProfileGlyph,
@@ -416,7 +419,7 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                     aria-label={dict?.navigation?.mainMenu ?? "Main navigation menu"}
                     className="w-10 h-10 bg-[#f2f2f2] hover:bg-[#ebebeb] rounded-full flex items-center justify-center transition-colors cursor-pointer outline-none"
                   >
-                    <Menu size={16} className="text-[#222222]" />
+                    <MenuGlyph size={16} />
                   </button>
                 </DropdownMenuTrigger>
                 {/* Card mirrors the live popover: 265px wide, 12px radius,

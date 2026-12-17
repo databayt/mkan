@@ -405,7 +405,8 @@ function formatNumberPlain(n: number): string {
   return new Intl.NumberFormat("en-US").format(n)
 }
 
-/** Airbnb's exact "adjustments" filter glyph (stroked sliders with knobs). */
+/** Airbnb's exact "adjustments" filter glyph (stroked sliders with knobs),
+  * lifted from the live header — path data and stroke-width 3, butt caps. */
 function FilterTriggerIcon({ size = 16 }: { size?: number }) {
   return (
     <svg
@@ -414,7 +415,15 @@ function FilterTriggerIcon({ size = 16 }: { size?: number }) {
       height={size}
       aria-hidden="true"
       focusable="false"
-      style={{ display: "block", fill: "none", stroke: "currentColor", strokeWidth: 2.5, overflow: "visible" }}
+      style={{
+        display: "block",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 3,
+        strokeLinecap: "butt",
+        strokeLinejoin: "miter",
+        overflow: "visible",
+      }}
     >
       <path
         fill="none"

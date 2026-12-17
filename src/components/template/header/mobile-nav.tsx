@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Menu } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/language-switcher";
@@ -11,6 +10,8 @@ import { useLocale } from "@/components/internationalization/use-locale";
 import { SdOnly } from "@/components/country-only";
 import { cdn } from "@/lib/cdn";
 import {
+  MenuGlyph,
+  CloseGlyph,
   WishlistGlyph,
   TripsGlyph,
   ProfileGlyph,
@@ -186,7 +187,8 @@ const MobileNav = ({ isLandingPage = false }: MobileNavProps) => {
           isLandingPage ? "text-white hover:text-white/80" : "text-black hover:text-black/80"
         }`}
       >
-        <Menu className="size-5" />
+        {/* 16×16 hamburger lifted verbatim from the live Airbnb header */}
+        <MenuGlyph size={16} />
         <span className="sr-only">{t.menu}</span>
       </Button>
 
@@ -207,13 +209,7 @@ const MobileNav = ({ isLandingPage = false }: MobileNavProps) => {
                 aria-label={t.close}
                 className="-me-2 flex size-10 items-center justify-center rounded-full text-[#222222] transition-colors hover:bg-neutral-100"
               >
-                <svg
-                  viewBox="0 0 32 32"
-                  aria-hidden="true"
-                  style={{ display: "block", height: 14, width: 14, stroke: "currentColor", strokeWidth: 3, fill: "none" }}
-                >
-                  <path d="m6 6 20 20M26 6 6 26" />
-                </svg>
+                <CloseGlyph size={12} />
               </button>
             </div>
 

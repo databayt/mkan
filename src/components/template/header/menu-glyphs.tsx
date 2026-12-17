@@ -1,23 +1,32 @@
 /**
- * Shared account-menu glyphs, all drawn in Airbnb's exact DLS convention
+ * Shared header/menu glyphs, all drawn in Airbnb's exact DLS convention
  * measured from the live site (airbnb.com): viewBox "0 0 32 32", fill:none,
- * stroke:currentColor, stroke-width 2, round caps/joins — rendered at one
- * uniform size so every row's glyph has identical optical weight.
+ * stroke:currentColor, round caps/joins — rendered at one uniform size so
+ * every row's glyph has identical optical weight.
  *
- * WishlistGlyph is Airbnb's literal "Save to wishlist" heart lifted verbatim
- * from their listing cards; HelpGlyph is the authentic "?" from the guest
- * menu. The rest are login-gated on Airbnb so they're redrawn in the same
- * 32-grid DLS style to match the heart's weight. Used by the desktop account
- * dropdown (listings-header) and the mobile menu sheet.
+ * MenuGlyph, CloseGlyph and the globe are Airbnb's literal header icons
+ * lifted verbatim from the live header — path data AND stroke width (3 at
+ * 16px, 5.333333333333333 at 12px, 2.4 at 20px); WishlistGlyph is the
+ * literal "Save to wishlist" heart lifted from their listing cards and
+ * HelpGlyph is the authentic "?" from the guest menu. The rest are
+ * login-gated on Airbnb so they're redrawn in the same 32-grid DLS style
+ * to match those. Used by the desktop account dropdown (listings-header),
+ * the mobile menu sheet, the header locale button and the search filters.
  */
 
 import React from "react";
 
 export const StrokeGlyph = ({
   size = 20,
+  strokeWidth = 2,
+  strokeLinecap = "butt",
+  strokeLinejoin = "miter",
   children,
 }: {
   size?: number;
+  strokeWidth?: number;
+  strokeLinecap?: "butt" | "round" | "square" | "inherit";
+  strokeLinejoin?: "miter" | "round" | "bevel" | "inherit";
   children: React.ReactNode;
 }) => (
   <svg
@@ -32,14 +41,30 @@ export const StrokeGlyph = ({
       width: size,
       fill: "none",
       stroke: "currentColor",
-      strokeWidth: 2,
-      strokeLinecap: "round",
-      strokeLinejoin: "round",
+      strokeWidth,
+      strokeLinecap,
+      strokeLinejoin,
       overflow: "visible",
     }}
   >
     {children}
   </svg>
+);
+
+// Header controls, verbatim from the live airbnb.com header (16×16 / 12×12
+// boxes in the 32-grid). Butt caps: the capture carries no linecap, and the
+// weights are theirs, not ours.
+export const MenuGlyph = ({ size = 16 }: { size?: number }) => (
+  <StrokeGlyph size={size} strokeWidth={3}>
+    <path d="M2 16h28M2 24h28M2 8h28" />
+  </StrokeGlyph>
+);
+
+export const CloseGlyph = ({ size = 12 }: { size?: number }) => (
+  <StrokeGlyph size={size} strokeWidth={5.333333333333333}>
+    <path d="m20.666 20.666 10 10" />
+    <path d="m24.0002 12.6668c0 6.2593-5.0741 11.3334-11.3334 11.3334-6.2592 0-11.3333-5.0741-11.3333-11.3334 0-6.2592 5.0741-11.3333 11.3333-11.3333 6.2593 0 11.3334 5.0741 11.3334 11.3333z" fill="none" />
+  </StrokeGlyph>
 );
 
 export const WishlistGlyph = ({ size = 20 }: { size?: number }) => (
@@ -83,10 +108,13 @@ export const LogoutGlyph = ({ size = 20 }: { size?: number }) => (
 );
 
 export const GlobeGlyph = ({ size = 20 }: { size?: number }) => (
-  <StrokeGlyph size={size}>
-    <circle cx="16" cy="16" r="12.5" />
-    <path d="M3.5 16h25" />
-    <path d="M16 3.5c4 3.6 6 8.1 6 12.5s-2 8.9-6 12.5c-4-3.6-6-8.1-6-12.5s2-8.9 6-12.5z" />
+  // Airbnb's literal header globe (20×20 in the 32-grid, stroke-width 2.4,
+  // circle r=14, one continuous cross curve). Replaces the old r=12.5
+  // two-arc redraw so the header, the locale dialog and the footer all draw
+  // the same mark.
+  <StrokeGlyph size={size} strokeWidth={2.4}>
+    <circle cx="16" cy="16" r="14" />
+    <path d="m26.46 25.62c-1.58-2.81-4.26-4.9-7.46-5.73v-.72c1.79-1.04 3-2.96 3-5.17 0-3.31-2.69-6-6-6s-6 2.69-6 6c0 2.22 1.21 4.14 3 5.17v.72c-3.16.82-5.83 2.87-7.42 5.64" />
   </StrokeGlyph>
 );
 
