@@ -13,7 +13,8 @@ import { useSearchValidation } from "@/hooks/useSearchValidation";
 import { type LocationSuggestion } from "@/lib/schemas/search-schema";
 import { type Coords } from "@/lib/distance";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
-import useSearchHeaderStore, { type SearchSegment } from "@/hooks/useSearchHeaderStore";
+import { type SearchSegment } from "@/hooks/useSearchHeaderStore";
+import { useActiveTab } from "@/hooks/use-active-tab";
 
 // The five dropdown panels only exist after a segment is clicked, so their
 // code (react-day-picker + date-fns locales, the month carousel, guest rows,
@@ -140,7 +141,7 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
   // Active category tab (Homes/Experiences/Services) drives per-tab fields:
   // Experiences changes the "Where" placeholder; Services swaps the third
   // segment from Who/guests to "Type of service".
-  const activeTab = useSearchHeaderStore((s) => s.activeTab);
+  const activeTab = useActiveTab();
   const isServices = activeTab === "services";
   const isExperiences = activeTab === "experiences";
   // Experiences and Services share the new single-month + quick-cards "When"
@@ -717,12 +718,12 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
               size="icon"
               style={{ height: isMobile ? 40 : 48 }}
               className={`rounded-full bg-[#DA1249] hover:bg-[#C20F40] text-white transition-[width,padding] duration-300 ${
-                activeButton ? "w-28 px-4" : isMobile ? "w-10" : "w-12"
+                activeButton ? "search-cta-open" : isMobile ? "w-10" : "w-12"
               }`}
             >
               <Search className="w-4 h-4" />
               {activeButton && (
-                <span className="ms-2 text-sm font-medium">{dict.search?.searchButton ?? "Search"}</span>
+                <span className="font-medium" style={{ fontSize: 16, lineHeight: "20px" }}>{dict.search?.searchButton ?? "Search"}</span>
               )}
               <span className="sr-only">{dict.search?.searchButton ?? "Search"}</span>
             </Button>

@@ -3255,6 +3255,17 @@
       "login": "Connexion",
       "all": "Tout",
       "startSearch": "Commencer la recherche"
+    },
+    "category": {
+      "hotels": "Pas encore d'hôtels sur Mkan",
+      "experiences": "Pas encore d'expériences sur Mkan",
+      "services": "Pas encore de services sur Mkan",
+      "hotelsBody": "Vous avez un hôtel ou une maison d'hôtes ? Publiez-le et soyez le premier que les voyageurs verront.",
+      "experiencesBody": "Guide, cuisinier ou formateur ? Publiez votre activité et soyez le premier que les voyageurs verront.",
+      "servicesBody": "Ménage, déménagement, cuisine ou réparations ? Publiez votre offre et soyez le premier que les voyageurs verront.",
+      "list": "Publier une annonce",
+      "ask": "Dites à Mkan ce qu'il vous faut",
+      "meanwhile": "Logements à louer maintenant"
     }
   },
   "search": {
@@ -3395,7 +3406,9 @@
       "few": "{count} logements",
       "many": "{count} logements"
     },
-    "anytime": "N'importe quand"
+    "anytime": "N'importe quand",
+    "all": "Tout",
+    "hotels": "Hôtels"
   },
   "filters": {
     "allFilters": "Tous les filtres",

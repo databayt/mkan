@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import { Search } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
-import useSearchHeaderStore, { type SearchSegment } from "@/hooks/useSearchHeaderStore";
-import { cdn } from "@/lib/cdn";
+import { type SearchSegment } from "@/hooks/useSearchHeaderStore";
+import { useActiveTab } from "@/hooks/use-active-tab";
+import { TabIcon } from "./tab-icon";
 
 interface SmallSearchProps {
   // Receives the big-search dropdown the clicked facet maps to, so the parent
@@ -41,7 +41,7 @@ export default function SmallSearch({
   compact = false,
   withIcon = false,
 }: SmallSearchProps) {
-  const activeTab = useSearchHeaderStore((s) => s.activeTab);
+  const activeTab = useActiveTab();
   const dict = useDictionary();
   const [hovered, setHovered] = useState<Seg | null>(null);
 
@@ -53,11 +53,11 @@ export default function SmallSearch({
   const dividerHidden = (left: Seg, right: Seg) =>
     hovered === left || hovered === right;
 
-  const segClass = `rounded-[100px] ${compact ? "px-3" : withIcon ? "px-3.5" : "px-4"} py-2 text-start transition-colors duration-200 hover:bg-[#EBEBEB]`;
+  const segClass = `rounded-[100px] ${compact ? "px-3" : withIcon ? "search-small-seg" : "px-4"} py-2 text-start transition-colors duration-200 hover:bg-[#EBEBEB]`;
 
   return (
     <div
-      className="inline-flex items-center rounded-[100px] border border-[#DDDDDD] bg-white py-1.5 pe-1.5 ps-2 search-pill-small transition-shadow duration-200 cursor-pointer"
+      className={`inline-flex items-center rounded-[100px] border border-[#DDDDDD] bg-white py-1.5 pe-1.5 ps-2 search-pill-small transition-shadow duration-200 cursor-pointer ${withIcon ? "search-small" : ""}`}
       onClick={() => expand("location")}
       role="button"
       tabIndex={0}
@@ -70,7 +70,9 @@ export default function SmallSearch({
       }}
     >
       {withIcon && (
-        <Image src={cdn.vendor("airbnb", `${activeTab}.png`)} alt="" width={48} height={43} className="-my-2 ms-0.5 -me-2 h-12 w-12 shrink-0 object-contain" />
+        <span className="search-small-icon -my-2 ms-0.5 grid size-12 shrink-0 place-items-center">
+          <TabIcon id={activeTab} active size={40} />
+        </span>
       )}
       {/* Anywhere */}
       <button
@@ -154,7 +156,7 @@ export default function SmallSearch({
         ) : (
           <Button
             size="icon"
-            className={`ms-1 h-8 w-8 rounded-[100px] text-white bg-[#DA1249] hover:bg-[#C20F40]`}
+            className={`search-cta ms-1 h-8 w-8 rounded-[100px] text-white bg-[#DA1249] hover:bg-[#C20F40]`}
             onClick={(e) => {
               e.stopPropagation();
               expand("location");

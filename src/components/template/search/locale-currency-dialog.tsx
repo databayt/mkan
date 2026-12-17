@@ -185,7 +185,7 @@ export default function LocaleCurrencyDialog({
       <DialogPrimitive.Trigger asChild>
         {children ?? (
           <button
-            className="w-10 h-10 bg-gray-100 hover:bg-gray-200 rounded-full flex items-center justify-center transition-colors cursor-pointer outline-none"
+            className="w-10 h-10 bg-[#f2f2f2] hover:bg-[#ebebeb] rounded-full flex items-center justify-center transition-colors cursor-pointer outline-none"
             aria-label={labels.trigger}
             title={labels.trigger}
           >

@@ -7,10 +7,10 @@ import { create } from "zustand";
 // `activeButton`, so the store value can be handed straight to it.
 export type SearchSegment = "location" | "dates" | "guests";
 
-// The search category tabs (mirrors airbnb.com). Switching tabs changes the
-// BigSearch fields/menus: Experiences shows a different "Where" placeholder,
+// The search category tabs (mirrors airbnb.com). Each is a page (hooks/use-active-tab.ts);
+// BigSearch changes with it: Experiences shows a different "Where" placeholder,
 // Services swaps the third segment from "Who/guests" to "Type of service".
-export type SearchTab = "homes" | "experiences" | "services";
+export type SearchTab = "all" | "homes" | "hotels" | "experiences" | "services";
 
 interface SearchHeaderStore {
   // View state
@@ -22,21 +22,21 @@ interface SearchHeaderStore {
   // page) and should open with no dropdown active.
   initialSegment: SearchSegment | null;
 
-  // Active category tab — drives which fields/menus BigSearch renders.
-  activeTab: SearchTab;
+  // The tab just tapped, until its page arrives. Otherwise the URL decides.
+  pendingTab: SearchTab | null;
 
   // Actions
   setScrollExpanded: (expanded: boolean) => void; // Scroll-triggered
   expandFromSmallSearch: (segment?: SearchSegment) => void; // User clicked SmallSearch
   collapse: () => void; // Close BigSearch (from overlay click or escape)
-  setActiveTab: (tab: SearchTab) => void; // Switch Homes/Experiences/Services
+  setPendingTab: (tab: SearchTab | null) => void;
 }
 
 const useSearchHeaderStore = create<SearchHeaderStore>((set) => ({
   isExpanded: true,
   isOverlayActive: false,
   initialSegment: null,
-  activeTab: "homes",
+  pendingTab: null,
 
   setScrollExpanded: (expanded) =>
     set((state) => ({
@@ -61,10 +61,7 @@ const useSearchHeaderStore = create<SearchHeaderStore>((set) => ({
       initialSegment: null,
     }),
 
-  setActiveTab: (tab) =>
-    set({
-      activeTab: tab,
-    }),
+  setPendingTab: (pendingTab) => set({ pendingTab }),
 }));
 
 export default useSearchHeaderStore;

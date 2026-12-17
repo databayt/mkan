@@ -2,7 +2,11 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BedDouble, Building2, Home, House, Search, Warehouse } from "lucide-react";
+import { Search } from "lucide-react";
+import { SEARCH_TABS, useTabLabels } from "@/components/template/search/search-tabs";
+import { TabIcon } from "@/components/template/search/tab-icon";
+import { TAB_PATH, useActiveTab } from "@/hooks/use-active-tab";
+import useSearchHeaderStore from "@/hooks/useSearchHeaderStore";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { useLocale } from "@/components/internationalization/use-locale";
 import { useDictionary } from "@/components/internationalization/use-dictionary";
@@ -55,19 +59,14 @@ const CHIP_OFF = {
     "0 3px 2.5px rgb(0 0 0 / 0.1), 0 1px 1px rgb(0 0 0 / 0.15), 0 0.8px 0.4px rgb(0 0 0 / 0.15), inset 0 1px 1.5px #fff, inset 0 10px 15px rgb(0 0 0 / 0.02), inset 0 -1.5px 0.8px rgb(255 255 255 / 0.6), inset 0 -1.5px 0.75px rgb(0 0 0 / 0.3)",
 } as const;
 
-/** The home page's phone header: one wide search button, then the kinds of home. Both stay on screen. */
+/** The home page's phone header: one wide search button, then the category tabs. Both stay on screen. */
 function HomeBar({ onOpen }: { onOpen: () => void }) {
   const { locale } = useLocale();
   const dict = useDictionary();
   const t = dict.home?.nav;
-  const types = dict.rental?.property?.types as Record<string, string> | undefined;
-  const chips = [
-    { key: "", label: t?.all ?? "All", Icon: Home },
-    { key: "Apartment", label: types?.Apartment ?? "Apartment", Icon: Building2 },
-    { key: "Villa", label: types?.Villa ?? "Villa", Icon: House },
-    { key: "Rooms", label: types?.Rooms ?? "Rooms", Icon: BedDouble },
-    { key: "Townhouse", label: types?.Townhouse ?? "Townhouse", Icon: Warehouse },
-  ];
+  const labels = useTabLabels();
+  const active = useActiveTab();
+  const setPending = useSearchHeaderStore((st) => st.setPendingTab);
   return (
     <header className="sticky top-0 z-50 border-b border-[#f2f2f2] bg-white md:hidden" style={{ height: 136 }}>
       <div className="px-6 pt-3">
@@ -82,17 +81,17 @@ function HomeBar({ onOpen }: { onOpen: () => void }) {
         </button>
       </div>
       <nav className="no-scrollbar flex gap-2 overflow-x-auto px-6 pb-3 pt-4">
-        {chips.map(({ key, label, Icon }) => (
+        {SEARCH_TABS.map((id) => (
           <Link
-            key={key}
-            href={key ? `/${locale}/listings?propertyType=${key}` : `/${locale}`}
-            prefetch={false}
-            aria-current={key ? undefined : "page"}
-            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[40px] border border-white px-3 text-[#222222]"
-            style={{ height: 40, fontSize: 14, lineHeight: "18px", ...(key ? CHIP_OFF : { ...CHIP_ON, transform: "translateY(2px)" }) }}
+            key={id}
+            href={`/${locale}${TAB_PATH[id]}`}
+            aria-current={id === active ? "page" : undefined}
+            onClick={() => id !== active && setPending(id)}
+            className="flex shrink-0 items-center whitespace-nowrap rounded-[40px] border border-white pe-3 ps-2 text-[#222222] transition-transform"
+            style={{ height: 40, fontSize: 14, lineHeight: "18px", ...(id === active ? { ...CHIP_ON, transform: "translateY(2px)" } : CHIP_OFF) }}
           >
-            <Icon aria-hidden className="size-5" strokeWidth={1.75} />
-            {label}
+            <TabIcon id={id} active={id === active} size={30} turn />
+            {labels[id]}
           </Link>
         ))}
       </nav>

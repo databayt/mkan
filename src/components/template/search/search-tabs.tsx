@@ -1,233 +1,119 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { motion } from "framer-motion";
+import Link from "next/link";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { animate, motion, motionValue } from "framer-motion";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
+import { useLocale } from "@/components/internationalization/use-locale";
 import useSearchHeaderStore, { type SearchTab } from "@/hooks/useSearchHeaderStore";
-import { cdn } from "@/lib/cdn";
+import { TAB_PATH, useActiveTab } from "@/hooks/use-active-tab";
+import { TabIcon } from "./tab-icon";
 
-interface SearchTabsProps {
-  className?: string;
-  /** Airbnb's current tab geometry (styles/home.css): stacked, then side by side from 1440px. */
-  wide?: boolean;
-}
+export const SEARCH_TABS: SearchTab[] = ["all", "homes", "hotels", "experiences", "services"];
 
-interface TabDef {
-  id: string;
-  label: string;
-  /** Resting 3D poster (original Airbnb art, transparent PNG, 240×216). */
-  poster: string;
-  /** Twirl clip (original Airbnb webm) — plays on hover and on select. */
-  webm: string;
-  /** Shows the navy "NEW" pill at the icon's top-trailing corner. */
-  isNew?: boolean;
-}
-
-// The underline rides a near-critical spring so it slides under the newly
-// selected tab and settles without bounce. Because it carries a `layoutId`,
-// Framer interpolates both its x position AND its width between tabs — that
-// width interpolation is the signature Airbnb "stretch and snap" of the
-// indicator as it travels across labels of different lengths.
-const UNDERLINE_SPRING = {
-  type: "spring" as const,
-  stiffness: 360,
-  damping: 32,
-  mass: 1,
-} as const;
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
-/**
- * One tab. Owns its <video> ref so it can replay the twirl on hover and when
- * the tab becomes active — exactly like airbnb.com, where the 3D icon spins
- * once on select/hover and rests on its poster frame otherwise. The poster
- * paints instantly (SSR-safe); the webm is fetched lazily on first play.
- */
-function TabButton({
-  tab,
-  isActive,
-  onSelect,
-  newLabel,
-  wide,
-}: {
-  tab: TabDef;
-  isActive: boolean;
-  onSelect: () => void;
-  newLabel: string;
-  wide: boolean;
-}) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-
-  const playTwirl = () => {
-    const v = videoRef.current;
-    if (!v || prefersReducedMotion()) return;
-    try {
-      v.currentTime = 0;
-      v.play()?.catch(() => {});
-    } catch {
-      /* autoplay can reject before a gesture — poster stays, no-op */
-    }
+export function useTabLabels(): Record<SearchTab, string> {
+  const s = useDictionary().search;
+  return {
+    all: s?.all ?? "All",
+    homes: s?.homes ?? "Homes",
+    hotels: s?.hotels ?? "Hotels",
+    experiences: s?.experiences ?? "Experiences",
+    services: s?.services ?? "Services",
   };
-
-  // Twirl the icon when its tab becomes the active one (mirrors the entrance
-  // spin Airbnb plays on the selected tab; the component stays mounted across
-  // scroll collapse/expand so this fires only on real selection changes).
-  useEffect(() => {
-    if (isActive) playTwirl();
-  }, [isActive]);
-
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={isActive}
-      onClick={onSelect}
-      onMouseEnter={playTwirl}
-      // Extra bottom padding clears the active underline below the icon, which
-      // renders ~2× its 36px layout box (scale(2), see below) and overflows it.
-      style={wide ? undefined : { paddingBottom: 22 }}
-      className={`group outline-none focus-visible:ring-2 focus-visible:ring-gray-300 ${
-        wide ? "home-tab rounded-lg" : "relative flex items-center gap-2 rounded-full px-1 pt-1"
-      }`}
-    >
-      {/* 3D twirl icon + optional NEW badge. Replicates airbnb.com's exact
-          treatment: a 36×36 object-fit:contain box scaled 2× — the small
-          layout box keeps the label tight to the icon while the art renders
-          large (the live computed style is width/height:36px + transform
-          scale(2)). The element overflows its box on purpose. Inline styles
-          because Tailwind v4's dev scan doesn't reliably emit brand-new
-          arbitrary utilities. The badge is a non-scaled sibling, so
-          `insetInlineEnd` keeps it mirrored at the icon's top-trailing corner
-          under RTL without colliding with the label. */}
-      <span className="relative block" style={{ width: 36, height: 36 }}>
-        <video
-          ref={videoRef}
-          poster={tab.poster}
-          muted
-          playsInline
-          preload="none"
-          width={36}
-          height={36}
-          draggable={false}
-          aria-hidden
-          style={{
-            width: 36,
-            height: 36,
-            objectFit: "contain",
-            transform: "scale(2)",
-            transformOrigin: "center",
-          }}
-          className="select-none"
-        >
-          <source src={tab.webm} type="video/webm" />
-        </video>
-
-        {tab.isNew && !wide && (
-          <span
-            style={{
-              position: "absolute",
-              top: -2,
-              insetInlineEnd: -16,
-              zIndex: 20,
-              backgroundColor: "#3b4d6d",
-              color: "#ffffff",
-              fontSize: 8,
-              fontWeight: 700,
-              lineHeight: "10px",
-              letterSpacing: "0.04em",
-              textTransform: "uppercase",
-              padding: "2px 6px",
-              borderRadius: 9999,
-              boxShadow: "0 1px 3px rgba(0,0,0,0.22)",
-              pointerEvents: "none",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {newLabel}
-          </span>
-        )}
-      </span>
-
-      <span
-        style={{ fontSize: 14, lineHeight: "18px" }}
-        className={`relative z-10 whitespace-nowrap font-medium transition-colors duration-200 ${
-          isActive ? "text-[#222222]" : "text-[#6a6a6a] group-hover:text-[#222222]"
-        }`}
-      >
-        {tab.label}
-      </span>
-
-      {/* Sliding active indicator — spans the full tab (icon + label), pinned
-          to the bottom edge. Captured: ~3px tall, #222222, rounded. */}
-      {isActive && (
-        <motion.span
-          layoutId="search-tab-underline"
-          aria-hidden
-          style={wide ? undefined : { height: 3 }}
-          className={wide ? "home-tab-line z-10" : "absolute inset-x-1 bottom-0 z-10 rounded-full bg-[#222222]"}
-          transition={UNDERLINE_SPRING}
-        />
-      )}
-    </button>
-  );
 }
 
-export default function SearchTabs({ className = "", wide = false }: SearchTabsProps) {
+/** From 1440px: icon centre and label start inside each tab, measured on airbnb.com. */
+const INSET: Record<SearchTab, [number, number]> = {
+  all: [18, 44],
+  homes: [23, 57],
+  hotels: [18, 46],
+  experiences: [18, 44],
+  services: [20, 50],
+};
+
+// The line's travel, fitted to Airbnb's frames: 31% at 42ms after it starts, 93% at 175ms, no bounce.
+const LINE_SPRING = { type: "spring" as const, stiffness: 625, damping: 50, mass: 1 };
+
+// The line outlives the page, so it keeps sliding while the next page's header mounts.
+const lineX = motionValue(0);
+const lineWidth = motionValue(0);
+let lineAt: { tab: SearchTab; x: number; width: number } | null = null;
+
+/** The icons pop in once per visit, not on every page. */
+let popped = false;
+
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/** The category tabs: each is a page. A tap moves the line and turns the icon before the page arrives. */
+export default function SearchTabs() {
   const dict = useDictionary();
+  const { locale } = useLocale();
+  const labels = useTabLabels();
+  const active = useActiveTab();
+  const setPending = useSearchHeaderStore((s) => s.setPendingTab);
+  const [pop] = useState(() => !popped);
+  const refs = useRef<Partial<Record<SearchTab, HTMLAnchorElement | null>>>({});
+  const [measured, setMeasured] = useState(false);
 
-  // Labels are dictionary-driven (Airbnb ships product names here); the 3D
-  // icons are the original search-bar arts (poster PNG + twirl webm) fetched
-  // from Airbnb's CDN and served locally.
-  const tabs: TabDef[] = [
-    {
-      id: "homes",
-      label: dict.search?.homes ?? "Homes",
-      poster: cdn.vendor("airbnb", "homes.png"),
-      webm: cdn.vendor("airbnb", "homes.webm"),
-    },
-    {
-      id: "experiences",
-      label: dict.search?.experiences ?? "Experiences",
-      poster: cdn.vendor("airbnb", "experiences.png"),
-      webm: cdn.vendor("airbnb", "experiences.webm"),
-      isNew: true,
-    },
-    {
-      id: "services",
-      label: dict.search?.services ?? "Services",
-      poster: cdn.vendor("airbnb", "services.png"),
-      webm: cdn.vendor("airbnb", "services.webm"),
-      isNew: true,
-    },
-  ];
+  useEffect(() => {
+    popped = true;
+  }, []);
 
-  // Active tab lives in the shared store so BigSearch can react to it
-  // (per-tab placeholders + the Services "Type of service" segment).
-  const active = useSearchHeaderStore((s) => s.activeTab);
-  const setActive = useSearchHeaderStore((s) => s.setActiveTab);
-  const newLabel = dict.search?.newBadge ?? "NEW";
+  useIsoLayoutEffect(() => {
+    const el = refs.current[active];
+    if (!el) return;
+    const measure = () => {
+      const to = { tab: active, x: el.offsetLeft, width: el.offsetWidth };
+      if (!to.width) return; // hidden on phones
+      setMeasured(true);
+      if (lineAt?.tab === to.tab && lineAt.x === to.x && lineAt.width === to.width) return;
+      const slide = lineAt !== null && lineAt.tab !== to.tab && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+      lineAt = to;
+      if (slide) {
+        animate(lineX, to.x, LINE_SPRING);
+        animate(lineWidth, to.width, LINE_SPRING);
+      } else {
+        lineX.jump(to.x);
+        lineWidth.jump(to.width);
+      }
+    };
+    measure();
+    // Fonts and breakpoints change the tab widths.
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    if (el.parentElement) ro.observe(el.parentElement);
+    return () => ro.disconnect();
+  }, [active]);
 
   return (
-    <div
-      // 32px inter-tab gap matches the live header (measured ~33–35px between
-      // tab boxes); set inline because gap-8 is a brand-new utility here and
-      // Tailwind v4's dev scan can silently drop it.
-      style={wide ? undefined : { gap: 32 }}
-      className={`${wide ? "home-tabs" : "flex items-center"} ${className}`}
-      role="tablist"
-      aria-label={dict?.search?.searchCategories ?? "Search categories"}
-    >
-      {tabs.map((tab) => (
-        <TabButton
-          key={tab.id}
-          tab={tab}
-          isActive={tab.id === active}
-          onSelect={() => setActive(tab.id as SearchTab)}
-          newLabel={newLabel}
-          wide={wide}
-        />
+    <nav className="home-tabs" aria-label={dict.search?.searchCategories ?? "Search categories"}>
+      {SEARCH_TABS.map((id, i) => (
+        <Link
+          key={id}
+          ref={(el) => {
+            refs.current[id] = el;
+          }}
+          href={`/${locale}${TAB_PATH[id]}`}
+          aria-current={id === active ? "page" : undefined}
+          onClick={(e) => {
+            // A new browser tab leaves this page as it is.
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && id !== active) setPending(id);
+          }}
+          className="home-tab"
+          data-tab={id}
+          style={{ "--icon-c": `${INSET[id][0]}px`, "--label-x": `${INSET[id][1]}px` } as React.CSSProperties}
+        >
+          <span className={pop ? "home-tab-icon home-tab-pop" : "home-tab-icon"} style={pop ? { animationDelay: `${i * 130}ms` } : undefined}>
+            <TabIcon id={id} active={id === active} size={54} turn />
+          </span>
+          <span className="home-tab-label" style={{ color: id === active ? "#222222" : "#6c6c6c" }}>
+            {labels[id]}
+          </span>
+          {/* Before the first measurement the line belongs to its tab, so the server can draw it. */}
+          {!measured && id === active && <span aria-hidden className="home-tab-line" style={{ insetInline: 0 }} />}
+        </Link>
       ))}
-    </div>
+      {measured && <motion.span aria-hidden className="home-tab-line" style={{ left: 0, x: lineX, width: lineWidth }} />}
+    </nav>
   );
 }

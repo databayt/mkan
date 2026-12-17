@@ -3255,6 +3255,17 @@
       "login": "Injira",
       "all": "Byose",
       "startSearch": "Tangira gushakisha"
+    },
+    "category": {
+      "hotels": "Nta mahoteli ari kuri Mkan kugeza ubu",
+      "experiences": "Nta bikorwa biri kuri Mkan kugeza ubu",
+      "services": "Nta serivisi ziri kuri Mkan kugeza ubu",
+      "hotelsBody": "Ufite hoteli cyangwa inzu yakira abashyitsi? Yishyireho ube uwa mbere abashyitsi babona.",
+      "experiencesBody": "Uyobora ba mukerarugendo, uteka cyangwa wigisha? Shyiraho ibyo ukora ube uwa mbere abashyitsi babona.",
+      "servicesBody": "Usukura, wimura, uteka cyangwa usana? Shyiraho ibyo ukora ube uwa mbere abashyitsi babona.",
+      "list": "Shyiraho ibyawe",
+      "ask": "Bwira Mkan icyo ukeneye",
+      "meanwhile": "Amacumbi wakodesha ubu"
     }
   },
   "search": {
@@ -3395,7 +3406,9 @@
       "few": "Amacumbi {count}",
       "many": "Amacumbi {count}"
     },
-    "anytime": "Igihe cyose"
+    "anytime": "Igihe cyose",
+    "all": "Byose",
+    "hotels": "Amahoteli"
   },
   "filters": {
     "allFilters": "Ayo guhitamo yose",

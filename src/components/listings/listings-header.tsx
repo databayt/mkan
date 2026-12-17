@@ -1,10 +1,10 @@
 "use client";
 import { cdn } from "@/lib/cdn";
 
-import React, { useEffect, useCallback, useState } from "react";
+import React, { useEffect, useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Menu } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { useSession, signOut } from "next-auth/react";
 import { useLocale } from "@/components/internationalization/use-locale";
 import { useDictionary } from "@/components/internationalization/use-dictionary";
@@ -16,7 +16,8 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
-import { motion, AnimatePresence } from "framer-motion";
+import { animate, motion, AnimatePresence, useMotionValue, type MotionStyle } from "framer-motion";
+import { MkanLogo } from "@/components/atom/mkan-logo";
 import BigSearch from "@/components/template/search/big-search";
 import SmallSearch from "@/components/template/search/small-search";
 import SearchTabs from "@/components/template/search/search-tabs";
@@ -103,27 +104,12 @@ const dropdownTranslations = {
   },
 } as const;
 
-// ONE unified morph spring drives every transform in the small↔big transition —
-// the small pill's bloom, the tab row's rise, the big bar's unfold, and the
-// second-row height — so scrolling reads as a SINGLE cohesive gesture instead of
-// two elements crossfading past each other. Softened from the old 320/36 to
-// 280/34 (damping ratio ≈ 1.0, ~0.42s settle): smooth and beautiful, no bounce.
-// Opacity is excluded — springs on opacity produce a luminance wobble the eye
-// reads as flicker.
-const SPRING = {
-  type: "spring" as const,
-  stiffness: 280,
-  damping: 34,
-  mass: 1,
-  restDelta: 0.001,
-} as const;
-
-// Opacity rides a plain tween (iOS standard ease). Asymmetric on purpose: the
-// OUTGOING layer fades fast while the INCOMING layer fades a touch later (small
-// delay at the call sites) so the two never sit together at half-alpha — that
-// overlap is exactly what reads as a muddy crossfade rather than a clean morph.
-const FADE_IN = { duration: 0.22, ease: [0.32, 0.72, 0, 1] as const };
-const FADE_OUT = { duration: 0.14, ease: [0.32, 0.72, 0, 1] as const };
+// The bar's morph, fitted to Airbnb's frames (2026-12-17): three critically damped
+// springs. Going down the width runs ahead and the bottom edge trails; going up they
+// move together. 0 = big bar, 1 = pill; styles/home.css draws everything from them.
+const spring = (w: number, delay = 0) => ({ type: "spring" as const, stiffness: w * w, damping: 2 * w, mass: 1, restDelta: 0.001, restSpeed: 0.01, delay });
+const COLLAPSE = { w: spring(26), y: spring(17), h: spring(17, 0.05) };
+const EXPAND = { w: spring(17), y: spring(17), h: spring(17) };
 
 // Hysteresis band prevents flicker when the user hovers near the threshold.
 // Collapse once we pass COLLAPSE_AT, re-expand only after we come back under EXPAND_AT.
@@ -167,14 +153,6 @@ interface ListingsHeaderProps {
   disableScrollExpand?: boolean;
 }
 
-// Measured on airbnb.com's home (2026-12-17): the bar runs edge to edge with 24px
-// gutters, 48px from 1128px up; it washes from white to #f8f8f8 and closes on a
-// 2px #ebebeb line. Inline because Turbopack can drop brand-new arbitrary utilities.
-const WIDE_BAR_STYLE = {
-  backgroundImage: "linear-gradient(180deg, #ffffff 39.9%, #f8f8f8 100%)",
-  borderBottom: "2px solid #ebebeb",
-} as const;
-
 const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) => {
   // Home and /listings share the wide bar; detail pages keep the contained one.
   const wide = !disableScrollExpand;
@@ -217,25 +195,47 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
   // /listings it tracks the store exactly as before.
   const isExpanded = disableScrollExpand ? isOverlayActive : isExpandedRaw;
 
-  // Guard against dropdowns being clipped by the height-animating wrapper.
-  // During the collapse/expand animation we keep overflow:hidden so the
-  // inner pill doesn't spill out mid-transition; once the row is fully
-  // expanded and settled, we switch to overflow:visible so dropdowns
-  // (location, dates, guests) can extend below the row.
-  const [rowOverflowVisible, setRowOverflowVisible] = useState(isExpanded);
-
-  // When the big search opens from a compact-pill click, the scrim already
-  // covers the page, so we can let the row overflow *immediately* rather than
-  // waiting for the height spring to settle. That lets the segment the user
-  // tapped (its dropdown is anchored top-full) render in lockstep with the
-  // expansion — instead of being clipped for the spring's duration and then
-  // popping in late. Scroll-driven expands (no overlay) keep the
-  // animation-gated clipping below so the bar never spills over bare content.
+  const tw = useMotionValue(isExpanded ? 0 : 1);
+  const ty = useMotionValue(isExpanded ? 0 : 1);
+  const th = useMotionValue(isExpanded ? 0 : 1);
+  // While moving, one shell stands in for both bars (see .hdr-shell).
+  const [moving, setMoving] = useState(false);
+  // Set in the same render as the change: a frame later, neither bar would be on screen.
+  const [shown, setShown] = useState(isExpanded);
+  if (shown !== isExpanded) {
+    setShown(isExpanded);
+    setMoving(true);
+  }
+  const settled = useRef(isExpanded);
   useEffect(() => {
-    if (isOverlayActive) {
-      setRowOverflowVisible(true);
+    if (settled.current === isExpanded) return;
+    settled.current = isExpanded;
+    const to = isExpanded ? 0 : 1;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      [tw, ty, th].forEach((v) => v.set(to));
+      const done = requestAnimationFrame(() => setMoving(false));
+      return () => cancelAnimationFrame(done);
     }
-  }, [isOverlayActive]);
+    const k = isExpanded ? EXPAND : COLLAPSE;
+    const runs = [animate(tw, to, k.w), animate(ty, to, k.y), animate(th, to, k.h)];
+    let live = true;
+    void Promise.all(runs).then(() => live && setMoving(false));
+    return () => {
+      live = false;
+      runs.forEach((r) => r.stop());
+    };
+  }, [isExpanded, tw, ty, th]);
+
+  // The shell lands on the pill's real width, which follows the language and the search.
+  const smallRef = useRef<HTMLDivElement>(null);
+  const [smallWidth, setSmallWidth] = useState(376);
+  useEffect(() => {
+    const el = smallRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSmallWidth(el.offsetWidth || 376));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     // Detail header: no scroll-driven expand/collapse — the pill stays put and
@@ -342,101 +342,34 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
         )}
       </AnimatePresence>
 
-      <header
-        className={`bg-white sticky top-0 z-50 transition-shadow duration-300 ${
-          isOverlayActive ? "shadow-xl" : wide ? "" : "border-b"
-        }`}
-        style={wide ? WIDE_BAR_STYLE : undefined}
+      {/* The box keeps the bar's full height, so the page never jumps while the bar shrinks. */}
+      <div className={wide ? "hdr-box" : "hdr-box hdr-box-compact"}>
+      <motion.header
+        className={`hdr bg-white ${isOverlayActive ? "shadow-xl" : ""}`}
+        data-moving={moving || undefined}
+        data-open={isOverlayActive || undefined}
+        data-rest={moving ? undefined : isExpanded ? "big" : "small"}
+        style={{ "--tw": tw, "--ty": ty, "--th": th, "--sw": `${smallWidth}px` } as unknown as MotionStyle}
       >
         <div className={wide ? "home-gutter" : "max-w-screen-xl mx-auto px-6 md:px-12"}>
-          {/* Top row — Logo, Nav/SmallSearch, User.
-              1440px: h-24 (96px) matches Airbnb's 96px top-row height exactly.
-              768px (md): h-[72px] — text-only tabs don't need the icon height
-              that Airbnb's animated-video tabs occupy; 72px centres the tab
-              bar and small-search comfortably within the compact tablet header. */}
-          <div className={`relative flex items-center ${wide ? "home-bar" : "h-[72px] xl:h-24"}`}>
+          <div className="relative flex items-center hdr-bar">
             {/* Left side - Logo - Fixed Position */}
             <div className="flex items-center w-1/3">
               <Link
                 href="/"
-                className="cursor-pointer hover:text-gray-700"
+                className="cursor-pointer"
+                aria-label={dict?.navigation?.logoAlt ?? "Mkan Logo"}
                 scroll={false}
               >
-                <div className="flex items-center gap-2">
-                  <Image
-                    src="/logo.svg"
-                    alt={dict?.navigation?.logoAlt ?? "Mkan Logo"}
-                    width={28}
-                    height={28}
-                    className={wide ? "size-7" : "size-5"}
-                  />
-                  <div className={wide ? "hidden text-2xl font-bold text-gray-900 lg:block" : "text-xl font-bold text-gray-900"}>
-                    {/* i18n-exempt — brand wordmark */}
-                    Mk<span className="font-light hover:text-gray-700 text-gray-600">an</span>
-                  </div>
-                </div>
+                <MkanLogo nameClassName={wide ? "hidden lg:block" : ""} />
               </Link>
             </div>
 
-            {/* Center slot — both nav and small-search stay mounted and crossfade.
-                Keeping them mounted avoids AnimatePresence remount lag during
-                quick scroll reversals (user scrolls down then back up).
-                Transforms ride SPRING, opacity rides a tween, and the
-                *incoming* element gets a small delay so the two never
-                overlap at half-alpha (which reads as a muddy frame). */}
+            {/* Centre slot: the tabs slide up and fade as the bar shrinks. */}
             <div className="flex-1 flex justify-center items-center relative h-12">
-              <motion.div
-                className="absolute"
-                initial={false}
-                animate={{
-                  opacity: isExpanded ? 1 : 0,
-                  y: isExpanded ? 0 : -6,
-                }}
-                transition={{
-                  y: SPRING,
-                  opacity: isExpanded
-                    ? { ...FADE_IN, delay: 0.05 }
-                    : FADE_OUT,
-                }}
-                style={{
-                  pointerEvents: isExpanded ? "auto" : "none",
-                  willChange: "transform, opacity",
-                }}
-                aria-hidden={!isExpanded}
-              >
-                <SearchTabs wide={wide} />
-              </motion.div>
-
-              {/* Small pill — on EXPAND it blooms: scales just past 1 and lifts a
-                  few px as it fades, so it reads as opening *into* the big bar
-                  rather than shrinking away. On COLLAPSE it settles 1.06→1 while
-                  fading in, condensing out of the bar that's retracting upward.
-                  The pill leads, the bar follows — they meet in the middle. */}
-              <motion.div
-                className="absolute"
-                initial={false}
-                animate={{
-                  opacity: isExpanded ? 0 : 1,
-                  scale: isExpanded ? 1.06 : 1,
-                  y: isExpanded ? -4 : 0,
-                }}
-                transition={{
-                  y: SPRING,
-                  scale: SPRING,
-                  opacity: isExpanded
-                    ? FADE_OUT
-                    : { ...FADE_IN, delay: 0.05 },
-                }}
-                style={{
-                  // Centres the pill in the 96px bar (the tabs sit a little above it).
-                  ...(wide ? { marginTop: 7 } : {}),
-                  pointerEvents: isExpanded ? "none" : "auto",
-                  willChange: "transform, opacity",
-                }}
-                aria-hidden={isExpanded}
-              >
-                <SmallSearch onExpand={handleSmallSearchClick} withIcon={wide} />
-              </motion.div>
+              <div className="hdr-tabs absolute" inert={!isExpanded}>
+                <SearchTabs />
+              </div>
             </div>
 
             {/* Right side - User Controls - Fixed Position */}
@@ -481,7 +414,7 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                 <DropdownMenuTrigger asChild>
                   <button
                     aria-label={dict?.navigation?.mainMenu ?? "Main navigation menu"}
-                    className="w-10 h-10 bg-gray-100 hover:bg-gray-200 rounded-full flex items-center justify-center transition-colors cursor-pointer outline-none"
+                    className="w-10 h-10 bg-[#f2f2f2] hover:bg-[#ebebeb] rounded-full flex items-center justify-center transition-colors cursor-pointer outline-none"
                   >
                     <Menu size={16} className="text-[#222222]" />
                   </button>
@@ -649,57 +582,22 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
           </div>
         </div>
 
-        {/* Second Row — Big Search. Height animates from auto↔0 so content
-            below doesn't jump when the header collapses on scroll. Overflow
-            is only hidden during the animation so dropdowns (positioned
-            top-full inside BigSearch) aren't clipped while open. The
-            transform-origin pins the collapse to the top edge so the row
-            visually retracts *upward* into the top row above it, rather
-            than fading out in place. */}
-        <motion.div
-          initial={false}
-          animate={{ height: isExpanded ? "auto" : 0 }}
-          transition={{ height: SPRING }}
-          style={{
-            overflow: rowOverflowVisible ? "visible" : "hidden",
-            willChange: "height",
-          }}
-          onAnimationStart={() => {
-            // Clip only while scroll-driven (no scrim) so the bar never spills
-            // over bare page content. During a click-expand the scrim covers
-            // the page and overflow stays visible (set in the effect above) so
-            // the requested dropdown can render in lockstep with the expansion.
-            if (!isOverlayActive) setRowOverflowVisible(false);
-          }}
-          onAnimationComplete={() => setRowOverflowVisible(isExpanded)}
-          aria-hidden={!isExpanded}
-        >
-          {/* Inner layer carries the visual morph: on collapse the bar scales
-              down and lifts (transform-origin top center) while fading, so it
-              reads as being drawn up into the small pill above rather than
-              merely clipped. On expand it grows back down out of the pill. */}
-          <motion.div
-            initial={false}
-            animate={{
-              opacity: isExpanded ? 1 : 0,
-              scale: isExpanded ? 1 : 0.96,
-              y: isExpanded ? 0 : -12,
-            }}
-            transition={{
-              scale: SPRING,
-              y: SPRING,
-              opacity: isExpanded ? { ...FADE_IN, delay: 0.04 } : FADE_OUT,
-            }}
-            className={wide ? "w-full home-search-row" : "w-full px-6 md:px-12 pt-2 pb-6"}
-            style={{
-              transformOrigin: "top center",
-              willChange: "transform, opacity",
-            }}
-          >
+        <div className="hdr-spacer" />
+        <div aria-hidden className="hdr-shell">
+          <span className="hdr-shell-cta">
+            <Search className="size-4" strokeWidth={2.5} />
+          </span>
+        </div>
+        <div className="hdr-big" inert={!isExpanded}>
+          <div className="hdr-big-inner">
             <BigSearch onClose={handleOverlayClick} isActive={isExpanded} openTo={initialSegment} />
-          </motion.div>
-        </motion.div>
-      </header>
+          </div>
+        </div>
+        <div ref={smallRef} className="hdr-small" inert={isExpanded}>
+          <SmallSearch onExpand={handleSmallSearchClick} withIcon={wide} />
+        </div>
+      </motion.header>
+      </div>
     </>
   );
 };

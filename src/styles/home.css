@@ -3,8 +3,89 @@
    numbers, and Turbopack's incremental scan cannot drop them. */
 @layer components {
   .home-gutter { padding-inline: 24px; }
-  .home-bar { height: 80px; }
-  .home-search-row { padding: 19px 24px 35px; }
+
+  /* ── Header ─────────────────────────────────────────────────────────────
+     --tw / --ty / --th run 0 → 1 as the big bar becomes the pill (width,
+     position, bottom edge). One shell is drawn from them while it moves. */
+  .hdr-box { --sh: 46px; --bar: 80px; --pt: 19px; --pb: 35px; --row: calc(var(--pt) + 66px + var(--pb)); position: relative; z-index: 50; height: calc(var(--bar) + var(--row) + 2px); pointer-events: none; }
+  .hdr-box-compact { --sh: 48px; --bar: 72px; --pt: 6px; --pb: 32px; height: calc(var(--bar) + 2px); }
+  .hdr {
+    --big: min(850px, calc(100% - 48px));
+    --mid-big: calc(var(--bar) + var(--pt) + 33px);
+    --mid: calc(var(--mid-big) + (var(--bar) / 2 - var(--mid-big)) * var(--ty));
+    position: relative;
+    pointer-events: auto;
+    background-image: linear-gradient(180deg, #ffffff 39.9%, #f8f8f8 100%);
+    border-bottom: 2px solid #ebebeb;
+    transition: box-shadow 0.3s;
+  }
+  .hdr-bar { height: var(--bar); }
+  .hdr-spacer { height: calc(var(--row) * (1 - var(--th))); }
+  .hdr-tabs { transform: translateY(calc(var(--ty) * -76px)); opacity: clamp(0, calc((1 - var(--ty)) * 1.9), 1); }
+  .hdr-shell {
+    position: absolute;
+    left: 50%;
+    top: var(--mid);
+    width: calc(var(--big) + (var(--sw) - var(--big)) * var(--tw));
+    height: calc(66px + (var(--sh) - 66px) * var(--tw));
+    transform: translate(-50%, -50%);
+    border: 1px solid #dddddd;
+    border-radius: 100px;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.02), 0 8px 24px 0 rgb(0 0 0 / 0.1);
+    visibility: hidden;
+    pointer-events: none;
+  }
+  .hdr-shell-cta {
+    position: absolute;
+    inset-inline-end: calc(8px - 1px * var(--tw));
+    top: 50%;
+    display: grid;
+    place-items: center;
+    width: calc(48px - 16px * var(--tw));
+    height: calc(48px - 16px * var(--tw));
+    transform: translateY(-50%);
+    border-radius: 100px;
+    background: #da1249;
+    color: #ffffff;
+  }
+  .hdr-big { position: absolute; inset-inline: 0; top: calc(var(--bar) + var(--pt)); padding-inline: 24px; pointer-events: none; }
+  .hdr-big-inner {
+    max-width: 850px;
+    margin-inline: auto;
+    transform: translateY(calc((var(--bar) / 2 - var(--mid-big)) * var(--ty))) scale(calc(1 - 0.55 * var(--tw)));
+    transform-origin: 50% 33px;
+    opacity: clamp(0, calc(1.25 - var(--tw) * 5), 1);
+    pointer-events: auto;
+  }
+  .hdr-small {
+    display: flex;
+    position: absolute;
+    left: 50%;
+    top: var(--mid);
+    transform: translate(-50%, -50%);
+    opacity: clamp(0, calc((var(--tw) - 0.94) * 20), 1);
+  }
+  /* At rest nothing carries a transform, so menus and text stay crisp. */
+  .hdr[data-rest="big"] .hdr-small, .hdr[data-rest="small"] .hdr-big, .hdr[data-rest="small"] .hdr-tabs { visibility: hidden; }
+  .hdr[data-rest="big"] .hdr-big-inner { transform: none; }
+  .hdr[data-moving] .hdr-shell { visibility: visible; }
+  .hdr[data-moving][data-open] .hdr-shell { background: #ebebeb; }
+  .hdr[data-moving] .search-pill, .hdr[data-moving] .search-pill-small { background: transparent !important; border-color: transparent !important; box-shadow: none !important; transition: none; }
+  .hdr[data-moving] .search-cta { visibility: hidden; transition: none; }
+
+  .search-small { height: 46px; }
+  .search-small-icon { margin-inline-end: -18.5px; }
+  .search-small-seg { padding-inline: 12.3px; }
+  .search-cta-open { width: 100px !important; padding-inline: 12px !important; gap: 5px; background: linear-gradient(90deg, #da1249, #d70466); }
+
+  /* Category icons: 30 frames in a strip (scripts/icons). */
+  .tab-icon { display: block; background-size: 100% 100%; background-repeat: no-repeat; }
+  .tab-icon-strip { background-size: 3000% 100%; }
+  .tab-icon-turn { animation: tab-turn 1s steps(29) both; }
+  @keyframes tab-turn { from { background-position: 0 0; } to { background-position: 100% 0; } }
+  .home-tab-pop { animation: tab-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+  @keyframes tab-pop { from { scale: 0; } to { scale: 1; } }
 
   /* Search pills. Classes because Tailwind reads `shadow-[rgba(…)_0px…]` (colour
      first) as a shadow COLOUR and draws nothing. */
@@ -26,23 +107,11 @@
     grid-auto-columns: 98px;
     justify-items: center;
   }
-  .home-tab {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-between;
-    min-width: 40px;
-    height: 60px;
-  }
-  .home-tab-line {
-    position: absolute;
-    bottom: -9px;
-    inset-inline: 0;
-    height: 3px;
-    border-radius: 1.5px;
-    background: #222222;
-  }
+  .home-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 40px; height: 60px; border-radius: 8px; }
+  .home-tab-icon { position: absolute; top: -9px; left: calc(50% - 27px); }
+  [dir="ltr"] .home-tab-label { letter-spacing: -0.01em; }
+  .home-tab-label { font-size: 14px; line-height: 18px; font-weight: 500; white-space: nowrap; transition: color 0.2s; }
+  .home-tab-line { position: absolute; bottom: -9px; height: 3px; border-radius: 1.5px; background: #222222; }
 
   /* Rows of homes: native scroll + snap, whole cards per screen, 12px gaps. */
   .home-row {
@@ -126,11 +195,13 @@
     .home-gutter { padding-inline: max(48px, calc((100% - 1824px) / 2)); }
     /* The rows stop growing at 1344px until the screen reaches 1920px. */
     .home-rows { padding-top: 52px; padding-inline: max(48px, calc((100% - 1344px) / 2)); }
-    .home-bar { height: 96px; }
-    .home-search-row { padding-top: 6px; padding-bottom: 32px; }
+    .hdr-box { --bar: 96px; --pt: 6px; --pb: 32px; }
+    .search-small-seg { padding-inline: 15.5px; }
     .home-row { --cols: 7; }
     .home-tabs { display: flex; top: 0; gap: 35px; }
-    .home-tab { flex-direction: row; min-width: 0; height: 36px; gap: 16px; padding-inline-start: 5px; }
+    .home-tab[data-tab="all"] { padding-inline-end: 5px; }
+    .home-tab { flex-direction: row; justify-content: flex-start; min-width: 0; height: 36px; padding-inline-start: var(--label-x); }
+    .home-tab-icon { left: auto; inset-inline-start: calc(var(--icon-c) - 27px); }
     .home-tab-line { bottom: -11px; }
   }
   @media (min-width: 1920px) {
@@ -140,6 +211,9 @@
 
 /* Unlayered, so it wins over the utilities on the bubble itself: the phone's
    fixed bottom bar must not cover the page's end or the chat launcher. */
+@media (prefers-reduced-motion: reduce) {
+  .tab-icon-turn, .home-tab-pop { animation-duration: 1ms; animation-delay: 0ms !important; }
+}
 @media (max-width: 767.98px) {
   body:has([data-home-nav]) { padding-bottom: calc(65px + env(safe-area-inset-bottom)); }
   body:has([data-home-nav]) [data-agent-bubble] { bottom: calc(81px + env(safe-area-inset-bottom)); }

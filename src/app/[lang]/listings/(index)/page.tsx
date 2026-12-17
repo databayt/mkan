@@ -234,7 +234,7 @@ export default async function ListingsPage({ searchParams, params: pageParams }:
       </div>
 
       {/* Mobile Header - Hidden on desktop */}
-      <MobileListingsHeader />
+      <MobileListingsHeader variant="home" />
 
       <div className="home-gutter py-8">
         {/* Search Summary */}
