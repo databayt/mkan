@@ -1,0 +1,129 @@
+/* Home page + wide header geometry, measured on airbnb.com (2026-12-17) at
+   390–1920px. Plain classes, not arbitrary Tailwind utilities: one table of
+   numbers, and Turbopack's incremental scan cannot drop them. */
+@layer components {
+  .home-gutter { padding-inline: 24px; }
+  .home-bar { height: 80px; }
+  .home-search-row { padding: 19px 24px 35px; }
+
+  /* Search pills. Classes because Tailwind reads `shadow-[rgba(…)_0px…]` (colour
+     first) as a shadow COLOUR and draws nothing. */
+  .search-pill { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.02), 0 8px 24px 0 rgb(0 0 0 / 0.1); }
+  .search-pill-hover:hover { box-shadow: 0 0 0 1px rgb(0 0 0 / 0.02), 0 8px 24px 0 rgb(0 0 0 / 0.18); }
+  .search-pill-small { box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.05); }
+  .search-pill-small:hover { box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 4px 12px rgb(0 0 0 / 0.14); }
+
+  /* Category tabs: icon over label, then side by side from 1440px. */
+  .home-tabs { display: flex; }
+  .home-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    width: 98px;
+    height: 60px;
+  }
+  .home-tab-line {
+    position: absolute;
+    bottom: -9px;
+    inset-inline: 24px;
+    height: 3px;
+    border-radius: 1.5px;
+    background: #222222;
+  }
+
+  /* Rows of homes: native scroll + snap, whole cards per screen, 12px gaps. */
+  .home-row {
+    --cols: 2;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: calc((100% - (var(--cols) - 1) * 12px) / var(--cols));
+    gap: 12px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    /* Bleed into the gutter so the next card peeks, as on a phone. */
+    margin-inline: -24px;
+    padding-inline: 24px;
+    scroll-padding-inline: 24px;
+    /* Room for the card shadow, taken back so nothing moves. */
+    padding-bottom: 24px;
+    margin-bottom: -24px;
+  }
+  .home-row::-webkit-scrollbar { display: none; }
+  .home-row > * { scroll-snap-align: start; }
+  .home-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-top: 10px;
+    padding-bottom: 48px;
+  }
+  .home-row-title {
+    font-size: 18px;
+    line-height: 24px;
+    font-weight: 600;
+    letter-spacing: -0.18px;
+    color: #222222;
+  }
+  /* Clipped one-line text: Arabic hangs its dots (ي) below a tight line box. */
+  .home-clip { padding-bottom: 5px; margin-bottom: -5px; }
+  .home-card-photo {
+    position: relative;
+    aspect-ratio: 1 / 0.95;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #dddddd;
+  }
+  .home-places {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px 8px;
+  }
+  .home-footer { padding-top: 24px; padding-bottom: 48px; }
+  .home-footer-cols { display: grid; gap: 24px 16px; }
+  .home-footer-cols > * + * { border-top: 1px solid #dddddd; padding-top: 24px; }
+
+  /* Letter-spacing breaks the joins between Arabic letters. */
+  [dir="rtl"] .home-row-title { letter-spacing: 0; }
+
+  @media (max-width: 767.98px) {
+    .home-card-photo {
+      box-shadow: 0 0 0 1px rgb(0 0 0 / 0.02), 0 8px 24px 0 rgb(0 0 0 / 0.1);
+    }
+  }
+  @media (min-width: 768px) {
+    .home-row { --cols: 4; margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
+    .home-rows { gap: 40px; padding-top: 52px; }
+    .home-row-title { font-size: 20px; }
+    .home-footer { padding-top: 48px; }
+    .home-footer-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .home-footer-cols > * + * { border-top: 0; padding-top: 0; }
+  }
+  @media (min-width: 950px) {
+    .home-gutter { padding-inline: 32px; }
+    .home-row { --cols: 5; }
+    .home-places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1128px) {
+    .home-row { --cols: 6; }
+    .home-places { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1440px) {
+    .home-gutter { padding-inline: 48px; }
+    .home-bar { height: 96px; }
+    .home-search-row { padding-top: 6px; padding-bottom: 32px; }
+    .home-row { --cols: 7; }
+    .home-tabs { gap: 35px; }
+    .home-tab { flex-direction: row; width: auto; height: 36px; gap: 16px; padding-inline-start: 5px; }
+    .home-tab-line { bottom: -11px; inset-inline: 0; }
+  }
+}
+
+/* Unlayered, so it wins over the utilities on the bubble itself: the phone's
+   fixed bottom bar must not cover the page's end or the chat launcher. */
+@media (max-width: 767.98px) {
+  body:has([data-home-nav]) { padding-bottom: calc(65px + env(safe-area-inset-bottom)); }
+  body:has([data-home-nav]) [data-agent-bubble] { bottom: calc(81px + env(safe-area-inset-bottom)); }
+}

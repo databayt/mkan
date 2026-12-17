@@ -8,6 +8,8 @@ import { cdn } from "@/lib/cdn";
 
 interface SearchTabsProps {
   className?: string;
+  /** Airbnb's current tab geometry (styles/home.css): stacked, then side by side from 1440px. */
+  wide?: boolean;
 }
 
 interface TabDef {
@@ -47,11 +49,13 @@ function TabButton({
   isActive,
   onSelect,
   newLabel,
+  wide,
 }: {
   tab: TabDef;
   isActive: boolean;
   onSelect: () => void;
   newLabel: string;
+  wide: boolean;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
@@ -82,8 +86,10 @@ function TabButton({
       onMouseEnter={playTwirl}
       // Extra bottom padding clears the active underline below the icon, which
       // renders ~2× its 36px layout box (scale(2), see below) and overflows it.
-      style={{ paddingBottom: 22 }}
-      className="group relative flex items-center gap-2 rounded-full px-1 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-gray-300"
+      style={wide ? undefined : { paddingBottom: 22 }}
+      className={`group outline-none focus-visible:ring-2 focus-visible:ring-gray-300 ${
+        wide ? "home-tab rounded-lg" : "relative flex items-center gap-2 rounded-full px-1 pt-1"
+      }`}
     >
       {/* 3D twirl icon + optional NEW badge. Replicates airbnb.com's exact
           treatment: a 36×36 object-fit:contain box scaled 2× — the small
@@ -117,7 +123,7 @@ function TabButton({
           <source src={tab.webm} type="video/webm" />
         </video>
 
-        {tab.isNew && (
+        {tab.isNew && !wide && (
           <span
             style={{
               position: "absolute",
@@ -158,8 +164,8 @@ function TabButton({
         <motion.span
           layoutId="search-tab-underline"
           aria-hidden
-          style={{ height: 3 }}
-          className="absolute inset-x-1 bottom-0 z-10 rounded-full bg-[#222222]"
+          style={wide ? undefined : { height: 3 }}
+          className={wide ? "home-tab-line z-10" : "absolute inset-x-1 bottom-0 z-10 rounded-full bg-[#222222]"}
           transition={UNDERLINE_SPRING}
         />
       )}
@@ -167,7 +173,7 @@ function TabButton({
   );
 }
 
-export default function SearchTabs({ className = "" }: SearchTabsProps) {
+export default function SearchTabs({ className = "", wide = false }: SearchTabsProps) {
   const dict = useDictionary();
 
   // Labels are dictionary-driven (Airbnb ships product names here); the 3D
@@ -207,8 +213,8 @@ export default function SearchTabs({ className = "" }: SearchTabsProps) {
       // 32px inter-tab gap matches the live header (measured ~33–35px between
       // tab boxes); set inline because gap-8 is a brand-new utility here and
       // Tailwind v4's dev scan can silently drop it.
-      style={{ gap: 32 }}
-      className={`flex items-center ${className}`}
+      style={wide ? undefined : { gap: 32 }}
+      className={`${wide ? "home-tabs" : "flex items-center"} ${className}`}
       role="tablist"
       aria-label={dict?.search?.searchCategories ?? "Search categories"}
     >
@@ -219,6 +225,7 @@ export default function SearchTabs({ className = "" }: SearchTabsProps) {
           isActive={tab.id === active}
           onSelect={() => setActive(tab.id as SearchTab)}
           newLabel={newLabel}
+          wide={wide}
         />
       ))}
     </div>

@@ -1,8 +1,11 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { BedDouble, Building2, Home, House, Search, Warehouse } from "lucide-react";
 import { motion, AnimatePresence, LayoutGroup } from "framer-motion";
 import { useLocale } from "@/components/internationalization/use-locale";
+import { useDictionary } from "@/components/internationalization/use-dictionary";
 import SmallSearch from "@/components/template/search/small-search";
 import VerticalSearch from "@/components/template/search/vertical-search";
 
@@ -40,7 +43,64 @@ const SPRING = {
   mass: 1,
 } as const;
 
-const MobileListingsHeader = () => {
+// Chip faces measured on airbnb.com's phone home (2026-12-17): the selected one is pressed in.
+const CHIP_ON = {
+  backgroundImage: "linear-gradient(163deg, #ffffff 17%, #f7f7f7 82.5%)",
+  boxShadow:
+    "0 1px 0.5px #fff, 0 -0.5px 1px rgb(0 0 0 / 0.15), 0 -1.2px 0.5px 1px rgb(0 0 0 / 0.05), 0 8px 16px rgb(0 0 0 / 0.05), inset -0.2px -1px 1px #fff, inset 0.5px 0.7px 2.5px rgb(0 0 0 / 0.2), inset -1px -3px 8px rgb(0 0 0 / 0.05), inset 0.5px 2px 4px rgb(0 0 0 / 0.1), inset 1px 6px 6px 2px rgb(0 0 0 / 0.1)",
+} as const;
+const CHIP_OFF = {
+  backgroundImage: "linear-gradient(175deg, #f2f2f2 8.3%, #ffffff 53.1%)",
+  boxShadow:
+    "0 3px 2.5px rgb(0 0 0 / 0.1), 0 1px 1px rgb(0 0 0 / 0.15), 0 0.8px 0.4px rgb(0 0 0 / 0.15), inset 0 1px 1.5px #fff, inset 0 10px 15px rgb(0 0 0 / 0.02), inset 0 -1.5px 0.8px rgb(255 255 255 / 0.6), inset 0 -1.5px 0.75px rgb(0 0 0 / 0.3)",
+} as const;
+
+/** The home page's phone header: one wide search button, then the kinds of home. Both stay on screen. */
+function HomeBar({ onOpen }: { onOpen: () => void }) {
+  const { locale } = useLocale();
+  const dict = useDictionary();
+  const t = dict.home?.nav;
+  const types = dict.rental?.property?.types as Record<string, string> | undefined;
+  const chips = [
+    { key: "", label: t?.all ?? "All", Icon: Home },
+    { key: "Apartment", label: types?.Apartment ?? "Apartment", Icon: Building2 },
+    { key: "Villa", label: types?.Villa ?? "Villa", Icon: House },
+    { key: "Rooms", label: types?.Rooms ?? "Rooms", Icon: BedDouble },
+    { key: "Townhouse", label: types?.Townhouse ?? "Townhouse", Icon: Warehouse },
+  ];
+  return (
+    <header className="sticky top-0 z-50 border-b border-[#f2f2f2] bg-white md:hidden" style={{ height: 136 }}>
+      <div className="px-6 pt-3">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex w-full items-center justify-center gap-2 rounded-full border border-[#dddddd] bg-white text-[#222222]"
+          style={{ height: 56, fontSize: 14, lineHeight: "18px", fontWeight: 500, boxShadow: "0 6px 20px rgb(0 0 0 / 0.1)" }}
+        >
+          <Search aria-hidden className="size-3.5" strokeWidth={2.75} />
+          {t?.startSearch ?? "Start your search"}
+        </button>
+      </div>
+      <nav className="no-scrollbar flex gap-2 overflow-x-auto px-6 pb-3 pt-4">
+        {chips.map(({ key, label, Icon }) => (
+          <Link
+            key={key}
+            href={key ? `/${locale}/listings?propertyType=${key}` : `/${locale}`}
+            prefetch={false}
+            aria-current={key ? undefined : "page"}
+            className="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[40px] border border-white px-3 text-[#222222]"
+            style={{ height: 40, fontSize: 14, lineHeight: "18px", ...(key ? CHIP_OFF : { ...CHIP_ON, transform: "translateY(2px)" }) }}
+          >
+            <Icon aria-hidden className="size-5" strokeWidth={1.75} />
+            {label}
+          </Link>
+        ))}
+      </nav>
+    </header>
+  );
+}
+
+const MobileListingsHeader = ({ variant = "listings" }: { variant?: "listings" | "home" }) => {
   const { locale } = useLocale();
   const isAr = locale === "ar";
 
@@ -73,6 +133,7 @@ const MobileListingsHeader = () => {
   return (
     <LayoutGroup>
       {/* ── Collapsed bar — same SmallSearch pill as /search, centered ──── */}
+      {variant === "home" ? <HomeBar onOpen={openSheet} /> : (
       <header className="bg-white border-b border-gray-200 sticky top-0 z-50 md:hidden">
         <div className="px-4">
           <div
@@ -83,6 +144,7 @@ const MobileListingsHeader = () => {
           </div>
         </div>
       </header>
+      )}
 
       {/* ── Sheet — the command expands top-down into one continuous panel ── */}
       <AnimatePresence>

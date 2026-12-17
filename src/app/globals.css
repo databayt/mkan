@@ -4,6 +4,7 @@
 /* Custom styles imports */
 @import "../styles/typography.css";
 @import "../styles/container.css";
+@import "../styles/home.css";
 @import "../styles/scrollbar.css";
 @import "../styles/animation-box.css";
 @import "../styles/border-animation.css";

@@ -236,7 +236,7 @@ export default async function ListingsPage({ searchParams, params: pageParams }:
       {/* Mobile Header - Hidden on desktop */}
       <MobileListingsHeader />
 
-      <div className="layout-container py-8">
+      <div className="home-gutter py-8">
         {/* Search Summary */}
         {searchSummary.length > 0 && (
           <div className="mb-6">

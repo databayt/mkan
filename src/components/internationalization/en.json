@@ -3067,7 +3067,12 @@
     "accessibility": "Accessibility",
     "mkanYourHome": "Mkan your home",
     "englishUS": "English",
-    "currencyUSD": "SDG"
+    "currencyUSD": "SDG",
+    "becomeHost": "Become a host",
+    "coHosts": "Find a co-host",
+    "referHost": "Refer a host",
+    "todayHomes": "Today on Mkan",
+    "find": "Tell Mkan what you need"
   },
   "hero": {
     "title": "Start your journey to finding the perfect place to call home",
@@ -3232,6 +3237,24 @@
       "body": "Now you'll see one price for your trip, all fees included.",
       "gotIt": "Got it",
       "close": "Close"
+    },
+    "places": {
+      "title": "Find a home by neighbourhood",
+      "popular": "Popular",
+      "homesIn": "Homes in {place}",
+      "count": "{n} homes",
+      "showMore": "Show more",
+      "previous": "Previous homes",
+      "next": "More homes"
+    },
+    "nav": {
+      "label": "Main",
+      "explore": "Explore",
+      "wishlists": "Wishlists",
+      "profile": "Profile",
+      "login": "Log in",
+      "all": "All",
+      "startSearch": "Start your search"
     }
   },
   "search": {
@@ -3371,7 +3394,8 @@
       "two": "2 homes",
       "few": "{count} homes",
       "many": "{count} homes"
-    }
+    },
+    "anytime": "Anytime"
   },
   "filters": {
     "allFilters": "All Filters",

@@ -132,7 +132,7 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 1024);
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
     checkMobile();
     window.addEventListener("resize", checkMobile);
     return () => window.removeEventListener("resize", checkMobile);
@@ -608,14 +608,14 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
         style={{ height: isMobile ? 56 : 66 }}
         className={`flex items-center rounded-full border transition-all duration-200 ${
           activeButton
-            ? "bg-[#EBEBEB] border-[#DDDDDD] shadow-[rgba(0,0,0,0.02)_0px_0px_0px_1px,rgba(0,0,0,0.1)_0px_8px_24px_0px]"
-            : "bg-white border-[#DDDDDD] shadow-[rgba(0,0,0,0.02)_0px_0px_0px_1px,rgba(0,0,0,0.1)_0px_8px_24px_0px] hover:shadow-[rgba(0,0,0,0.02)_0px_0px_0px_1px,rgba(0,0,0,0.18)_0px_8px_24px_0px]"
+            ? "bg-[#EBEBEB] border-[#DDDDDD] search-pill"
+            : "search-pill search-pill-hover bg-white border-[#DDDDDD]"
         }`}
       >
         {/* Where Button */}
         {activeButton === "location" ? (
           <div
-            className={`flex-1 min-w-0 ps-8 pe-8 text-start cursor-default transition-all duration-200 ${isMobile ? "py-3" : "py-4"} ${getButtonStyling("location")}`}
+            className={`flex-1 min-w-0 ps-[31px] pe-8 text-start cursor-default transition-all duration-200 ${isMobile ? "py-3" : "py-4"} ${getButtonStyling("location")}`}
             onMouseEnter={() => setHoveredButton("location")}
             onMouseLeave={() => setHoveredButton(null)}
           >
@@ -641,7 +641,7 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
         ) : (
           <button
             type="button"
-            className={`flex-1 min-w-0 ps-8 pe-8 text-start transition-all duration-200 ${isMobile ? "py-3" : "py-4"} ${getButtonStyling("location")}`}
+            className={`flex-1 min-w-0 ps-[31px] pe-8 text-start transition-all duration-200 ${isMobile ? "py-3" : "py-4"} ${getButtonStyling("location")}`}
             onMouseEnter={() => setHoveredButton("location")}
             onMouseLeave={() => setHoveredButton(null)}
             onClick={() => handleButtonClick("location")}
@@ -664,7 +664,8 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
 
         {/* When Button (combined dates) */}
         <button
-          className={`flex-1 min-w-0 px-6 transition-all duration-200 ${isMobile ? "py-3" : "py-4"} ${getButtonStyling("dates")}`}
+          style={{ flexGrow: 1.029, paddingInline: 26 }}
+          className={`flex-1 min-w-0 transition-all duration-200 ${isMobile ? "py-3" : "py-4"} ${getButtonStyling("dates")}`}
           onMouseEnter={() => setHoveredButton("dates")}
           onMouseLeave={() => setHoveredButton(null)}
           onClick={() => handleButtonClick("dates")}
@@ -690,14 +691,15 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
             label/value are tab-driven (Who/guests, or "Type of service" on the
             Services tab). */}
         <div
-          className={`flex-[1.15] min-w-0 flex items-center ${getButtonStyling("guests")}`}
+          className={`flex-1 min-w-0 flex items-center ${getButtonStyling("guests")}`}
           onMouseEnter={() => setHoveredButton("guests")}
           onMouseLeave={() => setHoveredButton(null)}
         >
           {activeButton === "guests" && <ActivePill />}
           {/* Guests / service button */}
           <div
-            className={`flex-1 px-6 text-start transition-all duration-200 ${isMobile ? "py-3" : "py-4"}`}
+            style={{ paddingInlineStart: 26 }}
+            className={`min-w-0 flex-1 pe-2 text-start transition-all duration-200 ${isMobile ? "py-3" : "py-4"}`}
             onClick={() => handleButtonClick("guests")}
           >
             <div style={{ fontSize: 12, fontWeight: 500, lineHeight: '16px', color: '#222222', marginBottom: 2 }} className="whitespace-nowrap">
@@ -709,12 +711,12 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
           {/* Search Button. 48×48px circle; expands with label when a segment
               is active. Airbnb fill #FF385C, hover #E31C5F (their "Rausch"
               red, matching the app's menu-pages/auth CTAs). */}
-          <div className="pe-2.5">
+          <div className="pe-2">
             <Button
               onClick={handleSearch}
               size="icon"
               style={{ height: isMobile ? 40 : 48 }}
-              className={`rounded-full bg-[#FF385C] hover:bg-[#E31C5F] text-white transition-[width,padding] duration-300 ${
+              className={`rounded-full bg-[#DA1249] hover:bg-[#C20F40] text-white transition-[width,padding] duration-300 ${
                 activeButton ? "w-28 px-4" : isMobile ? "w-10" : "w-12"
               }`}
             >

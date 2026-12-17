@@ -26,7 +26,7 @@ export async function TodayStrip({ lang, d }: { lang: string; d: Dictionary }) {
   const homes = (latest?.homes ?? []).filter((h) => h.videoPosterUrl ?? h.photo).slice(0, MAX_POSTERS);
   const whatsapp = continueOnWhatsApp(null, `${t?.generalMessage ?? "Hi Mkan, I'm looking for a home in Kigali."} ${TODAY_MARK}`);
   return (
-    <section className="layout-container pt-6" aria-label={t?.stripTitle ?? "Today on Mkan"}>
+    <section aria-label={t?.stripTitle ?? "Today on Mkan"}>
       <div className="flex flex-col gap-2 sm:flex-row">
         <Link href={`/${lang}/find`} prefetch={false} className="flex flex-1 items-center justify-center rounded-full bg-foreground py-3 text-[15px] font-medium text-background">
           {t?.ctaFind ?? "Tell Mkan what you need"}

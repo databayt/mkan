@@ -167,7 +167,17 @@ interface ListingsHeaderProps {
   disableScrollExpand?: boolean;
 }
 
+// Measured on airbnb.com's home (2026-12-17): the bar runs edge to edge with 24px
+// gutters, 48px from 1128px up; it washes from white to #f8f8f8 and closes on a
+// 2px #ebebeb line. Inline because Turbopack can drop brand-new arbitrary utilities.
+const WIDE_BAR_STYLE = {
+  backgroundImage: "linear-gradient(180deg, #ffffff 39.9%, #f8f8f8 100%)",
+  borderBottom: "2px solid #ebebeb",
+} as const;
+
 const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) => {
+  // Home and /listings share the wide bar; detail pages keep the contained one.
+  const wide = !disableScrollExpand;
   const { data: session, status } = useSession();
   const { locale } = useLocale();
   const dict = useDictionary();
@@ -334,16 +344,17 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
 
       <header
         className={`bg-white sticky top-0 z-50 transition-shadow duration-300 ${
-          isOverlayActive ? "shadow-xl" : "border-b"
+          isOverlayActive ? "shadow-xl" : wide ? "" : "border-b"
         }`}
+        style={wide ? WIDE_BAR_STYLE : undefined}
       >
-        <div className="max-w-screen-xl mx-auto px-6 md:px-12">
+        <div className={wide ? "home-gutter" : "max-w-screen-xl mx-auto px-6 md:px-12"}>
           {/* Top row — Logo, Nav/SmallSearch, User.
               1440px: h-24 (96px) matches Airbnb's 96px top-row height exactly.
               768px (md): h-[72px] — text-only tabs don't need the icon height
               that Airbnb's animated-video tabs occupy; 72px centres the tab
               bar and small-search comfortably within the compact tablet header. */}
-          <div className="relative flex items-center h-[72px] xl:h-24">
+          <div className={`relative flex items-center ${wide ? "home-bar" : "h-[72px] xl:h-24"}`}>
             {/* Left side - Logo - Fixed Position */}
             <div className="flex items-center w-1/3">
               <Link
@@ -355,11 +366,11 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                   <Image
                     src="/logo.svg"
                     alt={dict?.navigation?.logoAlt ?? "Mkan Logo"}
-                    width={20}
-                    height={20}
-                    className="w-5 h-5"
+                    width={28}
+                    height={28}
+                    className={wide ? "size-7" : "size-5"}
                   />
-                  <div className="text-xl font-bold text-gray-900">
+                  <div className={wide ? "hidden text-2xl font-bold text-gray-900 lg:block" : "text-xl font-bold text-gray-900"}>
                     {/* i18n-exempt — brand wordmark */}
                     Mk<span className="font-light hover:text-gray-700 text-gray-600">an</span>
                   </div>
@@ -393,7 +404,7 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                 }}
                 aria-hidden={!isExpanded}
               >
-                <SearchTabs />
+                <SearchTabs wide={wide} />
               </motion.div>
 
               {/* Small pill — on EXPAND it blooms: scales just past 1 and lifts a
@@ -417,12 +428,14 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                     : { ...FADE_IN, delay: 0.05 },
                 }}
                 style={{
+                  // Centres the pill in the 96px bar (the tabs sit a little above it).
+                  ...(wide ? { marginTop: 7 } : {}),
                   pointerEvents: isExpanded ? "none" : "auto",
                   willChange: "transform, opacity",
                 }}
                 aria-hidden={isExpanded}
               >
-                <SmallSearch onExpand={handleSmallSearchClick} />
+                <SmallSearch onExpand={handleSmallSearchClick} withIcon={wide} />
               </motion.div>
             </div>
 
@@ -433,7 +446,11 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
               <Link
                 href={isAuthed ? `/${locale}/hosting` : `/${locale}/host`}
                 data-agent-panel-hide
-                className="text-sm font-semibold text-gray-800 hover:bg-gray-100/50 px-4 py-2.5 rounded-full transition-colors hidden sm:inline-block whitespace-nowrap"
+                className={`rounded-full text-sm transition-colors whitespace-nowrap ${
+                  wide
+                    ? "hidden px-3 py-[11px] font-medium leading-[18px] text-[#222222] hover:bg-[#f7f7f7] lg:inline-block"
+                    : "hidden px-4 py-2.5 font-semibold text-gray-800 hover:bg-gray-100/50 sm:inline-block"
+                }`}
               >
                 {isAuthed ? labels.switchToHosting : labels.becomeHost}
               </Link>
@@ -673,11 +690,11 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
               y: SPRING,
               opacity: isExpanded ? { ...FADE_IN, delay: 0.04 } : FADE_OUT,
             }}
+            className={wide ? "w-full home-search-row" : "w-full px-6 md:px-12 pt-2 pb-6"}
             style={{
               transformOrigin: "top center",
               willChange: "transform, opacity",
             }}
-            className="w-full px-6 md:px-12 pt-2 pb-6"
           >
             <BigSearch onClose={handleOverlayClick} isActive={isExpanded} openTo={initialSegment} />
           </motion.div>

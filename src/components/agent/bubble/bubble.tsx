@@ -63,7 +63,7 @@ export function AgentBubble() {
     return () => window.removeEventListener("open-agent", show);
   }, []);
 
-  const path = pathname.replace(/^\/(en|ar|rw)(?=\/|$)/, "") || "/";
+  const path = pathname.replace(/^\/(en|ar|rw|fr)(?=\/|$)/, "") || "/";
   const visible = path === "/" || SHOW_ON.test(path);
   // Stable, so the open panel does not re-bind its Escape listener on every render here.
   const close = useCallback(() => setOpen(false), []);
@@ -92,6 +92,7 @@ export function AgentBubble() {
       {mounted && <AgentPanel open={open} onClose={close} onWaiting={setWaiting} />}
       <button
         type="button"
+        data-agent-bubble
         onPointerDown={() => void loadPanel()}
         onClick={() => {
           setMounted(true);

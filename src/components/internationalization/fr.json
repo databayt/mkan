@@ -3067,7 +3067,12 @@
     "accessibility": "Accessibilité",
     "mkanYourHome": "Mkan, chez vous",
     "englishUS": "Français",
-    "currencyUSD": "SDG"
+    "currencyUSD": "SDG",
+    "becomeHost": "Devenir hôte",
+    "coHosts": "Trouver un co-hôte",
+    "referHost": "Recommander un hôte",
+    "todayHomes": "Aujourd'hui sur Mkan",
+    "find": "Dites à Mkan ce qu'il vous faut"
   },
   "hero": {
     "title": "Commencez à chercher le logement idéal où vous sentir chez vous",
@@ -3232,6 +3237,24 @@
       "body": "Vous verrez désormais un seul prix pour votre séjour, tous frais inclus.",
       "gotIt": "Compris",
       "close": "Fermer"
+    },
+    "places": {
+      "title": "Trouver un logement par quartier",
+      "popular": "Populaires",
+      "homesIn": "Logements à {place}",
+      "count": "{n} logements",
+      "showMore": "Afficher plus",
+      "previous": "Logements précédents",
+      "next": "Plus de logements"
+    },
+    "nav": {
+      "label": "Principal",
+      "explore": "Explorer",
+      "wishlists": "Favoris",
+      "profile": "Profil",
+      "login": "Connexion",
+      "all": "Tout",
+      "startSearch": "Commencer la recherche"
     }
   },
   "search": {
@@ -3371,7 +3394,8 @@
       "two": "2 logements",
       "few": "{count} logements",
       "many": "{count} logements"
-    }
+    },
+    "anytime": "N'importe quand"
   },
   "filters": {
     "allFilters": "Tous les filtres",

@@ -3067,7 +3067,12 @@
     "accessibility": "Uburyo bwo kugerwaho na bose",
     "mkanYourHome": "Mkan, urugo rwawe",
     "englishUS": "Ikinyarwanda",
-    "currencyUSD": "SDG"
+    "currencyUSD": "SDG",
+    "becomeHost": "Ba nyir'inzu ukodesha",
+    "coHosts": "Shaka uwo mufatanya gukodesha",
+    "referHost": "Rangira undi nyir'inzu",
+    "todayHomes": "Uyu munsi kuri Mkan",
+    "find": "Bwira Mkan icyo ukeneye"
   },
   "hero": {
     "title": "Tangira urugendo rwo gushaka ahantu heza ushobora kwita iwawe",
@@ -3232,6 +3237,24 @@
       "body": "Ubu uzabona igiciro kimwe cy'urugendo rwawe, amafaranga yose arimo.",
       "gotIt": "Nabyumvise",
       "close": "Funga"
+    },
+    "places": {
+      "title": "Shaka inzu ukurikije agace",
+      "popular": "Bikunzwe",
+      "homesIn": "Amacumbi i {place}",
+      "count": "Inzu {n}",
+      "showMore": "Reba ibindi",
+      "previous": "Inzu zabanje",
+      "next": "Izindi nzu"
+    },
+    "nav": {
+      "label": "Ibanze",
+      "explore": "Shakisha",
+      "wishlists": "Ibyo ukunda",
+      "profile": "Umwirondoro",
+      "login": "Injira",
+      "all": "Byose",
+      "startSearch": "Tangira gushakisha"
     }
   },
   "search": {
@@ -3371,7 +3394,8 @@
       "two": "Amacumbi 2",
       "few": "Amacumbi {count}",
       "many": "Amacumbi {count}"
-    }
+    },
+    "anytime": "Igihe cyose"
   },
   "filters": {
     "allFilters": "Ayo guhitamo yose",

@@ -1,32 +1,50 @@
 "use client";
 
-import { type ReactNode } from "react";
-import { AirbnbHomepage } from "@/components/site/airbnb-homepage";
+import type { ReactNode } from "react";
+import ListingsHeader from "@/components/listings/listings-header";
+import MobileListingsHeader from "@/components/listings/mobile-listings-header";
+import { HomeRow } from "@/components/site/home/home-row";
+import { HomePlaces } from "@/components/site/home/home-places";
+import { HomeBottomNav } from "@/components/site/home/home-bottom-nav";
+import Footer from "@/components/site/footer";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
-import type { Listing } from "@/types/listing";
-import type { Country } from "@/lib/country";
+import type { HomePlaceTab, HomeRowData } from "@/lib/home-rows";
 
 interface HomeContentProps {
-  listings: Listing[];
-  locale: string;
-  /** Kept for the server route contract (home-page.tsx); the clone is the page now. */
+  rows: HomeRowData[];
+  tabs: HomePlaceTab[];
+  /** "Today on Mkan" and the two ways to reach us, server-rendered by the page. */
   strip?: ReactNode;
-  country?: Country;
 }
 
-export default function HomeContent(props: HomeContentProps) {
+/**
+ * The home page: the same header and search as /listings, then rows of homes by
+ * neighbourhood. Layout follows airbnb.com's home (styles/home.css holds the
+ * measurements); the name, logo, homes and words are Mkan's.
+ */
+export default function HomeContent({ rows, tabs, strip }: HomeContentProps) {
   const dict = useDictionary();
-  // The listing query is still fetched by the server route (home-page.tsx);
-  // the Airbnb clone replaced the hero, filter and carousel sections, so the
-  // client no longer consumes the listings here.
-  void props;
-
   return (
-    <div className="min-h-screen">
-      <h1 className="sr-only">
-        {dict?.home?.metadata?.title ?? "Mkan - Rentals & Housing"}
-      </h1>
-      <AirbnbHomepage />
+    <div className="min-h-screen bg-white">
+      <h1 className="sr-only">{dict?.home?.metadata?.title ?? "Mkan - Rentals & Housing"}</h1>
+      <div className="sticky top-0 z-50 hidden md:block">
+        <ListingsHeader />
+      </div>
+      <MobileListingsHeader variant="home" />
+
+      <main id="main-content" className="home-gutter home-rows">
+        {rows.slice(0, 2).map((row, i) => (
+          <HomeRow key={row.key} row={row} first={i === 0} />
+        ))}
+        {strip}
+        {rows.slice(2).map((row) => (
+          <HomeRow key={row.key} row={row} />
+        ))}
+      </main>
+
+      {tabs.length > 0 && <HomePlaces tabs={tabs} />}
+      <Footer />
+      <HomeBottomNav />
     </div>
   );
 }
