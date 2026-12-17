@@ -46,107 +46,131 @@ export function AirbnbHomepage(): React.ReactElement {
 
       {/* Sticky header bar */}
       <header
-        className="sticky top-[0px] z-[50] w-full h-[96px] border-b border-[rgb(221,221,221)] bg-white"
+        className="sticky top-[0px] z-[50] w-full border-b border-[rgb(221,221,221)] bg-white"
       >
-        <div className="w-full h-[96px] max-w-[1440px] mx-auto ps-[48px] pe-[48px] flex items-center justify-between">
-          {/* Logo */}
-          <Link
-            href="/"
-            className="inline-flex h-[80px] items-center"
-            aria-label="Airbnb homepage"
-          >
-            <img
-              src="/assets/airbnb/logo.svg"
-              alt="Airbnb"
-              width={102}
-              height={32}
-              className="block h-[32px] w-[102px]"
-            />
-          </Link>
+        <div className="w-full max-w-[1440px] mx-auto ps-[48px] pe-[48px]">
+          {/* Row 1: Logo + tabs + right controls */}
+          <div className="flex items-center justify-between h-[48px]">
+            {/* Logo — Bélo icon */}
+            <Link
+              href="/"
+              className="flex items-center"
+              aria-label="Airbnb homepage"
+            >
+              <svg
+                width="24"
+                height="24"
+                viewBox="0 0 1006 1080"
+                fill="rgb(255,56,92)"
+                aria-hidden="true"
+              >
+                <path
+                  d="M948.912 666.715C875.618 506.859 795.308 344.664 713.438 184.809C698.623 155.177 670.554 98.2527 645.603 67.8412C609.736 24.1733 556.715 0.779785 502.915 0.779785C449.115 0.779785 396.094 24.1733 360.227 67.8412C335.277 98.2527 307.207 155.177 292.392 184.809C210.522 344.664 130.212 506.859 56.9187 666.715C47.5621 687.769 24.9504 737.675 16.3736 760.289C6.2373 787.581 0.779297 817.213 0.779297 846.845C0.779297 975.509 101.362 1079.22 235.473 1079.22C346.193 1079.22 434.3 1008.26 502.915 934.18C571.53 1008.26 659.638 1079.22 770.357 1079.22C904.468 1079.22 1005.83 975.509 1005.83 846.845C1005.83 817.213 999.593 787.581 989.457 760.289C980.88 737.675 958.268 687.769 948.912 666.715Z"
+                />
+              </svg>
+            </Link>
 
-          {/* Tab strip + search row */}
-          <div className="flex items-center gap-px">
-            <div className="flex items-center h-[36px] gap-[2px]">
-              <Link
-                href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer min-w-[0]"
+            {/* Tabs */}
+            <div className="flex items-center gap-[8px]">
+              <button
+                className="flex h-[32px] items-center gap-[6px] px-[10px] rounded-full bg-[rgb(247,247,247)] text-[14px] font-[500] text-[rgb(34,34,34)] cursor-pointer"
               >
                 <img
                   src="/assets/airbnb/asset-1.png"
                   alt="All"
-                  width={24}
-                  height={24}
-                  className="block w-[24px] h-[24px]"
+                  width={18}
+                  height={18}
+                  className="block"
                 />
-                <span className="text-[14px] font-[500] leading-[18px] text-[rgb(108,108,108)]">
-                  All
-                </span>
-              </Link>
-              <Link
-                href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] border-b-[3px] border-black cursor-pointer min-w-[0]"
+                <span>All</span>
+              </button>
+              <button
+                className="flex h-[32px] items-center gap-[6px] px-[10px] rounded-full border-b-[3px] border-black pb-[1px] text-[14px] font-[500] text-[rgb(34,34,34)] cursor-pointer"
               >
                 <img
                   src="/assets/airbnb/asset-2.png"
                   alt="Homes"
-                  width={24}
-                  height={24}
-                  className="block w-[24px] h-[24px]"
+                  width={18}
+                  height={18}
+                  className="block"
                 />
-                <span className="text-[18px] font-[500] leading-[18px] text-[rgb(34,34,34)]">
-                  Homes
-                </span>
-              </Link>
-              <Link
-                href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer min-w-[0]"
+                <span>Homes</span>
+              </button>
+              <button
+                className="flex h-[32px] items-center gap-[6px] px-[10px] rounded-full text-[14px] font-[500] text-[rgb(34,34,34)] cursor-pointer"
               >
                 <img
                   src="/assets/airbnb/asset-3.png"
                   alt="Hotels"
-                  width={24}
-                  height={24}
-                  className="block w-[24px] h-[24px]"
+                  width={18}
+                  height={18}
+                  className="block"
                 />
-                <span className="text-[14px] font-[500] leading-[18px] text-[rgb(108,108,108)]">
-                  Hotels
-                </span>
-              </Link>
-              <Link
-                href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer min-w-[0]"
+                <span>Hotels</span>
+              </button>
+              <button
+                className="flex h-[32px] items-center gap-[6px] px-[10px] rounded-full text-[14px] font-[500] text-[rgb(34,34,34)] cursor-pointer"
               >
                 <img
                   src="/assets/airbnb/asset-4.png"
                   alt="Experiences"
-                  width={24}
-                  height={24}
-                  className="block w-[24px] h-[24px]"
+                  width={18}
+                  height={18}
+                  className="block"
                 />
-                <span className="text-[14px] font-[500] leading-[18px] text-[rgb(108,108,108)]">
-                  Experiences
-                </span>
-              </Link>
-              <Link
-                href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer min-w-[0]"
+                <span>Experiences</span>
+              </button>
+              <button
+                className="flex h-[32px] items-center gap-[6px] px-[10px] rounded-full text-[14px] font-[500] text-[rgb(34,34,34)] cursor-pointer"
               >
                 <img
                   src="/assets/airbnb/asset-5.png"
                   alt="Services"
-                  width={24}
-                  height={24}
-                  className="block w-[24px] h-[24px]"
+                  width={18}
+                  height={18}
+                  className="block"
                 />
-                <span className="text-[14px] font-[500] leading-[18px] text-[rgb(108,108,108)]">
-                  Services
-                </span>
-              </Link>
+                <span>Services</span>
+              </button>
             </div>
 
-            {/* Where / When / Who search pill */}
+            {/* Right-side user controls */}
+            <div className="flex items-center gap-[12px]">
+              <button
+                className="h-[40px] px-[16px] text-[14px] font-[500] text-[rgb(34,34,34)] cursor-pointer"
+              >
+                Become a host
+              </button>
+              <button
+                className="relative h-[40px] w-[40px] rounded-full bg-[rgb(242,242,242)] flex items-center justify-center cursor-pointer"
+              >
+                <span className="block w-[20px] h-[20px] rounded-full bg-[rgb(34,34,34)]" />
+              </button>
+              <button
+                className="relative h-[40px] w-[40px] rounded-full bg-[rgb(242,242,242)] flex items-center justify-center cursor-pointer"
+              >
+                <svg
+                  width="24"
+                  height="24"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="block w-[24px] h-[24px] text-[rgb(34,34,34)]"
+                  aria-hidden="true"
+                >
+                  <path d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          {/* Row 2: Search pill */}
+          <div className="mt-[20px]">
             <div
-              className="relative flex h-[66px] items-center rounded-full border border-[rgb(221,221,221)] bg-white shadow-sm ml-[48px] flex-1 max-w-[850px]"
+              className="relative flex h-[66px] items-center rounded-full border border-[rgb(221,221,221)] bg-white shadow-sm"
             >
               <div className="flex h-[66px] gap-[2px]">
                 <div className="flex flex-col justify-center ps-[16px] pe-[8px]">
@@ -193,28 +217,6 @@ export function AirbnbHomepage(): React.ReactElement {
                 >
                   <circle cx="11" cy="11" r="8" />
                   <path d="m21 21 -4.3-4.3" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Right-side user controls */}
-            <div className="flex h-[40px] items-center gap-[12px] ml-[48px]">
-              <button className="flex h-[40px] items-center gap-[8px] ps-[16px] pe-[16px] text-[14px] font-[500] leading-[18px] text-[rgb(34,34,34)] cursor-pointer">
-                Become a host
-              </button>
-              <button className="relative h-[40px] w-[40px] rounded-full bg-[rgb(242,242,242)] flex items-center justify-center cursor-pointer">
-                <span className="block w-[20px] h-[20px] rounded-full bg-[rgb(34,34,34)]" />
-              </button>
-              <button className="relative h-[40px] w-[40px] rounded-full bg-[rgb(242,242,242)] flex items-center justify-center cursor-pointer">
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="currentColor"
-                  className="block w-[16px] h-[16px] text-[rgb(34,34,34)]"
-                  aria-hidden="true"
-                >
-                  <path d="M3 5a2 2 0 0 1 2-2h3l2 4h14l2-4h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5z" />
                 </svg>
               </button>
             </div>
