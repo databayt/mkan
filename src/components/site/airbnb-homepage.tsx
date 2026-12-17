@@ -55,24 +55,23 @@ export function AirbnbHomepage(): React.ReactElement {
             className="inline-flex h-[80px] items-center"
             aria-label="Airbnb homepage"
           >
-            <Image
+            <img
               src="/assets/airbnb/logo.svg"
               alt="Airbnb"
               width={102}
               height={32}
-              className="block h-[32px] text-[rgb(255,56,92)]"
-              priority
+              className="block h-[32px] w-[102px]"
             />
           </Link>
 
           {/* Tab strip + search row */}
           <div className="flex items-center gap-px">
-            <div className="flex items-center h-[36px] gap-1 overflow-hidden">
+            <div className="flex items-center h-[36px] gap-[2px]">
               <Link
                 href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer"
+                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer min-w-[0]"
               >
-                <Image
+                <img
                   src="/assets/airbnb/asset-1.png"
                   alt="All"
                   width={24}
@@ -85,9 +84,9 @@ export function AirbnbHomepage(): React.ReactElement {
               </Link>
               <Link
                 href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] border-b-[3px] border-black cursor-pointer"
+                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] border-b-[3px] border-black cursor-pointer min-w-[0]"
               >
-                <Image
+                <img
                   src="/assets/airbnb/asset-2.png"
                   alt="Homes"
                   width={24}
@@ -100,9 +99,9 @@ export function AirbnbHomepage(): React.ReactElement {
               </Link>
               <Link
                 href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer"
+                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer min-w-[0]"
               >
-                <Image
+                <img
                   src="/assets/airbnb/asset-3.png"
                   alt="Hotels"
                   width={24}
@@ -115,9 +114,9 @@ export function AirbnbHomepage(): React.ReactElement {
               </Link>
               <Link
                 href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer"
+                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer min-w-[0]"
               >
-                <Image
+                <img
                   src="/assets/airbnb/asset-4.png"
                   alt="Experiences"
                   width={24}
@@ -130,9 +129,9 @@ export function AirbnbHomepage(): React.ReactElement {
               </Link>
               <Link
                 href="#"
-                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer"
+                className="flex h-[36px] items-center gap-[2px] ps-[2px] pe-[2px] cursor-pointer min-w-[0]"
               >
-                <Image
+                <img
                   src="/assets/airbnb/asset-5.png"
                   alt="Services"
                   width={24}
@@ -284,7 +283,7 @@ export function AirbnbHomepage(): React.ReactElement {
               ["Cartagena", "House rentals"],
               ["San Jose", "House rentals"],
             ].map(([city, subtitle]) => (
-              <li key={city} className="flex flex-col gap-[4px]">
+              <li key={city} className="flex flex-col gap-[4px] min-w-[0]">
                 <Link
                   href="#"
                   className="flex flex-col gap-[4px] text-[18px] font-[500] leading-[18px] text-[rgb(34,34,34)] cursor-pointer"
