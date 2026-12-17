@@ -36,9 +36,11 @@ export function SearchFilterBar() {
   }
 
   return (
-    // Sticky directly under the 64px header; the map below pins under this bar.
+    // Sticky directly under the header. The desktop header is 72px tall at its
+    // collapsed state (96px on xl), so the filter bar pins just below it and
+    // never hides under the header's collapse/expand.
     <div
-      className="sticky top-16 z-40 bg-background"
+      className="sticky top-[72px] z-40 bg-background md:top-16 xl:top-24"
       style={{ borderBottom: "1px solid #ebebeb" }}
     >
       <div

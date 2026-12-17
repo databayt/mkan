@@ -6,6 +6,7 @@ import { PropertyContent } from "./property/content";
 import { searchListings } from "@/lib/actions/search-actions";
 import { type SearchFilters } from "@/lib/schemas/search-schema";
 import { useDictionary } from "@/components/internationalization/use-dictionary";
+import { useSearchSafe } from "./search-provider";
 
 /** How long the dots stay visible once shown, so a fast fetch still reads as
  * "more is loading" instead of a sub-frame flicker. Content is never delayed —
@@ -58,7 +59,22 @@ export function InfiniteListings({
   pageSize,
   filters,
 }: InfiniteListingsProps) {
-  const [items, setItems] = useState<Listing[]>(initialListings);
+  // When rendered inside <SearchProvider> (the /listings page), the provider
+  // owns the results: its `listings`/`total` reflect the live filters (the
+  // quick-pills and Filters dialog call applyFilters, which re-queries through
+  // the server action). We fall back to the props when there is no provider so
+  // the component stays usable standalone (and server-rendered first page).
+  const provider = useSearchSafe()
+  const liveListings = provider ? provider.listings : null
+  const liveTotal = provider ? provider.total : null
+
+  const [items, setItems] = useState<Listing[]>(liveListings ?? initialListings);
+  // Reset the accumulated list whenever the authoritative set changes (a new
+  // filter query returns a different page-1). Without this, appending the new
+  // page onto stale rows would duplicate/misorder the grid.
+  useEffect(() => {
+    if (liveListings) setItems(liveListings);
+  }, [liveListings]);
   // `showDots` drives the indicator, decoupled from the fetch itself: it turns
   // on with the fetch but never turns off before DOTS_MIN_VISIBLE_MS, so the
   // user always catches at least one pulse.

@@ -71,6 +71,13 @@ export function useSearch(): SearchContextValue {
   return ctx
 }
 
+// Same context, but tolerant of being mounted outside a provider (e.g. a
+// component reused on pages that don't wrap their results in one). Returns
+// null so callers can fall back to props instead of throwing.
+export function useSearchSafe(): SearchContextValue | null {
+  return useContext(SearchContext)
+}
+
 // Count of active (non-empty) filter facets — drives the badge on the pill.
 function countFilters(f: FilterState): number {
   let n = 0

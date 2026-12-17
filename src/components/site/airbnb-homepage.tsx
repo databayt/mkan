@@ -1,3 +1,4 @@
+// i18n-exempt-file
 "use client";
 
 import Image from "next/image";

@@ -26,12 +26,37 @@ export async function generateMetadata({
 import { getListings } from "@/components/host/actions";
 import ListingsHeader from "@/components/listings/listings-header";
 import MobileListingsHeader from "@/components/listings/mobile-listings-header";
+import { SearchFilterBar } from "@/components/listings/search-filter-bar";
+import { SearchProvider } from "@/components/listings/search-provider";
 import { InfiniteListings } from "@/components/listings/infinite-listings";
 import { Listing } from "@/types/listing";
 import { type SearchFilters } from "@/lib/schemas/search-schema";
 import Footer from "@/components/site/footer";
 
 const PAGE_SIZE = 20;
+
+// Resolve a trip-length + a short "Jul 1 – 6" label from the date params,
+// mirroring the /search page so a search started on /listings and one on
+// /search behave identically (nights drives the nightly pricing, datesLabel
+// the summary chip).
+function resolveDates(
+  checkIn: string | undefined,
+  checkOut: string | undefined,
+  lang: Locale
+): { nights?: number; label?: string } {
+  if (!checkIn || !checkOut) return {};
+  const inD = new Date(checkIn);
+  const outD = new Date(checkOut);
+  if (Number.isNaN(inD.getTime()) || Number.isNaN(outD.getTime())) return {};
+  const nights = Math.round((outD.getTime() - inD.getTime()) / 86_400_000);
+  if (nights <= 0) return {};
+  const fmt = new Intl.DateTimeFormat(lang, { month: "short", day: "numeric" });
+  const sameMonth = inD.getMonth() === outD.getMonth() && inD.getFullYear() === outD.getFullYear();
+  const label = sameMonth
+    ? `${fmt.format(inD)} – ${new Intl.DateTimeFormat(lang, { day: "numeric" }).format(outD)}`
+    : `${fmt.format(inD)} – ${fmt.format(outD)}`;
+  return { nights, label };
+}
 
 interface ListingsPageProps {
   searchParams: Promise<{
