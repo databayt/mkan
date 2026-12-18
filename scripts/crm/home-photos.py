@@ -14,6 +14,8 @@ frame is refused. It is never painted.
 import json
 import subprocess
 import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -330,11 +332,16 @@ def compose(cap, rate, frames, boxes, still, at, sift):
 
     # 2. The sides, a step at a time, from the neighbour that saw furthest and still agrees along the edge.
     sides = {}
+    crisp = lambda im: cv2.Laplacian(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), cv2.CV_32F).var()
+    sharp = crisp(np.clip(canvas[:, side:side + w], 0, 255).astype(np.uint8))
+    clear = {k for k in by if crisp(by[k][1]) >= sharp * 0.45}  # a smeared moment never becomes part of the picture
     for name, edge, way in (("left", side, -1), ("right", side + w, 1)):
         start = edge
         for _ in range(3):
             reach = []
             for k, v in seen.items():
+                if k not in clear:
+                    continue
                 run = v[:, :edge][:, ::-1] if way < 0 else v[:, edge:]
                 reach.append((int(np.argmin(np.concatenate([run.mean(0) > 0.75, [False]]))), k))
             best = None
@@ -527,21 +534,25 @@ def main():
         text = sorted({b["text"].strip() for f in boxes for b in f if b.get("conf", 0) >= 0.5 and len(b.get("text", "")) > 2})
         print(json.dumps({"frames": len(frames), "seconds": round(frames[-1][0], 1), "still": round(float(still.mean()), 3), "views": made, "text": text[:80]}))
         return
-    sift = cv2.SIFT_create(1800)
-    cap = cv2.VideoCapture(video)
-    rate = cap.get(cv2.CAP_PROP_FPS) or 30
-    made = []
+    rate = cv2.VideoCapture(video).get(cv2.CAP_PROP_FPS) or 30
     h0, w0 = img(frames, 0).shape[:2]
     frames_area = h0 * w0
     quiet = [(t, sharpness(img(frames, i), still)[0]) for i, (t, _) in enumerate(frames)]
-    for k, at in enumerate(float(x) for x in opt["at"].split(",")):
+    local = threading.local()
+
+    def one(job):
+        k, at = job
+        if not hasattr(local, "cap"):
+            local.cap, local.sift = cv2.VideoCapture(video), cv2.SIFT_create(1800)
         photo, info = None, None
         here = max(q for t, q in quiet if abs(t - at) < 0.2)
         # A moment that leaves gaps: one close by shows the same view with the words in another place.
         for shift in (0, 0.5, -0.5, 1.0, -1.0):
+            if abs(shift) > 0.5 and photo is not None:
+                break
             if shift and max((q for t, q in quiet if abs(t - at - shift) < 0.1), default=0) < here * 0.5:
                 continue
-            p, i = compose(cap, rate, frames, boxes, still, at + shift, sift)
+            p, i = compose(local.cap, rate, frames, boxes, still, at + shift, local.sift)
             if info is None or (p is not None and (photo is None or p.size > photo.size * 1.15)):
                 photo, info = p, i
             if photo is not None and photo.shape[0] * photo.shape[1] >= 0.55 * frames_area:
@@ -551,7 +562,11 @@ def main():
             p = out / f"clean-{k + 1:02d}.png"
             cv2.imwrite(str(p), photo)
             info["file"] = str(p)
-        made.append(info)
+        return info
+
+    # Two at a time: OpenCV works outside Python's lock, and more would crowd the Mac's other jobs.
+    with ThreadPoolExecutor(2) as pool:
+        made = list(pool.map(one, enumerate(float(x) for x in opt["at"].split(","))))
     print(json.dumps({"photos": made}))
 
 
