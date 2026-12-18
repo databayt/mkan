@@ -28,6 +28,8 @@ DENSE = 12         # frames a second followed around a chosen moment: a turning 
 SEAM_MAX = 13.0    # mean colour difference (0-255) allowed where a neighbour meets the base frame
 
 BREAK_MAX = 32.0   # the same for the worst 24 rows of a join: clean joins measured 17-31, broken lines 36-127
+STRETCH_MAX = 1.6  # a view far to the side is pulled out like rubber when laid flat: past this it looks smeared
+SPECK_MAX = 22.0   # the last specks of a letter: joins of 25-29 left ghosts on plain walls
 
 
 def load(video: str):
@@ -277,6 +279,20 @@ def meet(part, pic, ring):
     return float(np.abs(a - b * gain).mean()), gain
 
 
+def stretched(shape, H):
+    """Where laying a neighbour flat beside the frame would pull it out further than STRETCH_MAX."""
+    h, w = shape[:2]
+    ys, xs = np.mgrid[0:h:16, 0:w:16].astype(np.float64)
+    d = H[2, 0] * xs + H[2, 1] * ys + H[2, 2]
+    d = np.where(np.abs(d) < 1e-6, 1e-6, d)
+    u, v = (H[0, 0] * xs + H[0, 1] * ys + H[0, 2]) / d, (H[1, 0] * xs + H[1, 1] * ys + H[1, 2]) / d
+    a, b = (H[0, 0] - u * H[2, 0]) / d, (H[0, 1] - u * H[2, 1]) / d
+    c, e = (H[1, 0] - v * H[2, 0]) / d, (H[1, 1] - v * H[2, 1]) / d
+    q, det = a * a + b * b + c * c + e * e, a * e - b * c
+    most = np.sqrt((q + np.sqrt(np.maximum(q * q - 4 * det * det, 0))) / 2)
+    return cv2.resize(most.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR) > STRETCH_MAX
+
+
 def worst_break(part, pic, rim, gain, rows=24) -> float:
     """The worst stretch along an upright join. A floor line or a ceiling edge that does not meet its other half
     is lost in the average of the whole join, and is the first thing a person sees."""
@@ -302,6 +318,7 @@ def compose(cap, rate, frames, boxes, still, at, sift):
     have = np.zeros((h, cw), bool)
     have[:, side:side + w] = mask == 0
     T = np.array([[1, 0, side], [0, 1, 0], [0, 0, 1]], np.float64)
+    near = [(k, t, im, np.where(stretched(im.shape, H), 255, m).astype(np.uint8), H) for k, t, im, m, H in near]
     seen = {}
     for k, t, im, m, H in near:
         v = cv2.warpPerspective(((m == 0) * 255).astype(np.uint8), T @ H, (cw, h), flags=cv2.INTER_NEAREST) > 0
@@ -353,7 +370,7 @@ def compose(cap, rate, frames, boxes, still, at, sift):
                 ease = min(20.0, max(SEAM_MAX, 0.26 * float(canvas[y0:y1, x0:x1][ring].std()) if ring.any() else 0))
                 # The last specks of a letter: still footage, held to a looser fit.
                 if turn >= 2 and left.sum() < h * w * 0.004:
-                    ease = 30.0
+                    ease = SPECK_MAX
                 if err <= ease and (best is None or score < best[0]):
                     best = (score, err, t, (x0, x1, y0, y1), pic, val, take, known, gain)
             if best is None:

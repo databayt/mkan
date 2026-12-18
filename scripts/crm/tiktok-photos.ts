@@ -25,7 +25,7 @@ import { dHashFromGrey, hamming } from '../../src/lib/pricing/risk-pure';
 import { AnthropicCap, MONTHLY_CAP_USD, monthSpend, runAnthropic } from './anthropic-reader';
 import { firstLine, ocrBin, ocrBoxes } from './tiktok-ocr';
 import { fetchFailure } from './tiktok-post-pure';
-import { PAIR_PROMPT, bothLooks, digits, brake, dropReason, jsonIn, MIN_GOOD, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems } from './tiktok-photos-pure';
+import { ALONE_PROMPT, PAIR_PROMPT, aloneProblem, bothLooks, digits, filedAs, brake, dropReason, jsonIn, MIN_GOOD, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems } from './tiktok-photos-pure';
 import { postToMkan, recordRun } from './notify';
 import { twentyClient } from './twenty-rest';
 
@@ -129,7 +129,26 @@ const small = async (file: string, to: string, edge = 640): Promise<string> => {
   return to;
 };
 
-const LABEL_PROMPT = (n: number) => `These ${n} pictures are moments from one broker's walkthrough video of a home for monthly rent in Kigali, in order, numbered 1 to ${n}. Words, prices, numbers or logos printed over the picture will be removed later: ignore them when you judge.
+/** The picture's number printed above it: the reader labels what it reads there and never has to count. */
+async function numbered(file: string, n: number, to: string): Promise<string> {
+  const pic = await sharp(file).resize(512, 512, { fit: 'inside' }).toBuffer({ resolveWithObject: true });
+  const bar = Buffer.from(`<svg width="${pic.info.width}" height="40"><rect width="100%" height="100%" fill="#fff"/><text x="10" y="31" font-family="Helvetica" font-size="30" font-weight="bold">${n}</text></svg>`);
+  await sharp({ create: { width: pic.info.width, height: pic.info.height + 40, channels: 3, background: '#ffffff' } })
+    .composite([{ input: bar, left: 0, top: 0 }, { input: pic.data, left: 0, top: 40 }]).jpeg({ quality: 82 }).toFile(to);
+  return to;
+}
+
+/** Every view labelled exactly once, or asked again: a set counted some other way would put labels on the wrong rooms. */
+async function label(seen: { n: number; t: number; file: string }[]) {
+  const thumbs = await Promise.all(seen.map((v) => numbered(v.file, v.n, v.file.replace('view-', 'thumb-'))));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const got = parseLabels(await runAnthropic({ prompt: LABEL_PROMPT(thumbs.length), images: thumbs, maxTokens: 6000 }), seen);
+    if (got.taken || got.views.length === seen.length) return got;
+  }
+  throw new Error('the reader did not label every view');
+}
+
+const LABEL_PROMPT = (n: number) => `These ${n} pictures are moments from one broker's walkthrough video of a home for monthly rent in Kigali, in order. The number printed above each picture, 1 to ${n}, is its n: answer once for every one of them. Words, prices, numbers or logos printed over the picture will be removed later: ignore them when you judge.
 For each picture answer: which room it shows, and whether a professional property photographer would choose this moment for the listing.
 keep = true only when the picture clearly shows a space a tenant cares about: level enough, not smeared by movement, not mostly a door, bare wall, floor or ceiling, no person (also not in a mirror or window), no title card or collage, no other building. When two pictures show the same view, keep only the better one; the same room from another side is a different view.
 A listing needs a full set: keep every picture that shows a room, the kitchen, a bathroom, the building or the yard well enough, usually 8 to 14 of them. Empty rooms are normal: judge the room, not the furniture.
@@ -148,6 +167,14 @@ async function sideBySide(frame: string, photo: string, to: string): Promise<str
   return to;
 }
 
+/** Two looks at one photo alone; either can refuse it. */
+async function alone(file: string): Promise<string | null> {
+  const pic = await small(file, file.replace('photo-', 'alone-'), 1100);
+  const [a, b] = await Promise.all([0, 1].map(async () => aloneProblem(await runAnthropic({ prompt: ALONE_PROMPT, images: [pic], maxTokens: 1500 }))));
+  rmSync(pic, { force: true });
+  return a ?? b ?? null;
+}
+
 /** What is known about the home, for the writer and the checker. Contacts are masked before anything is sent. */
 function factsOf(h: Home, seen: { room: Room; features: string[] }[], ledger: { caption?: string; ocr?: string[]; transcript?: string } | undefined): { evidence: string; numbers: number[] } {
   const place = [h.location?.neighbourhood, h.location?.sector, h.location?.state].filter(Boolean).join(', ');
@@ -163,7 +190,7 @@ function factsOf(h: Home, seen: { room: Room; features: string[] }[], ledger: { 
 const maskForModel = (s: string): string => s.replace(/\+?\d[\d\s().-]{7,}\d/g, '').replace(/@[\w.]+/g, '').replace(/https?:\/\/\S+/g, '');
 
 const WRITE_PROMPT = (evidence: string) => `Write the title and description of a home for MONTHLY rent in Kigali, the way the best-reviewed Airbnb homes write theirs. Use only the facts below. A thing not stated or seen there does not exist: do not guess, do not soften a guess into "ideal for" or "close to".
-Two photos can show the same room, so photos never say how many rooms share a feature: write "a bedroom opens onto the balcony", never "two of them". Counts come only from the bedrooms and bathrooms lines.
+Two photos can show the same room, so photos never say how many rooms share a feature: write "a bedroom opens onto the balcony", never "two of them", and never "another living area" or "a second bathroom" because two photos look different. Counts come only from the bedrooms and bathrooms lines.
 When the caption, the words on the video or the voice name a place, that is the place: use it, and leave out any other area, sector or district.
 
 FACTS
@@ -217,8 +244,7 @@ async function make(h: Home, id: string): Promise<Result> {
   const ocr = `--ocr=${ocrBin()}`;
   const seen = py<{ error?: string; views: { n: number; t: number; file: string }[]; seconds: number }>('views', video, dir, ocr);
   if (seen.error) return none('no-video', 'a photo post: no moving picture');
-  const thumbs = await Promise.all(seen.views.map((v) => small(v.file, v.file.replace('view-', 'thumb-'), 512)));
-  const labels = parseLabels(await runAnthropic({ prompt: LABEL_PROMPT(thumbs.length), images: thumbs, maxTokens: 6000 }), seen.views);
+  const labels = await label(seen.views);
   if (labels.taken) return none('taken', 'the video says it is taken');
   const shots = pickShots(labels.views);
   if (shots.length < MIN_GOOD) return none('thin', `only ${shots.length} usable views in the video`);
@@ -242,9 +268,10 @@ pairs.push(await sideBySide(made[a.i]!.frame!, a.f, join(dir, `pair-${a.i}.jpg`)
   for (const [k, a] of alive.entries()) {
     const shot = shots[a.i]!;
     const distance = hamming(await hashOf(made[a.i]!.file!), await hashOf(a.f));
-    const why = dropReason({ text: readable(boxes[k]!), distance, verdict: verdicts[k]! });
+    const room = filedAs(verdicts[k]!, shot.room);
+    const why = dropReason({ text: readable(boxes[k]!), distance, verdict: verdicts[k]! }) ?? (await alone(a.f));
     if (why) drop(why);
-    else good.push({ file: a.f, room: verdicts[k]!.room ?? shot.room, score: verdicts[k]!.quality, t: shot.t, wide: made[a.i]!.shape === 'wide', from: made[a.i]!.from, features: (verdicts[k]!.room ?? shot.room) === shot.room ? shot.features : [] });
+    else good.push({ file: a.f, room, score: verdicts[k]!.quality, t: shot.t, wide: made[a.i]!.shape === 'wide', from: made[a.i]!.from, features: room === shot.room ? shot.features : [] });
   }
   writeJson(join(dir, 'checks.json'), { shots, made, verdicts, dropped });
   if (good.length < MIN_GOOD) return none('thin', `${good.length} of ${alive.length} photos passed the checks`, dropped);

@@ -83,7 +83,7 @@ quality = 1 to 10 as a rental listing photo a tenant would choose a home by. 5 o
 room = what the listing photo mainly shows, one of: ${ROOMS.join(', ')}. A kitchen needs a counter, sink or cupboards in the picture; a room seen through a doorway is not the room.
 Answer with JSON only: {"photos": [{"n": 1, "same": true, "flaw": null, "flawSize": "none", "quality": 7, "room": "living"}]}`;
 
-export interface PairVerdict { n: number; same: boolean; flaw: string | null; quality: number; room?: Room }
+export interface PairVerdict { n: number; same: boolean; flaw: string | null; quality: number; room?: Room; rooms?: Room[] }
 export function parsePairs(text: string, count: number): PairVerdict[] {
   const all = jsonIn<{ photos?: Record<string, unknown>[] }>(text).photos ?? [];
   // More or fewer answers than photos means they were counted some other way, so no answer can be trusted.
@@ -101,8 +101,32 @@ export function parsePairs(text: string, count: number): PairVerdict[] {
 export function bothLooks(a: PairVerdict[], b: PairVerdict[]): PairVerdict[] {
   return a.map((x, i) => {
     const y = b[i]!;
-    return { n: x.n, same: x.same && y.same, flaw: x.flaw ?? y.flaw, quality: (x.quality + y.quality) / 2, ...(x.room && x.room === y.room ? { room: x.room } : {}) };
+    return { n: x.n, same: x.same && y.same, flaw: x.flaw ?? y.flaw, quality: (x.quality + y.quality) / 2, ...(x.room && x.room === y.room ? { room: x.room } : { rooms: [x.room, y.room].filter((r): r is Room => !!r) }) };
   });
+}
+
+/** The room a photo is filed under: what both looks saw, else the first label if one look agrees, else no claim at all. */
+export const filedAs = (v: PairVerdict, label: Room): Room => v.room ?? (v.rooms?.includes(label) ? label : 'detail');
+
+/**
+ * The last look, one photo to a question. Asked about a whole set at once the checker passed smeared walls at 6 and 7
+ * of 10; asked about one, it stopped 10 of 12 that a person had refused (2026-12-18).
+ */
+export const ALONE_PROMPT = `One photo from a rental listing, made from a phone video. Look at it as a picky photo editor at 100% size. First describe in one sentence the worst area of the picture.
+smeared = true if any large area (a wall, ceiling, cupboards, tiles, greenery) has lost its form: smudged blotches, edges of walls or ceilings that melt away or double, tiles or objects drawn out into streaks, painted-looking patches. Plain clean walls, strong sun, dull light and slightly soft detail are not smears.
+room = true if a tenant can tell what room or part of the home this is and see a fair part of it. false for a bare corner, mostly a door, a wall, a ceiling or a close view of tiles or glass.
+Answer with JSON only: {"worst": "...", "smeared": false, "room": true}`;
+
+/** Why the last look refuses a photo, or null. Anything but a clear yes refuses it. */
+export function aloneProblem(text: string): string | null {
+  let a: { smeared?: unknown; room?: unknown };
+  try {
+    a = jsonIn(text);
+  } catch {
+    return 'not checked';
+  }
+  if (a.smeared !== false) return 'smeared';
+  return a.room === true ? null : 'no-room';
 }
 
 /** Why a finished photo is dropped, or null. `distance` is the dHash distance between the footage and the photo. */
@@ -139,6 +163,8 @@ export function textProblems(t: { title: string; description: string }, f: Facts
   if (redactPublic(all) !== all) out.push('contact');
   if (/\b(tiktok|broker|agent|commission|whatsapp|call me|dm)\b/i.test(all)) out.push('off-page-words');
   if (/\b(per night|nightly|check-?in|check-?out|guests? favou?rite|superhost)\b/i.test(all)) out.push('nightly-words');
+  // Photos 1 and 3 can be the same room from two sides: only the facts may say there is a second one.
+  if (/\b(another|a second|a third|other|both) (living|sitting|dining|kitchen|bedroom|bathroom|room|lounge|salon)/i.test(all) && !/\b(another|second|2|two) (living|sitting|dining|kitchen|lounge|salon)/i.test(f.evidence)) out.push('a second room nobody stated: photos can show one room twice');
   // A number in words would pass the check below unseen.
   if (/\b(two|three|four|five|six|seven|eight|nine|ten)\b/i.test(all)) out.push('number in words: use digits');
   const known = new Set(f.numbers.map(Number));

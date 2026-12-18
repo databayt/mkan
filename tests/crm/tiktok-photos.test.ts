@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { byRoom, coverPhoto, hasHomePhotos, roomOf } from '../../src/lib/home-photos';
 import { cardImages } from '../../src/lib/listing-price';
-import { bothLooks, brake, digits, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, type View } from '../../scripts/crm/tiktok-photos-pure';
+import { aloneProblem, bothLooks, filedAs, brake, digits, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, type View } from '../../scripts/crm/tiktok-photos-pure';
 
 const made = (room: string, n = 1) => `https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/photos/202612181500/${room}-${n}.webp`;
 const raw = 'https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/3.jpg';
@@ -49,6 +49,27 @@ describe('choosing and ordering', () => {
     const got = orderShots([s('bathroom', 10, true, 1), s('bedroom', 7, true, 2), s('living', 6, true, 3), s('kitchen', 7, false, 4), s('living', 7, false, 5)]);
     expect(got.map((x) => x.room)).toEqual(['living', 'living', 'kitchen', 'bedroom', 'bathroom']);
     expect(got[0]!.wide).toBe(true);
+  });
+});
+
+describe('the last look', () => {
+  it('passes only a clear yes', () => {
+    expect(aloneProblem('{"worst":"soft corner","smeared":false,"room":true}')).toBeNull();
+    expect(aloneProblem('{"smeared":true,"room":true}')).toBe('smeared');
+    expect(aloneProblem('{"smeared":false,"room":false}')).toBe('no-room');
+    expect(aloneProblem('{"room":true}')).toBe('smeared');
+    expect(aloneProblem('sorry')).toBe('not checked');
+  });
+  it('files a photo under a room only when a look agrees', () => {
+    const v = { n: 1, same: true, flaw: null, quality: 7 };
+    expect(filedAs({ ...v, room: 'kitchen' }, 'living')).toBe('kitchen');
+    expect(filedAs({ ...v, rooms: ['bedroom', 'hallway'] }, 'bedroom')).toBe('bedroom');
+    expect(filedAs({ ...v, rooms: ['bathroom', 'hallway'] }, 'bedroom')).toBe('detail');
+  });
+  it('lets no text invent a second room', () => {
+    const t = { title: 'Villa in Kicukiro', description: `${'A calm home with light. '.repeat(14)}Another living area has cream curtains.` };
+    expect(textProblems(t, { numbers: [], evidence: 'living' }).join()).toContain('second room');
+    expect(textProblems(t, { numbers: [], evidence: 'voice: there is a second living room' })).toEqual([]);
   });
 });
 
