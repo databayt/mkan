@@ -96,7 +96,7 @@ const Listings = ({ properties, favoriteIds = [] }: ListingsProps) => {
     price: cardPrice(property)?.amount ?? 0,
     per: cardPrice(property)?.per ?? "night",
     currency: property.currency ?? "SDG",
-    rating: property.averageRating || 4.5, // Default rating
+    rating: property.averageRating ?? 0,
     isSuperhostBadge: false, // You can add logic for this
     isGuestFavorite: qualifiesAsGuestFavorite(property),
     isFavorite: localFavorites.has(property.id),

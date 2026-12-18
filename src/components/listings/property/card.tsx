@@ -167,12 +167,15 @@ export function PropertyCard({
             <span className="font-medium">{price > 0 ? formatCurrency(price, locale, currency ?? "SDG") : "—"}</span>
             {price > 0 && <span className="text-gray-500 text-xs"> {per === "month" ? (dict.rental?.property?.card?.month ?? "month") : dict.rental?.property?.card?.night}</span>}
           </div>
-          <div className="flex items-center">
-            <Star className="w-3 h-3 text-gray-500 fill-current" />
-            <span className="ms-1 text-xs font-medium text-gray-500">
-              {formatNumber(rating, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
-          </div>
+          {/* No reviews, no rating: never a default one. */}
+          {rating > 0 && (
+            <div className="flex items-center">
+              <Star className="w-3 h-3 text-gray-500 fill-current" />
+              <span className="ms-1 text-xs font-medium text-gray-500">
+                {formatNumber(rating, locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </div>
+          )}
         </div>
       </div>
     </div>

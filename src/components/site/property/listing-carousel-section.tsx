@@ -87,7 +87,7 @@ export function ListingCarouselSection({
     price: cardPrice(listing)?.amount ?? 0,
     per: cardPrice(listing)?.per ?? "night",
     currency: listing.currency ?? "SDG",
-    rating: listing.averageRating || 4.5,
+    rating: listing.averageRating ?? 0,
     isSuperhostBadge: false,
     isGuestFavorite: qualifiesAsGuestFavorite(listing),
     isFavorite: localFavorites.has(listing.id),

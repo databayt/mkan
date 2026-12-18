@@ -1,4 +1,4 @@
-import { BlurImage } from "@/components/atom/blur-image"
+import HostAvatar from "@/components/listings/host-avatar"
 
 import { getListingReviews, getReviewSummary } from "@/lib/actions/review-actions"
 import { getDictionary } from "@/components/internationalization/dictionaries"
@@ -13,9 +13,6 @@ interface ReviewsProps {
   /** Operator-curated Listing.isGuestFavorite — one leg of the qualification. */
   curatedGuestFavorite?: boolean
 }
-
-const FALLBACK_AVATAR =
-  "https://cdn.databayt.org/mkan/stock/photo-1534528741775-53994a69daeb.jpg"
 
 // Authentic Airbnb rating star (viewBox 0 0 32 32, fill #222222) — lifted from
 // the live reviews block; rendered tiny (≈10px) in the card meta rows.
@@ -163,14 +160,7 @@ export default async function Reviews({ listingId, lang, curatedGuestFavorite = 
             <article key={review.id} className="space-y-3">
               <div className="flex items-center gap-[14px]">
                 <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-[#DDDDDD]">
-                  <BlurImage
-                    src={reviewer?.image ?? FALLBACK_AVATAR}
-                    alt={name}
-                    width={48}
-                    height={48}
-                    plain
-                    className="h-full w-full object-cover"
-                  />
+                  <HostAvatar name={name} image={reviewer?.image} size={48} />
                 </div>
                 <div>
                   <h3 className="text-base font-medium leading-5 text-[#222222]">{name}</h3>
