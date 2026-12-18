@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { byRoom, coverPhoto, hasHomePhotos, roomOf } from '../../src/lib/home-photos';
+import { cardImages } from '../../src/lib/listing-price';
+import { brake, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, type View } from '../../scripts/crm/tiktok-photos-pure';
+
+const made = (room: string, n = 1) => `https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/photos/202612181500/${room}-${n}.webp`;
+const raw = 'https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/3.jpg';
+const view = (n: number, room: View['room'], score: number, keep = true): View => ({ n, t: n, room, score, keep, features: [] });
+
+describe('home photos on the web', () => {
+  it('reads the room from the name and never takes a raw still for a made photo', () => {
+    expect(roomOf(made('kitchen', 2))).toBe('kitchen');
+    expect(roomOf(raw)).toBeNull();
+    expect(roomOf(made('garage'))).toBeNull();
+    expect(hasHomePhotos([made('living'), raw])).toBe(false);
+    expect(hasHomePhotos([])).toBe(false);
+  });
+  it('covers with the made photo, else the poster, else the first photo', () => {
+    const video = { videoUrl: 'v.mp4', videoPosterUrl: 'p.jpg' };
+    expect(coverPhoto({ photoUrls: [made('living')], ...video })).toBe(made('living'));
+    expect(coverPhoto({ photoUrls: [raw], ...video })).toBe('p.jpg');
+    expect(coverPhoto({ photoUrls: [raw] })).toBe(raw);
+    expect(coverPhoto({ photoUrls: [] })).toBeNull();
+  });
+  it('shows the gallery on a card once the home has one', () => {
+    const video = { videoUrl: 'v.mp4', videoPosterUrl: 'p.jpg' };
+    expect(cardImages({ photoUrls: [made('living'), made('kitchen')], ...video })).toEqual([made('living'), made('kitchen')]);
+    expect(cardImages({ photoUrls: [raw], ...video })).toEqual(['p.jpg']);
+  });
+  it('groups by room in the order shown', () => {
+    expect(byRoom([made('living'), made('kitchen'), made('living', 2)]).map((g) => [g.room, g.urls.length])).toEqual([['living', 2], ['kitchen', 1]]);
+  });
+});
+
+describe('choosing and ordering', () => {
+  it('keeps only answers about frames it was shown, once each, with a known room', () => {
+    const l = parseLabels('ok {"taken":false,"views":[{"n":1,"room":"living","keep":true,"score":8},{"n":1,"room":"kitchen","keep":true,"score":9},{"n":9,"room":"living","keep":true,"score":9},{"n":2,"room":"cave","keep":true,"score":9},{"n":3,"room":"bedroom","keep":true,"score":2}]}', [{ n: 1, t: 0.5 }, { n: 2, t: 1 }, { n: 3, t: 2 }]);
+    expect(l.views.filter((v) => v.keep).map((v) => v.n)).toEqual([1]);
+  });
+  it('takes every room before a second picture of one', () => {
+    const got = pickShots([view(1, 'bedroom', 9), view(2, 'bedroom', 8), view(3, 'kitchen', 5), view(4, 'living', 4), view(5, 'living', 9, false)], 3);
+    expect(got.map((v) => v.n).sort()).toEqual([1, 3, 4]);
+  });
+  it('never shows more hallways than a listing would', () => {
+    expect(pickShots([1, 2, 3].map((n) => view(n, 'hallway', 9)))).toHaveLength(1);
+  });
+  it('opens with a wide room and then follows Airbnb', () => {
+    const s = (room: View['room'], score: number, wide: boolean, t: number) => ({ room, score, wide, t });
+    const got = orderShots([s('bathroom', 10, true, 1), s('bedroom', 7, true, 2), s('living', 6, true, 3), s('kitchen', 7, false, 4), s('living', 7, false, 5)]);
+    expect(got.map((x) => x.room)).toEqual(['living', 'living', 'kitchen', 'bedroom', 'bathroom']);
+    expect(got[0]!.wide).toBe(true);
+  });
+});
+
+describe('the checks fail closed', () => {
+  const ok = { n: 1, same: true, flaw: null, quality: 7 };
+  it('drops a photo nobody checked', () => {
+    const [a, b] = parsePairs('{"photos":[{"n":1,"same":true,"flaw":"none","quality":7}]}', 2);
+    expect(dropReason({ text: [], distance: 3, verdict: a! })).toBeNull();
+    expect(dropReason({ text: [], distance: 3, verdict: b! })).toBe('not-the-footage');
+  });
+  it('drops for text, change, a flaw or a weak picture', () => {
+    expect(dropReason({ text: ['0780'], distance: 0, verdict: ok })).toBe('text-on-photo');
+    expect(dropReason({ text: [], distance: 30, verdict: ok })).toBe('changed');
+    expect(dropReason({ text: [], distance: 0, verdict: { ...ok, flaw: 'a seam' } })).toBe('flaw');
+    expect(dropReason({ text: [], distance: 0, verdict: { ...ok, quality: 3 } })).toBe('weak');
+  });
+  it('reads a faint number, and leaves noise alone', () => {
+    const b = (text: string, conf: number) => ({ text, conf, w: 0.1, h: 0.02 });
+    expect(readable([b('07800 000', 0.3), b('I.', 1), b('350K', 0.9), b('xyz', 0.2)])).toEqual(['07800 000', '350K']);
+  });
+  it('stops a run that keeps failing, not a run that just began', () => {
+    const r = (ok: number, bad: number) => [...Array(ok).fill({ ok: true }), ...Array(bad).fill({ ok: false })];
+    expect(brake(r(0, 5))).toBe(false);
+    expect(brake(r(2, 4))).toBe(true);
+    expect(brake(r(3, 3))).toBe(false);
+  });
+});
+
+describe('what the text may say', () => {
+  const facts = { numbers: [3, 2], evidence: 'area: Kanombe\nvoice: water tank of 5,000 litres' };
+  const long = (s: string) => `${s} ${'The living room opens to a terrace through glass doors. '.repeat(6)}`;
+  it('passes a plain, sourced text', () => {
+    expect(textProblems({ title: '3-bedroom house in Kanombe', description: long('A 5,000 litre tank.') }, facts)).toEqual([]);
+  });
+  it('refuses a contact, an unsourced number, nightly words and a long title', () => {
+    const p = (title: string, d: string) => textProblems({ title, description: long(d) }, facts);
+    expect(p('House', 'Call +250 780 000 000.')).toContain('contact');
+    expect(p('House', 'A garden of 400 square metres.')).toContain('number-400');
+    expect(p('House', 'Price is per night.')).toContain('nightly-words');
+    expect(p('x'.repeat(51), '')).toContain('title-length');
+  });
+});

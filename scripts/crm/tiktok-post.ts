@@ -110,7 +110,6 @@ import {
   type CadenceEvidence,
   type CadenceVerdict,
   diskFloorGiB,
-  fillUnreadFrames,
   repostLine,
   repostReach,
   slotQuota,
@@ -136,6 +135,7 @@ import {
   type PageVideo,
   type PostRow,
 } from './tiktok-post-pure';
+import { firstLine, ocrBoxes } from './tiktok-ocr';
 import { envMinutes, isVisionFailure, mayStartRender } from './tiktok-guard-pure';
 import { shortCodeFor, loadPool } from './tiktok-short-code';
 import { shortCodeOn, shortLabel } from './tiktok-short-code-pure';
@@ -684,45 +684,8 @@ async function slideshowBody(r: PostRow, work: string): Promise<{ path: string; 
   return { path: out, dur: t.slidesLen };
 }
 // ── the broker's text, off ───────────────────────────────────────────────────
-/** Apple Vision text boxes (ocr-frames.swift --boxes), compiled once into the data dir — the same binary the TikTok lane reads with. */
-const OCR_SRC = join(__dirname, 'ocr-frames.swift');
-const OCR_BIN = join(__dirname, '.data', 'bin', 'ocr-frames');
 /** videoBody and slideshowBody both end on fps=30, so a frame's index is its time. */
 const BODY_FPS = 30;
-
-/** Where Vision sees text on each image. Throws when it cannot read one — the callers fail closed. */
-function ocrBoxes(images: string[]): TextBox[][] {
-  if (!existsSync(OCR_BIN) || statSync(OCR_BIN).mtimeMs < statSync(OCR_SRC).mtimeMs) {
-    mkdirSync(dirname(OCR_BIN), { recursive: true });
-    const tmp = `${OCR_BIN}.${process.pid}`;
-    execFileSync('swiftc', ['-O', OCR_SRC, '-o', tmp], { stdio: 'pipe' });
-    renameSync(tmp, OCR_BIN);
-  }
-  const run = (paths: string[], timeout: number): Record<string, TextBox[]> =>
-    JSON.parse(execFileSync(OCR_BIN, ['--boxes', ...paths], { encoding: 'utf8', timeout, maxBuffer: 64 * 1024 * 1024 })) as Record<string, TextBox[]>;
-  let out: Record<string, TextBox[]>;
-  try {
-    out = run(images, 600_000);
-  } catch (e) {
-    // A timeout (ETIMEDOUT) or a Vision start failure: once more, with twice the time.
-    console.log(`  … text read failed (${firstLine(e)}) — once more, longer`);
-    try {
-      out = run(images, 1_200_000);
-    } catch {
-      // Still failing: read frame by frame; a single unreadable frame is skipped (the nearest
-      // frame stands in), two or more fail the render (fillUnreadFrames).
-      out = {};
-      for (const p of images) {
-        try {
-          Object.assign(out, run([p], 300_000));
-        } catch {
-          /* left unread */
-        }
-      }
-    }
-  }
-  return fillUnreadFrames(images.map((p) => (Array.isArray(out[p]) ? out[p]! : null)));
-}
 
 /** Every (BODY_FPS / STRIP_FPS)th frame of a body from frame `offset`, as JPEGs with their times. */
 function sampleFrames(video: string, dir: string, offset: number): { t: number; path: string }[] {
@@ -735,7 +698,6 @@ function sampleFrames(video: string, dir: string, offset: number): { t: number; 
   return files.map((f, i) => ({ t: +((offset + i * stride) / BODY_FPS).toFixed(3), path: join(dir, f) }));
 }
 
-const firstLine = (e: unknown): string => String((e as { stderr?: string }).stderr || (e as Error).message).trim().split('\n')[0]!.slice(0, 160);
 
 /** The grey grid the logo finder reads each sampled frame at (1/8 of the output). */
 const GW = W / 8;

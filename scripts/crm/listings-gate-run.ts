@@ -14,6 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { gateMove, gateOf, type GateContact, type GateReason } from '../../src/lib/listing-gate-pure';
+import { hasHomePhotos } from '../../src/lib/home-photos';
 import { frameHasPhone } from './tiktok-pure';
 
 config({ path: join(process.cwd(), '.env'), quiet: true });
@@ -81,7 +82,8 @@ export async function runGate(opts: { apply: boolean; source?: string | null; qu
       hostPhone: r.host?.phoneNumber ?? null,
       contacts,
       hasPlace: !!loc && (!!(loc.state || loc.sector || loc.neighbourhood || loc.address) || (loc.latitude != null && loc.longitude != null)),
-      photosShowPhone: phones.get(r.sourceListingId ?? '') ?? false,
+      // The ledger read the raw stills; photos made from the video were read again before they were saved.
+      photosShowPhone: !hasHomePhotos(r.photoUrls) && (phones.get(r.sourceListingId ?? '') ?? false),
       hasVideo: !!r.videoUrl,
       riskScore: risk[String(r.id)]?.s ?? null,
     });
