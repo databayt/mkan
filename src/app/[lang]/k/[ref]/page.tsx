@@ -14,6 +14,7 @@ import { districtName } from "@/lib/geo/rwanda-places";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
 import { longStayCost, type CostLine } from "@/components/agent/cost";
 import { fill } from "@/components/agent/format";
+import ListingsHeader from "@/components/listings/listings-header";
 import { ChatHeader, headerButton } from "@/components/agent/header";
 import { homeIdOfRef } from "@/components/agent/home-path";
 import { LEAD_SOURCES } from "@/components/agent/search";
@@ -239,8 +240,13 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
   const place = placeOf(home, l);
 
   return (
-    <div className="mx-auto w-full max-w-lg">
+    <div className="mx-auto w-full max-w-lg lg:max-w-none">
+      {/* From lg the site header, like the room page; below it /find's own bar. */}
+      <div className="hidden lg:block">
+        <ListingsHeader disableScrollExpand />
+      </div>
       {/* /find's own bar: a tenant who opened this from WhatsApp sees whose page it is, one tap from more homes. */}
+      <div className="lg:hidden">
       <ChatHeader
         title="Mkan"
         scrolled
@@ -250,12 +256,13 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
           </Link>
         }
       />
+      </div>
     {/* One VIEW per visit (the TikTok funnel's first step on Mkan's side; leads count since 2026-11-07). */}
     <TrackView listingId={home.id} />
     <Signal kind="visit" place="k" />
-    <main className="w-full px-4 pb-16 pt-4">
+    <main className="k-main w-full px-4 pb-16 pt-4">
       {home.videoUrl && (
-        <VideoHero src={home.videoUrl} poster={home.videoPosterUrl} alt={`${t.video} ${ref_}`} labels={{ mute: t.mute, unmute: t.unmute }}>
+        <VideoHero src={home.videoUrl} poster={home.videoPosterUrl} alt={`${t.video} ${ref_}`} labels={{ mute: t.mute, unmute: t.unmute }} className="k-left k-video" overlayHiddenLg>
           <div className="rounded-2xl bg-background/90 p-3 text-foreground shadow-lg backdrop-blur-md">
             {cost && (
               <p>
@@ -283,7 +290,7 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
 
       {/* A TikTok home is its video: no photos taken from it (Abdout, 2026-11-15). */}
       {!home.videoUrl && photos.length > 0 && (
-        <div className={`-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 no-scrollbar`}>
+        <div className={`k-left k-strip -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 no-scrollbar`}>
           {photos.map((src, i) => (
             <div key={src} className={`relative aspect-[4/5] w-[85%] shrink-0 snap-center overflow-hidden rounded-2xl bg-muted`}>
               <BlurImage
@@ -299,11 +306,11 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
         </div>
       )}
 
-      <div className="mt-4 space-y-1">
-        <h1 dir="auto" className="text-start text-xl font-semibold leading-snug">
+      <div className="mt-4 space-y-1 lg:contents">
+        <h1 dir="auto" className="k-title text-start text-xl font-semibold leading-snug">
           {scrubTitle(home.title) || ref_}
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="k-left k-facts text-sm text-muted-foreground">
           {[
             place,
             home.bedrooms != null ? fill(say("beds", "{n} bd"), { n: home.bedrooms }) : null,
@@ -313,9 +320,12 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
             .filter(Boolean)
             .join(" · ")}
         </p>
-        {place && <p className="text-xs text-muted-foreground">{t.approx}</p>}
+        {place && <p className="k-left text-xs text-muted-foreground">{t.approx}</p>}
       </div>
 
+      {/* Price, trust, move-in cost and the WhatsApp ask: one box from lg (sticky card beside the video),
+          no box at all below it, so the phone's order and spacing are the plain siblings they were. */}
+      <div className="contents lg:block k-card">
       {cost && (
         <p className="mt-4">
           <span className="text-2xl font-semibold text-foreground">{money(cost.headline)}</span>{" "}
@@ -413,11 +423,17 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
         </div>
       )}
 
-      {!lost && <ShareHome lang={lang} code={ref_} labels={{ share: t.share, copied: t.copied }} />}
+      </div>
+
+      {!lost && (
+        <div className="contents lg:block k-left">
+          <ShareHome lang={lang} code={ref_} labels={{ share: t.share, copied: t.copied }} />
+        </div>
+      )}
 
       <Link
         href={`/${lang}/find`}
-        className="mt-3 flex w-full items-center justify-center rounded-full py-3 text-[15px] font-medium ring-1 ring-border transition-colors hover:bg-muted"
+        className="k-left mt-3 flex w-full items-center justify-center rounded-full py-3 text-[15px] font-medium ring-1 ring-border transition-colors hover:bg-muted"
       >
         {t.more}
       </Link>

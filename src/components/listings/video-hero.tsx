@@ -16,6 +16,8 @@ export function VideoHero({
   alt,
   labels,
   children,
+  className,
+  overlayHiddenLg = false,
 }: {
   src: string;
   poster?: string | null;
@@ -23,6 +25,10 @@ export function VideoHero({
   labels: { mute: string; unmute: string };
   /** The card over the video's lower part: rent, place, the one button. */
   children: ReactNode;
+  /** Extra classes on the video's box (the /k page sizes it from the window's height from lg). */
+  className?: string;
+  /** From lg the card sits beside the video, so the one over it is hidden (it would repeat the price). */
+  overlayHiddenLg?: boolean;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const [muted, setMuted] = useState(true);
@@ -44,7 +50,7 @@ export function VideoHero({
   }, []);
 
   return (
-    <div className="relative mx-auto aspect-[9/16] max-h-[78svh] w-full overflow-hidden rounded-2xl bg-muted">
+    <div className={`relative mx-auto aspect-[9/16] max-h-[78svh] w-full overflow-hidden rounded-2xl bg-muted ${className ?? ""}`}>
       <video
         ref={ref}
         src={src}
@@ -70,8 +76,8 @@ export function VideoHero({
       >
         {muted ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}
       </button>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/75 via-black/35 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 p-3">{children}</div>
+      <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/75 via-black/35 to-transparent ${overlayHiddenLg ? "lg:hidden" : ""}`} />
+      <div className={`absolute inset-x-0 bottom-0 p-3 ${overlayHiddenLg ? "lg:hidden" : ""}`}>{children}</div>
     </div>
   );
 }
