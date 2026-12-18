@@ -398,7 +398,10 @@ async function run(): Promise<void> {
   const tally: { ok: boolean }[] = [];
   const live: string[] = [];
   let stopped = '';
-  for (const h of homes.slice(0, Number(argv('limit', one ? '1' : '5')))) {
+  const limit = Number(argv('limit', one ? '1' : '5'));
+  let worked = 0; // photo posts and lost videos cost no time, so they do not use up the run
+  for (const h of homes) {
+    if (worked >= limit) break;
     if ((Date.now() - started) / 60_000 > MAX_MIN) {
       stopped = `time is up (${MAX_MIN} min)`;
       break;
@@ -416,6 +419,7 @@ async function run(): Promise<void> {
     };
     try {
       const r = (flag('reviewed') && reviewed(id)) || (await make(h, id));
+      if (r.status !== 'no-video') worked++;
       const secs = Math.round((Date.now() - t0) / 1000);
       const lost = Object.entries(r.dropped).map(([k, n]) => `${k} ${n}`).join(', ');
       if (r.status !== 'ready') {
@@ -438,6 +442,7 @@ async function run(): Promise<void> {
         stopped = e.message;
         break;
       }
+      worked++;
       tally.push({ ok: false });
       note({ status: 'error', why: firstLine(e), tries: (state[h.id]?.tries ?? 0) + 1 });
       console.error(`${ref}: error: ${firstLine(e)}`);
