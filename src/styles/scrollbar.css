@@ -1,23 +1,27 @@
 /* Custom Scrollbar Styles */
 
-/* Scrollbar customization for WebKit browsers (Chrome, Safari, Edge, etc.) */
-::-webkit-scrollbar {
-  width: 10px; /* Width of the scrollbar */
-}
+/* In the base layer on purpose: outside a layer, `*` beats every `scrollbar-width: none` that
+   sits in a layer, and the rows of homes drew a horizontal bar. */
+@layer base {
+  /* Scrollbar customization for WebKit browsers (Chrome, Safari, Edge, etc.) */
+  ::-webkit-scrollbar {
+    width: 10px; /* Width of the scrollbar */
+  }
 
-::-webkit-scrollbar-track {
-  background: transparent; /* Background color of the scrollbar track */
-}
+  ::-webkit-scrollbar-track {
+    background: transparent; /* Background color of the scrollbar track */
+  }
 
-::-webkit-scrollbar-thumb {
-  background: hsl(var(--border)); /* Color of the scrollbar thumb using CSS variables */
-  border-radius: 5px; /* Rounded corners for the scrollbar thumb */
-}
+  ::-webkit-scrollbar-thumb {
+    background: hsl(var(--border)); /* Color of the scrollbar thumb using CSS variables */
+    border-radius: 5px; /* Rounded corners for the scrollbar thumb */
+  }
 
-/* Scrollbar customization for Firefox */
-* {
-  scrollbar-width: thin; /* Makes the scrollbar thinner */
-  scrollbar-color: hsl(var(--border)) transparent; /* Thumb color and track background */
+  /* Scrollbar customization for Firefox */
+  * {
+    scrollbar-width: thin; /* Makes the scrollbar thinner */
+    scrollbar-color: hsl(var(--border)) transparent; /* Thumb color and track background */
+  }
 }
 
 /* Smooth scrolling */

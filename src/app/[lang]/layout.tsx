@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { preconnect } from 'react-dom';
-import { Inter } from 'next/font/google';
+import { Inter, Wix_Madefor_Text } from 'next/font/google';
 import localFont from 'next/font/local';
 import { getDictionary } from '@/components/internationalization/dictionaries';
 import { DictionaryProvider } from '@/components/internationalization/dictionary-context';
@@ -36,6 +36,15 @@ export const viewport: Viewport = {
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
+  display: 'optional'
+});
+
+// The Latin UI face: the closest free match to Airbnb's own (licensed) Cereal. Over the home
+// page's strings its widths are within 1% of Cereal's at 400, 500 and 600. Inter stays for the
+// Mkan wordmark only (atom/mkan-logo.tsx).
+const madefor = Wix_Madefor_Text({
+  subsets: ['latin'],
+  variable: '--font-madefor',
   display: 'optional'
 });
 
@@ -104,12 +113,12 @@ export default async function LocaleLayout({
     <html
       lang={lang}
       dir={config.dir}
-      className={`${inter.variable} ${thmanyahText.variable}`}
+      className={`${inter.variable} ${madefor.variable} ${thmanyahText.variable}`}
       data-rw-live={rwLive() ? '1' : undefined}
       suppressHydrationWarning
     >
       <body
-        className={`${isRTL ? thmanyahText.className : inter.className} antialiased`}
+        className={`${isRTL ? thmanyahText.className : madefor.className} antialiased`}
       >
         {/* Pre-paint blur-up: a photo sharpens the moment its bytes land, not
             when React hydrates seconds later on a slow phone. Image load

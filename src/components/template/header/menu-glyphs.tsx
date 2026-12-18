@@ -4,9 +4,9 @@
  * stroke:currentColor, round caps/joins — rendered at one uniform size so
  * every row's glyph has identical optical weight.
  *
- * MenuGlyph, CloseGlyph and the globe are Airbnb's literal header icons
+ * MenuGlyph and GuestGlyph are Airbnb's literal header icons
  * lifted verbatim from the live header — path data AND stroke width (3 at
- * 16px, 5.333333333333333 at 12px, 2.4 at 20px); WishlistGlyph is the
+ * 16px, 2.4 at 20px); WishlistGlyph is the
  * literal "Save to wishlist" heart lifted from their listing cards and
  * HelpGlyph is the authentic "?" from the guest menu. The rest are
  * login-gated on Airbnb so they're redrawn in the same 32-grid DLS style
@@ -62,8 +62,7 @@ export const MenuGlyph = ({ size = 16 }: { size?: number }) => (
 
 export const CloseGlyph = ({ size = 12 }: { size?: number }) => (
   <StrokeGlyph size={size} strokeWidth={5.333333333333333}>
-    <path d="m20.666 20.666 10 10" />
-    <path d="m24.0002 12.6668c0 6.2593-5.0741 11.3334-11.3334 11.3334-6.2592 0-11.3333-5.0741-11.3333-11.3334 0-6.2592 5.0741-11.3333 11.3333-11.3333 6.2593 0 11.3334 5.0741 11.3334 11.3333z" fill="none" />
+    <path d="m6 6 20 20M26 6 6 26" />
   </StrokeGlyph>
 );
 
@@ -108,10 +107,15 @@ export const LogoutGlyph = ({ size = 20 }: { size?: number }) => (
 );
 
 export const GlobeGlyph = ({ size = 20 }: { size?: number }) => (
-  // Airbnb's literal header globe (20×20 in the 32-grid, stroke-width 2.4,
-  // circle r=14, one continuous cross curve). Replaces the old r=12.5
-  // two-arc redraw so the header, the locale dialog and the footer all draw
-  // the same mark.
+  <StrokeGlyph size={size} strokeWidth={2.4}>
+    <circle cx="16" cy="16" r="14" />
+    <path d="M2 16h28" />
+    <path d="M16 2c4 4 6 8.7 6 14s-2 10-6 14c-4-4-6-8.7-6-14s2-10 6-14z" />
+  </StrokeGlyph>
+);
+
+// The guest's "Log in or sign up" button in the wide header.
+export const GuestGlyph = ({ size = 20 }: { size?: number }) => (
   <StrokeGlyph size={size} strokeWidth={2.4}>
     <circle cx="16" cy="16" r="14" />
     <path d="m26.46 25.62c-1.58-2.81-4.26-4.9-7.46-5.73v-.72c1.79-1.04 3-2.96 3-5.17 0-3.31-2.69-6-6-6s-6 2.69-6 6c0 2.22 1.21 4.14 3 5.17v.72c-3.16.82-5.83 2.87-7.42 5.64" />

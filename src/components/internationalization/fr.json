@@ -3252,7 +3252,8 @@
       "showMore": "Afficher plus",
       "previous": "Logements précédents",
       "next": "Plus de logements",
-      "destinations": "Des quartiers pour vous"
+      "destinations": "Des quartiers pour vous",
+      "seeAll": "Tout afficher"
     },
     "nav": {
       "label": "Principal",

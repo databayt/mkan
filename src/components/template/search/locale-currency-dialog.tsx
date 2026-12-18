@@ -137,10 +137,15 @@ const CURRENCY_STORAGE_KEY = "mkan_currency";
 interface LocaleCurrencyDialogProps {
   /** Optional custom trigger; defaults to the globe pill used in the header. */
   children?: React.ReactNode;
+  /** Controlled use, from a menu row: no trigger is drawn. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export default function LocaleCurrencyDialog({
   children,
+  open: controlledOpen,
+  onOpenChange,
 }: LocaleCurrencyDialogProps) {
   const { locale, isRTL } = useLocale();
   const router = useRouter();
@@ -151,7 +156,9 @@ export default function LocaleCurrencyDialog({
   const languages = country === "RW" ? LANGUAGES_RW : LANGUAGES;
   const currencies = country === "RW" ? CURRENCIES_RW : CURRENCIES;
 
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = controlledOpen ?? ownOpen;
+  const setOpen = onOpenChange ?? setOwnOpen;
   const [tab, setTab] = useState<"language" | "currency">("language");
   const [translate, setTranslate] = useState(true);
   const [currency, setCurrency] = useState<string>("SDG");
@@ -182,7 +189,7 @@ export default function LocaleCurrencyDialog({
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={setOpen}>
-      <DialogPrimitive.Trigger asChild>
+      {controlledOpen === undefined && <DialogPrimitive.Trigger asChild>
         {children ?? (
           <button
             className="w-10 h-10 bg-[#f2f2f2] hover:bg-[#ebebeb] rounded-full flex items-center justify-center transition-colors cursor-pointer outline-none"
@@ -209,7 +216,7 @@ export default function LocaleCurrencyDialog({
             </svg>
           </button>
         )}
-      </DialogPrimitive.Trigger>
+      </DialogPrimitive.Trigger>}
 
       <DialogPrimitive.Portal>
         <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-black/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />

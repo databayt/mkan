@@ -109,7 +109,6 @@
   }
   .home-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 40px; height: 60px; border-radius: 8px; }
   .home-tab-icon { position: absolute; top: -9px; left: calc(50% - 27px); }
-  [dir="ltr"] .home-tab-label { letter-spacing: -0.01em; }
   .home-tab-label { font-size: 14px; line-height: 18px; font-weight: 500; white-space: nowrap; transition: color 0.2s; }
   .home-tab-line { position: absolute; bottom: -9px; height: 3px; border-radius: 1.5px; background: #222222; }
 
@@ -166,6 +165,40 @@
     padding-bottom: 5px;
     margin-bottom: -5px;
   }
+  /* The last card of a row: "See all" under three tilted photos, placed from the card's centre. */
+  .home-all {
+    position: relative;
+    display: block;
+    aspect-ratio: 1 / 0.95;
+    border-radius: 20px;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.02), 0 2px 6px rgb(0 0 0 / 0.04), 0 4px 8px rgb(0 0 0 / 0.1);
+  }
+  .home-all-photo {
+    position: absolute;
+    left: calc(50% - 32px);
+    top: calc(50% - 32px);
+    width: 64px;
+    height: 64px;
+    overflow: hidden;
+    border: 3px solid #ffffff;
+    border-radius: 12px;
+    background: #dddddd;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.02), 0 2px 6px rgb(0 0 0 / 0.04), 0 4px 8px rgb(0 0 0 / 0.1);
+  }
+  .home-all-photo:nth-child(1) { transform: translate(-11.5px, -28.5px) rotate(-2deg); }
+  .home-all-photo:nth-child(2) { transform: translate(25.5px, -16.5px) rotate(6deg); }
+  .home-all-photo:nth-child(3) { transform: translate(-23.5px, -4px) rotate(-5deg); }
+  .home-all-label {
+    position: absolute;
+    inset-inline: 8px;
+    top: calc(50% + 45px);
+    text-align: center;
+    font-size: 13px;
+    line-height: 16px;
+    font-weight: 500;
+    color: #222222;
+  }
   /* Destinations: the photo is 124 x 118 at 1440 (ten a screen), 134 x 127 at 768 (five), 106 x 100 on a phone. */
   .home-dest-photo {
     position: relative;
@@ -195,7 +228,7 @@
   .home-continue-kind { display: flex; align-items: center; gap: 4px; font-size: 11px; line-height: 16px; color: #6c6c6c; }
   .home-continue-kind svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.5; }
   .home-continue-title { font-size: 16px; line-height: 20px; font-weight: 500; color: #222222; }
-  .home-continue-sub { display: flex; align-items: center; gap: 6px; min-height: 16px; font-size: 12px; line-height: 16px; color: #6c6c6c; }
+  .home-continue-sub { display: flex; align-items: center; gap: 6px; min-height: 16px; font-size: 12px; line-height: 16px; font-weight: 400; color: #6c6c6c; }
   .home-continue-arrow { flex: none; width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 4; }
   .home-continue-stack { position: relative; isolation: isolate; flex: none; width: 72px; height: 72px; }
   .home-continue-photo {
@@ -236,7 +269,7 @@
     /* Under the band the rows start 39px below it: the title lands at y329 at 768, y330 at 1440. */
     .home-rows.home-rows-banded { padding-top: 39px; }
     /* Tablet and desktop: one centred line over a full-width rule. */
-    .home-continue { margin: 0; height: 87px; border-bottom: 1px solid #ebebeb; background: #ffffff; display: flex; justify-content: center; }
+    .home-continue { margin: 0; height: 87px; border-bottom: 1px solid #dddddd; background: #ffffff; display: flex; justify-content: center; }
     .home-continue-link { height: 86px; padding: 15px 24px; border-radius: 0; box-shadow: none; justify-content: flex-start; }
     [dir="rtl"] .home-continue-link { padding: 15px 24px; }
     .home-continue-text { flex-direction: row; align-items: center; gap: 6px; }

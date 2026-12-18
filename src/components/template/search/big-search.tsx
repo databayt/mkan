@@ -635,7 +635,7 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
                  the active "Where" pill and pushed the label up. Pinning 18px
                  here keeps the segment the same height as When/Who. */
               style={{ display: "block", height: 18, lineHeight: "18px", fontSize: 14, padding: 0, margin: 0, boxSizing: "border-box" }}
-              className="w-full bg-transparent border-0 border-none text-[#222222] placeholder-[#6a6a6a] focus:outline-none focus:ring-0 focus:border-none focus-visible:ring-0 outline-none"
+              className="w-full bg-transparent border-0 border-none text-[#222222] placeholder-[#6c6c6c] focus:outline-none focus:ring-0 focus:border-none focus-visible:ring-0 outline-none"
               autoFocus
             />
           </div>
@@ -650,7 +650,7 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
             <div style={{ fontSize: 12, fontWeight: 500, lineHeight: '16px', color: '#222222', marginBottom: 2 }} className="whitespace-nowrap">
               {dict.search?.where ?? "Where"}
             </div>
-            <div className="text-sm leading-[18px] text-[#6a6a6a] truncate">
+            <div className="text-sm leading-[18px] text-[#6c6c6c] truncate">
               {selectedLocation || wherePlaceholder}
             </div>
           </button>
@@ -676,7 +676,7 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
             <div style={{ fontSize: 12, fontWeight: 500, lineHeight: '16px', color: '#222222', marginBottom: 2 }} className="whitespace-nowrap">
               {dict.search?.when ?? "When"}
             </div>
-            <div className="text-sm leading-[18px] text-[#6a6a6a]">{getDatesDisplayText()}</div>
+            <div className="text-sm leading-[18px] text-[#6c6c6c]">{getDatesDisplayText()}</div>
           </div>
         </button>
 
@@ -706,7 +706,7 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
             <div style={{ fontSize: 12, fontWeight: 500, lineHeight: '16px', color: '#222222', marginBottom: 2 }} className="whitespace-nowrap">
               {thirdLabel}
             </div>
-            <div className="text-sm leading-[18px] text-[#6a6a6a] truncate">{thirdValue}</div>
+            <div className="text-sm leading-[18px] text-[#6c6c6c] truncate">{thirdValue}</div>
           </div>
 
           {/* Search Button. 48×48px circle; expands with label when a segment

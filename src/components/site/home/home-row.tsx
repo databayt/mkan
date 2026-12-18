@@ -163,6 +163,26 @@ export function HomeRowShell({
   );
 }
 
+/** The end of a row: the full list, behind three of its photos. */
+function SeeAllCard({ href, cards }: { href: string; cards: HomeCardData[] }) {
+  const label = useDictionary().home?.places?.seeAll ?? "See all";
+  const [first, second, third] = cards.filter((c) => c.image);
+  return (
+    <Link href={href} prefetch={false} className="home-all">
+      {/* Drawn back to front: the second home is on top, as on airbnb.com. */}
+      {[first, third, second].map(
+        (c) =>
+          c && (
+            <span key={c.id} aria-hidden className="home-all-photo">
+              <PropertyImage src={c.image} alt="" sizes="64px" blurDataURL={c.blur} seed={c.id} />
+            </span>
+          ),
+      )}
+      <span className="home-all-label">{label}</span>
+    </Link>
+  );
+}
+
 /** One titled row of homes. */
 export function HomeRow({ row, first = false }: { row: HomeRowData; first?: boolean }) {
   return (
@@ -170,6 +190,7 @@ export function HomeRow({ row, first = false }: { row: HomeRowData; first?: bool
       {row.cards.map((c, i) => (
         <HomeCard key={c.id} card={c} priority={first && i < 2} />
       ))}
+      {row.href && row.cards.length > 0 && <SeeAllCard href={row.href} cards={row.cards} />}
     </HomeRowShell>
   );
 }

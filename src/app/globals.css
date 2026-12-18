@@ -61,7 +61,7 @@
   /* next/font variable classes sit on <html> ([lang]/layout.tsx), so these
      var() references resolve at :root. */
   --font-sans:
-    var(--font-inter), ui-sans-serif, system-ui, -apple-system,
+    var(--font-madefor), ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);

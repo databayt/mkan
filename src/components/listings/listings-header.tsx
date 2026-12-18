@@ -27,6 +27,7 @@ import useSearchHeaderStore, { type SearchSegment } from "@/hooks/useSearchHeade
 
 const dropdownTranslations = {
   en: {
+    languages: "Languages & currency",
     becomeHost: "Become a host",
     switchToHosting: "Switch to hosting",
     helpCenter: "Help Center",
@@ -46,6 +47,7 @@ const dropdownTranslations = {
     travel: "Travel",
   },
   ar: {
+    languages: "اللغات والعملة",
     becomeHost: "كن مضيفاً",
     switchToHosting: "التبديل إلى الاستضافة",
     helpCenter: "مركز المساعدة",
@@ -65,6 +67,7 @@ const dropdownTranslations = {
     travel: "السفر",
   },
   rw: {
+    languages: "Indimi n'ifaranga",
     becomeHost: "Aba umucumbikiye",
     switchToHosting: "Hindukira ku gucumbikira",
     helpCenter: "Ikigo cy'ubufasha",
@@ -84,6 +87,7 @@ const dropdownTranslations = {
     travel: "Gutembera",
   },
   fr: {
+    languages: "Langues et devise",
     becomeHost: "Devenir hôte",
     switchToHosting: "Passer en mode hôte",
     helpCenter: "Centre d'aide",
@@ -135,6 +139,8 @@ const MENU_CARD_STYLE = {
 // stroke widths; the rest is the same 32-grid DLS style, plus the authentic
 // Help "?"). Also used by the mobile menu sheet.
 import {
+  GlobeGlyph,
+  GuestGlyph,
   MenuGlyph,
   WishlistGlyph,
   TripsGlyph,
@@ -230,6 +236,7 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
   }, [isExpanded, tw, ty, th]);
 
   // The shell lands on the pill's real width, which follows the language and the search.
+  const [localeOpen, setLocaleOpen] = useState(false);
   const smallRef = useRef<HTMLDivElement>(null);
   const [smallWidth, setSmallWidth] = useState(376);
   useEffect(() => {
@@ -391,7 +398,7 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                 {isAuthed ? labels.switchToHosting : labels.becomeHost}
               </Link>
 
-              {/* Guest → globe (language & currency dialog).
+              {/* Guest → log in or sign up; language & currency is a row of the menu.
                   Signed in → account avatar linking to the profile/account page
                   (40px circle to match the globe + hamburger footprint). */}
               {isAuthed ? (
@@ -408,7 +415,13 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                   </Avatar>
                 </Link>
               ) : (
-                <LocaleCurrencyDialog />
+                <Link
+                  href={`/${locale}/login`}
+                  aria-label={labels.loginOrSignup}
+                  className="grid size-10 place-items-center rounded-full bg-[#f2f2f2] text-[#222222] outline-none transition-colors hover:bg-[#ebebeb]"
+                >
+                  <GuestGlyph />
+                </Link>
               )}
 
               {/* User Dropdown Trigger — 40px circle, #f2f2f2≈gray-100, 16px
@@ -430,6 +443,11 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                   className="bg-white p-0 py-3 border-0 overflow-hidden z-[100]"
                   style={MENU_CARD_STYLE}
                 >
+                  <DropdownMenuItem onSelect={() => setLocaleOpen(true)} className={MENU_ROW}>
+                    <GlobeGlyph />
+                    <span>{labels.languages}</span>
+                  </DropdownMenuItem>
+
                   {/* Top section mirrors the live menu: when SIGNED IN, Airbnb
                       surfaces the traveler's personal links here (Wishlists,
                       Trips, Profile, Account); when SIGNED OUT it leads with the
@@ -581,6 +599,7 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
                   )}
                 </DropdownMenuContent>
               </DropdownMenu>
+              <LocaleCurrencyDialog open={localeOpen} onOpenChange={setLocaleOpen} />
             </div>
           </div>
         </div>
