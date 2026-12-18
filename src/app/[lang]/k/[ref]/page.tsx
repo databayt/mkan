@@ -21,11 +21,14 @@ import { LEAD_SOURCES } from "@/components/agent/search";
 import { continueOnWhatsApp } from "@/components/agent/wa-link";
 import { brokerSendMode } from "@/components/agent/broker-sends";
 import { K_PAGE_MARK } from "@/components/agent/whatsapp-format";
-import { scrubTitle } from "@/lib/redact";
+import { coverPhoto, hasHomePhotos } from "@/lib/home-photos";
+import { redactPublic, scrubTitle } from "@/lib/redact";
 import { Signal } from "@/components/analytics/signal";
 import TrackView from "@/components/analytics/track-view";
 import { WhatsAppCta } from "./whatsapp-cta";
 import { ShareHome } from "./share-home";
+import { HomeGallery } from "./home-gallery";
+import { GALLERY_COPY } from "./home-gallery-copy";
 import { VideoHero } from "@/components/listings/video-hero";
 import { pickSimilar } from "./similar-pure";
 import { brokerAnswers } from "@/components/agent/broker";
@@ -62,6 +65,7 @@ const fetchHome = cache(async (id: number) =>
         code: true,
         sourceListingId: true,
         title: true,
+        description: true,
         photoUrls: true,
         videoUrl: true,
         videoPosterUrl: true,
@@ -167,7 +171,7 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
     description: [price, placeOf(home, l), home.bedrooms != null ? fill((c?.beds as string) ?? "{n} bd", { n: home.bedrooms }) : null].filter(Boolean).join(" · "),
     locale: lang,
     path,
-    image: home.videoPosterUrl ?? home.photoUrls?.[0],
+    image: coverPhoto(home) ?? undefined,
     // Indexed once it passes the trust gate (published); a draft lead stays out of search engines.
     noIndex: !home.isPublished || !!home.lostAt,
   });
@@ -237,6 +241,10 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
   };
   const range = (low: number, high: number) => (high !== low ? fill(say("range", "{low} – {high}"), { low: money(low), high: money(high) }) : money(low));
   const photos = home.photoUrls.slice(0, 8);
+  // Photos made from the home's own video come first, the video below them (Abdout, 2026-12-18).
+  const made = hasHomePhotos(home.photoUrls);
+  // Written with the photos. A broker's own text can carry a number: anything that looks like a contact hides it.
+  const about = made && home.description && redactPublic(home.description) === home.description ? home.description : null;
   const place = placeOf(home, l);
 
   return (
@@ -261,7 +269,9 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
     <TrackView listingId={home.id} />
     <Signal kind="visit" place="k" />
     <main className="k-main w-full px-4 pb-16 pt-4">
-      {home.videoUrl && (
+      {made && <HomeGallery photos={home.photoUrls} alt={scrubTitle(home.title) || ref_} labels={GALLERY_COPY[l]} className="k-left" />}
+
+      {home.videoUrl && !made && (
         <VideoHero src={home.videoUrl} poster={home.videoPosterUrl} alt={`${t.video} ${ref_}`} labels={{ mute: t.mute, unmute: t.unmute }} className="k-left k-video" overlayHiddenLg>
           <div className="rounded-2xl bg-background/90 p-3 text-foreground shadow-lg backdrop-blur-md">
             {cost && (
@@ -288,8 +298,8 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
         </VideoHero>
       )}
 
-      {/* A TikTok home is its video: no photos taken from it (Abdout, 2026-11-15). */}
-      {!home.videoUrl && photos.length > 0 && (
+      {/* A home with neither: the broker's own pictures. The raw stills of a video never stand beside it. */}
+      {!made && !home.videoUrl && photos.length > 0 && (
         <div className={`k-left k-strip -mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 no-scrollbar`}>
           {photos.map((src, i) => (
             <div key={src} className={`relative aspect-[4/5] w-[85%] shrink-0 snap-center overflow-hidden rounded-2xl bg-muted`}>
@@ -364,7 +374,7 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
                 <li key={s.id}>
                   <Link href={`/${lang}/k/K${s.id}`} className="flex gap-3 rounded-xl p-2 ring-1 ring-border transition-colors hover:bg-muted">
                     <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-                      {(s.videoPosterUrl ?? s.photoUrls[0]) && <BlurImage src={(s.videoPosterUrl ?? s.photoUrls[0])!} alt="" fill sizes="64px" className="object-cover" />}
+                      {coverPhoto(s) && <BlurImage src={coverPhoto(s)!} alt="" fill sizes="64px" className="object-cover" />}
                     </span>
                     <span className="min-w-0 text-sm">
                       <span dir="auto" className="block truncate font-medium">{scrubTitle(s.title) || `K${s.id}`}</span>
@@ -424,6 +434,19 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
       )}
 
       </div>
+
+      {about && (
+        <div lang="en" dir="auto" className="k-left mt-6 whitespace-pre-line border-t border-border pt-6 text-start text-[15px] leading-relaxed">
+          {about}
+        </div>
+      )}
+      {made && home.videoUrl && (
+        <div className="k-left mt-6">
+          <VideoHero src={home.videoUrl} poster={home.videoPosterUrl} alt={`${t.video} ${ref_}`} labels={{ mute: t.mute, unmute: t.unmute }} className="k-video">
+            {null}
+          </VideoHero>
+        </div>
+      )}
 
       {!lost && (
         <div className="contents lg:block k-left">

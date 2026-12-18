@@ -10,6 +10,7 @@ import { continueOnWhatsApp } from "@/components/agent/wa-link";
 import { TODAY_MARK } from "@/components/agent/whatsapp-format";
 import { TtCta } from "@/app/[lang]/tt/tt-cta";
 import { loadLatest } from "./load";
+import { hasHomePhotos } from "@/lib/home-photos";
 
 const MAX_POSTERS = 5;
 
@@ -51,7 +52,7 @@ export async function TodayStrip({ lang, d }: { lang: string; d: Dictionary }) {
               <Link href={homePath(lang, h.id)} prefetch={false} className="block" aria-label={label}>
                 <span className="relative block aspect-[3/4] overflow-hidden rounded-xl bg-muted">
                   <BlurImage
-                    src={(h.videoPosterUrl ?? h.photo)!}
+                    src={(h.photo && hasHomePhotos([h.photo]) ? h.photo : h.videoPosterUrl ?? h.photo)!}
                     alt={label}
                     fill
                     sizes="160px"

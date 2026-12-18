@@ -8,6 +8,7 @@ import { TODAY_MARK } from "@/components/agent/whatsapp-format";
 import type { Dictionary } from "@/components/internationalization/dictionaries";
 import type { Locale } from "@/components/internationalization/config";
 import { formatCurrency } from "@/lib/i18n/formatters";
+import { hasHomePhotos } from "@/lib/home-photos";
 import { scrubTitle } from "@/lib/redact";
 import type { TodayHome } from "@/lib/tt/homes";
 
@@ -23,7 +24,8 @@ export function HomeCard({ home, lang, l, d, priority = false }: { home: TodayHo
   const t = d.today;
   const card = d.agent?.card;
   const label = scrubTitle(home.title) || home.ref;
-  const poster = home.videoPosterUrl ?? (home.videoUrl ? null : home.photo);
+  const made = home.photo && hasHomePhotos([home.photo]) ? home.photo : null; // the cover made from its video
+  const poster = made ?? home.videoPosterUrl ?? (home.videoUrl ? null : home.photo);
   return (
     <li>
       <Link

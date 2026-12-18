@@ -23,7 +23,7 @@ export function VideoHero({
   poster?: string | null;
   alt: string;
   labels: { mute: string; unmute: string };
-  /** The card over the video's lower part: rent, place, the one button. */
+  /** The card over the video's lower part: rent, place, the one button. Null where photos come first and carry none. */
   children: ReactNode;
   /** Extra classes on the video's box (the /k page sizes it from the window's height from lg). */
   className?: string;
@@ -76,8 +76,12 @@ export function VideoHero({
       >
         {muted ? <VolumeX className="size-4" aria-hidden /> : <Volume2 className="size-4" aria-hidden />}
       </button>
-      <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/75 via-black/35 to-transparent ${overlayHiddenLg ? "lg:hidden" : ""}`} />
-      <div className={`absolute inset-x-0 bottom-0 p-3 ${overlayHiddenLg ? "lg:hidden" : ""}`}>{children}</div>
+      {children && (
+        <>
+          <div className={`pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/75 via-black/35 to-transparent ${overlayHiddenLg ? "lg:hidden" : ""}`} />
+          <div className={`absolute inset-x-0 bottom-0 p-3 ${overlayHiddenLg ? "lg:hidden" : ""}`}>{children}</div>
+        </>
+      )}
     </div>
   );
 }

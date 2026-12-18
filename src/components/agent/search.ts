@@ -16,6 +16,7 @@ import type { ShortlistItem } from "./types";
 import { brokerAnswerRates, brokerAnswers } from "./broker";
 import { silentHomes } from "./broker-rank";
 import { AREAS, boxAround, NEIGHBOURHOOD_RADIUS_KM, neighbourhoodNamed } from "./areas";
+import { coverPhoto } from "@/lib/home-photos";
 import { scrubTitle } from "@/lib/redact";
 import { bestTier, loadTierBook } from "@/lib/trust/broker-stats";
 import type { Tier } from "@/lib/trust/broker-score-pure";
@@ -357,8 +358,7 @@ export async function toShortlist(ranked: Ranked[], lang: Locale, near?: string 
         path: isLead(row) ? row.sourceUrl ?? "" : listingPath(lang, row),
         // A broker's number, handle or link written into an ad's title never reaches the tenant.
         title: scrubTitle(titleById.get(row.id) ?? row.title ?? ""),
-        // A TikTok home with its video: the video's poster, never a photo taken from it.
-        photo: (row.videoUrl && row.videoPosterUrl) || row.photoUrls[0] || null,
+        photo: coverPhoto(row),
         district: row.location?.state ?? null,
         zone: row.location?.neighbourhood ?? row.location?.sector ?? null,
         homeType: homeTypeOf(row.propertyType),
