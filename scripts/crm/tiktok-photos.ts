@@ -104,7 +104,8 @@ async function develop(dir: string, made: Made[]): Promise<(string | null)[]> {
     rmSync(d, { recursive: true, force: true });
     mkdirSync(d, { recursive: true });
   }
-  made.forEach((m, i) => m.file && writeFileSync(join(inDir, `${i}.png`), readFileSync(m.file)));
+  // Four times 800 is already twice the photo's final size: anything larger costs minutes and shows nothing.
+  for (const [i, m] of made.entries()) if (m.file) await sharp(m.file).resize(800, 800, { fit: 'inside', withoutEnlargement: true, kernel: 'lanczos3' }).png().toFile(join(inDir, `${i}.png`));
   execFileSync('nice', [REALESRGAN, '-i', inDir, '-o', upDir, '-n', 'realesrgan-x4plus', '-s', '4', '-f', 'png', '-m', join(dirname(REALESRGAN), 'models')], { stdio: ['ignore', 'pipe', 'pipe'], timeout: 1_800_000 });
   const out: (string | null)[] = [];
   for (const [i, m] of made.entries()) {

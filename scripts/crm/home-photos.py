@@ -152,6 +152,31 @@ def step(ka, da, kb, db):
     return H if H is not None and ok.sum() >= 12 and ok.mean() >= 0.4 else None
 
 
+def same_moment(im, frames, t) -> bool:
+    """Is this the picture that reading the video in order gave for this time? A jump can land elsewhere."""
+    k = int(np.argmin([abs(x - t) for x, _ in frames]))
+    look = lambda i: cv2.resize(cv2.GaussianBlur(cv2.cvtColor(i, cv2.COLOR_BGR2GRAY), (0, 0), 6), (24, 40)).astype(np.float32)
+    here = look(im)
+    return min(float(np.abs(here - look(img(frames, j))).mean()) for j in range(max(0, k - 1), min(len(frames), k + 2))) < 9
+
+
+def seekable(video: str, out: Path, frames, rate, ats) -> str:
+    """Some phones' HEVC sends every jump to the first frame, without an error. Such a video is copied once
+    into a form that jumps exactly."""
+    cap = cv2.VideoCapture(video)
+    for at in ats:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, round(at * rate)))
+        ok, im = cap.read()
+        if not ok or not same_moment(im, frames, at):
+            break
+    else:
+        return video
+    copy = out / "seek.mp4"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", video, "-an", "-vf", "scale='min(720,iw)':-2", "-r", f"{rate:.6f}", "-c:v", "libx264",
+                    "-preset", "ultrafast", "-crf", "10", "-g", "10", "-bf", "0", "-pix_fmt", "yuv420p", str(copy)], check=True, timeout=300)
+    return str(copy)
+
+
 def follow(cap, rate, at, frames, boxes, still, sift):
     """The frames around one moment with the homography that takes each to it, chained frame by frame."""
     gap = max(1, round(rate / DENSE))
@@ -178,7 +203,7 @@ def follow(cap, rate, at, frames, boxes, still, sift):
         for k in near:
             mask |= overlay_mask(im.shape, boxes[k], still)
         got[(f - mid) // gap] = (im, mask, f / rate)
-    if 0 not in got:
+    if 0 not in got or not same_moment(got[0][0], frames, at):
         return None, []
     out = []
     for way in (1, -1):
@@ -538,6 +563,8 @@ def main():
     h0, w0 = img(frames, 0).shape[:2]
     frames_area = h0 * w0
     quiet = [(t, sharpness(img(frames, i), still)[0]) for i, (t, _) in enumerate(frames)]
+    ats = [float(x) for x in opt["at"].split(",")]
+    video = seekable(video, out, frames, rate, ats)
     local = threading.local()
 
     def one(job):
@@ -566,7 +593,8 @@ def main():
 
     # Two at a time: OpenCV works outside Python's lock, and more would crowd the Mac's other jobs.
     with ThreadPoolExecutor(2) as pool:
-        made = list(pool.map(one, enumerate(float(x) for x in opt["at"].split(","))))
+        made = list(pool.map(one, enumerate(ats)))
+    (out / "seek.mp4").unlink(missing_ok=True)
     print(json.dumps({"photos": made}))
 
 
