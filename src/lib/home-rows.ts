@@ -6,12 +6,14 @@ import { db } from "@/lib/db";
 import { unstable_cache } from "next/cache";
 import { SEARCH_LISTING_SELECT } from "@/lib/listing-select";
 import { getHomeListingsFor, zoneSuggestionsFor } from "@/lib/search-queries";
-import { localizeNested } from "@/components/translation/localize";
+import { localizeListings, localizeNested } from "@/components/translation/localize";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
 import { cardImages, cardPrice } from "@/lib/listing-price";
 import { coverBlurOf } from "@/lib/image-variants";
 import { listingSegment } from "@/lib/listing-code";
 import { qualifiesAsGuestFavorite } from "@/lib/guest-favorite";
+import { HOTEL_CODES } from "@/config/hotels";
+import { catalogueCountry } from "@/lib/country";
 import { formatCurrency, formatNumber } from "@/lib/i18n/formatters";
 import type { Dictionary } from "@/components/internationalization/dictionaries";
 import type { Locale } from "@/components/internationalization/config";
@@ -33,11 +35,16 @@ export interface HomeCardData {
   price: string;
   rating?: string;
   isGuestFavorite: boolean;
+  /** A pill on the photo, in the guest-favourite style. Only real data goes here. */
+  badge?: string;
+  /** A second line under the title. Only real data goes here. */
+  note?: string;
 }
 export interface HomeRowData {
   key: string;
   title: string;
-  href: string;
+  /** The full list behind the title; a row with none is plain text, without the arrow. */
+  href?: string;
   cards: HomeCardData[];
 }
 export interface HomePlace {
@@ -45,6 +52,11 @@ export interface HomePlace {
   name: string;
   note: string;
   href: string;
+}
+/** A neighbourhood card: a real photo of a home there, its name and how many homes it holds. */
+export interface HomeDestination extends HomePlace {
+  image: string;
+  blur?: string;
 }
 export interface HomePlaceTab {
   key: string;
@@ -74,10 +86,37 @@ const zoneHomes = unstable_cache(
   { revalidate: 300, tags: ["listings"] }
 );
 
+/** The published homes that are really hotels (config/hotels.ts), for the country. */
+const hotelsFor = unstable_cache(
+  async (country: Country) => {
+    try {
+      const only = catalogueCountry(country);
+      return await db.listing.findMany({
+        where: {
+          code: { in: [...HOTEL_CODES] },
+          isPublished: true,
+          draft: false,
+          ...(only ? { location: { country: { equals: only } } } : {}),
+        },
+        select: SEARCH_LISTING_SELECT,
+        orderBy: { id: "asc" },
+      });
+    } catch {
+      return [];
+    }
+  },
+  ["home-hotels"],
+  { revalidate: 300, tags: ["listings"] }
+);
+
 const zoneOf = (l: { location: { neighbourhood?: string | null; sector?: string | null } | null }) =>
   l.location?.neighbourhood ?? l.location?.sector ?? null;
 
-function toCard(l: Listing, lang: Locale, d: Dictionary): HomeCardData {
+/**
+ * One home as a card. `named` is for homes that are not a room in a flat (a hotel): the title is
+ * the listing's own name (already in the visitor's language when a translation exists), not "Apartment in …".
+ */
+export function toCard(l: Listing, lang: Locale, d: Dictionary, opts: { named?: boolean } = {}): HomeCardData {
   const card = d.rental?.property?.card as Record<string, string> | undefined;
   const types = d.rental?.property?.types as Record<string, string> | undefined;
   const single = d.agent?.card?.types as Record<string, string> | undefined;
@@ -93,7 +132,7 @@ function toCard(l: Listing, lang: Locale, d: Dictionary): HomeCardData {
     href: `/${lang}/listings/${listingSegment(l)}`,
     image: cardImages(l)[0],
     blur: coverBlurOf(l),
-    title: place ? `${type} ${card?.in ?? "in"} ${place}` : type,
+    title: opts.named && l.title?.trim() ? l.title.trim() : place ? `${type} ${card?.in ?? "in"} ${place}` : type,
     price: !amount
       ? "—"
       : price?.per === "month"
@@ -106,7 +145,11 @@ function toCard(l: Listing, lang: Locale, d: Dictionary): HomeCardData {
   };
 }
 
-export async function homeRows(lang: Locale, country: Country, d: Dictionary): Promise<{ rows: HomeRowData[]; tabs: HomePlaceTab[] }> {
+export async function homeRows(
+  lang: Locale,
+  country: Country,
+  d: Dictionary
+): Promise<{ rows: HomeRowData[]; tabs: HomePlaceTab[]; destinations: HomeDestination[] }> {
   const s = d.home?.sections;
   const p = d.home?.places;
   const [latestRaw, zones] = await Promise.all([getHomeListingsFor(country), zoneSuggestionsFor(country)]);
@@ -123,7 +166,7 @@ export async function homeRows(lang: Locale, country: Country, d: Dictionary): P
         href: `/${lang}/listings`,
         cards: latest.slice(0, PER_ROW).map(card),
       });
-    return { rows, tabs: [] };
+    return { rows, tabs: [], destinations: [] };
   }
 
   // A sector's count includes its neighbourhoods; a row holds the homes filed under that exact name.
@@ -161,6 +204,14 @@ export async function homeRows(lang: Locale, country: Country, d: Dictionary): P
         ]
       : []
   );
+  // One card per neighbourhood whose homes (already read above) have a photo; none is left to a placeholder.
+  const destinations = candidates.flatMap((slug): HomeDestination[] => {
+    const place = places.find((x) => x.key === slug);
+    const own = homes.filter((h) => zoneOf(h) === slug && cardImages(h).length > 0);
+    // A video's still is often smeared where the broker's text was cleaned off; a photo reads better this small.
+    const home = own.find((h) => !h.videoUrl && h.photoUrls.length > 0) ?? own[0];
+    return place && home ? [{ ...place, image: cardImages(home)[0]!, blur: coverBlurOf(home) }] : [];
+  });
   const tabs: HomePlaceTab[] = [{ key: "popular", label: p?.popular ?? "Popular", places }];
   for (const district of ["gasabo", "kicukiro", "nyarugenge"])
     tabs.push({
@@ -168,5 +219,20 @@ export async function homeRows(lang: Locale, country: Country, d: Dictionary): P
       label: zoneLabel(district, lang) ?? district,
       places: places.filter((x) => x.key.startsWith(`${district}/`)),
     });
-  return { rows, tabs: tabs.filter((t) => t.places.length > 0) };
+  return { rows, tabs: tabs.filter((t) => t.places.length > 0), destinations };
+}
+
+/**
+ * "Hotels in {city}", from the listings that are really hotels; null when the country has none.
+ * Cards carry the listing's own name (in the visitor's language when a translation exists).
+ */
+export async function hotelRow(lang: Locale, country: Country, d: Dictionary): Promise<HomeRowData | null> {
+  const raw = await hotelsFor(country);
+  if (raw.length === 0) return null;
+  const hotels = (await localizeListings(raw, lang)) as unknown as Listing[];
+  const place = hotels[0]?.location?.city || hotels[0]?.location?.state;
+  const title = place
+    ? (d.home?.category?.hotelsIn ?? "Hotels in {place}").replace("{place}", place)
+    : (d.search?.hotels ?? "Hotels");
+  return { key: "hotels", title, cards: hotels.map((l) => toCard(l, lang, d, { named: true })) };
 }

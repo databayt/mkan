@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Star } from "lucide-react";
 import { PropertyImage } from "@/components/atom/property-image";
 import { useFavorites } from "@/components/favorites/favorites-context";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
-import type { HomeCardData, HomeRowData } from "@/lib/home-rows";
+import type { HomeCardData, HomeDestination, HomeRowData } from "@/lib/home-rows";
 
 const CARD_SIZES =
   "(max-width: 767px) 50vw, (max-width: 949px) 25vw, (max-width: 1127px) 20vw, (max-width: 1439px) 17vw, 15vw";
+
+const DEST_SIZES = "(max-width: 767px) 33vw, (max-width: 1127px) 15vw, 10vw";
 
 const Chevron = ({ back = false }: { back?: boolean }) => (
   <svg viewBox="0 0 32 32" aria-hidden="true" className={back ? "ltr:rotate-180" : "rtl:rotate-180"} style={{ width: 12, height: 12, fill: "none", stroke: "currentColor", strokeWidth: 4 }}>
@@ -22,13 +24,15 @@ function HomeCard({ card, priority }: { card: HomeCardData; priority: boolean })
   const t = dict.rental?.property?.card as Record<string, string> | undefined;
   const fav = useFavorites();
   const liked = fav.ready && fav.isFavorite(card.id);
+  // One pill, as on airbnb.com: a card's own badge wins over "Guest favorite".
+  const pill = card.badge ?? (card.isGuestFavorite ? dict.property?.guestFavorite?.title ?? "Guest favorite" : null);
 
   return (
     <div className="relative">
       <Link href={card.href} prefetch={false} className="block rounded-[20px]">
         <div className="home-card-photo">
           <PropertyImage src={card.image} alt={card.title} sizes={CARD_SIZES} priority={priority} blurDataURL={card.blur} seed={card.id} />
-          {card.isGuestFavorite && (
+          {pill && (
             <span
               className="absolute start-3 top-3 whitespace-nowrap text-[#222222]"
               style={{
@@ -42,14 +46,19 @@ function HomeCard({ card, priority }: { card: HomeCardData; priority: boolean })
                 fontWeight: 600,
               }}
             >
-              {dict.property?.guestFavorite?.title ?? "Guest favorite"}
+              {pill}
             </span>
           )}
         </div>
         <div style={{ padding: "8px 4px 0" }}>
-          <h3 className="home-clip truncate" style={{ letterSpacing: "normal", fontSize: 13, lineHeight: "16px", fontWeight: 500, color: "#222222" }}>
+          <h3 className="home-clamp" style={{ letterSpacing: "normal", fontSize: 13, lineHeight: "16px", fontWeight: 500, color: "#222222" }}>
             {card.title}
           </h3>
+          {card.note && (
+            <p className="home-clip truncate" style={{ fontSize: 12, lineHeight: "16px", color: "#6c6c6c" }}>
+              {card.note}
+            </p>
+          )}
           <p className="flex flex-wrap items-center" style={{ marginTop: 2, fontSize: 12, lineHeight: "16px", color: "#6c6c6c" }}>
             <span>{card.price}</span>
             {card.rating && (
@@ -77,8 +86,21 @@ function HomeCard({ card, priority }: { card: HomeCardData; priority: boolean })
   );
 }
 
-/** One titled row: the title links to the full list, the arrows move one screen of whole cards. */
-export function HomeRow({ row, first = false }: { row: HomeRowData; first?: boolean }) {
+/**
+ * The shell every row shares: a title (a link to the full list when there is one, plain text when
+ * there is not), arrows that move one screen of whole cards, and the scrolling strip.
+ */
+export function HomeRowShell({
+  title,
+  href,
+  className = "",
+  children,
+}: {
+  title: string;
+  href?: string;
+  className?: string;
+  children: ReactNode;
+}) {
   const dict = useDictionary();
   const t = dict.home?.places;
   const ref = useRef<HTMLDivElement>(null);
@@ -109,16 +131,20 @@ export function HomeRow({ row, first = false }: { row: HomeRowData; first?: bool
     "grid size-7 place-items-center rounded-full bg-[#f2f2f2] text-[#222222] transition-colors hover:bg-[#ebebeb] disabled:text-[#c1c1c1] disabled:hover:bg-[#f2f2f2] disabled:opacity-50";
 
   return (
-    <section aria-label={row.title}>
+    <section aria-label={title}>
       <div className="mb-4 flex h-7 items-center justify-between">
-        <Link href={row.href} prefetch={false} className="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg ps-0.5 md:flex-none md:justify-start">
-          <h2 className="home-row-title home-clip truncate">{row.title}</h2>
-          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#f2f2f2] text-[#222222]">
-            <svg viewBox="0 0 32 32" aria-hidden="true" className="rtl:rotate-180" style={{ width: 12, height: 12, fill: "none", stroke: "currentColor", strokeWidth: 4 }}>
-              <path d="M3 16h25M17 4l11.3 11.3a1 1 0 0 1 0 1.4L17 28" />
-            </svg>
-          </span>
-        </Link>
+        {href ? (
+          <Link href={href} prefetch={false} className="flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-lg ps-0.5 md:flex-none md:justify-start">
+            <h2 className="home-row-title home-clip truncate">{title}</h2>
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#f2f2f2] text-[#222222]">
+              <svg viewBox="0 0 32 32" aria-hidden="true" className="rtl:rotate-180" style={{ width: 12, height: 12, fill: "none", stroke: "currentColor", strokeWidth: 4 }}>
+                <path d="M3 16h25M17 4l11.3 11.3a1 1 0 0 1 0 1.4L17 28" />
+              </svg>
+            </span>
+          </Link>
+        ) : (
+          <h2 className="home-row-title home-clip min-w-0 truncate ps-0.5">{title}</h2>
+        )}
         {!(edge.start && edge.end) && (
           <div className="hidden gap-1 md:flex">
             <button type="button" className={arrow} disabled={edge.start} onClick={() => move(-1)} aria-label={t?.previous ?? "Previous homes"}>
@@ -130,11 +156,51 @@ export function HomeRow({ row, first = false }: { row: HomeRowData; first?: bool
           </div>
         )}
       </div>
-      <div ref={ref} className="home-row" onScroll={measure}>
-        {row.cards.map((c, i) => (
-          <HomeCard key={c.id} card={c} priority={first && i < 2} />
-        ))}
+      <div ref={ref} className={`home-row ${className}`} onScroll={measure}>
+        {children}
       </div>
     </section>
+  );
+}
+
+/** One titled row of homes. */
+export function HomeRow({ row, first = false }: { row: HomeRowData; first?: boolean }) {
+  return (
+    <HomeRowShell title={row.title} href={row.href}>
+      {row.cards.map((c, i) => (
+        <HomeCard key={c.id} card={c} priority={first && i < 2} />
+      ))}
+    </HomeRowShell>
+  );
+}
+
+function DestinationCard({ place }: { place: HomeDestination }) {
+  return (
+    <Link href={place.href} prefetch={false} className="block rounded-[20px]">
+      <div className="home-dest-photo">
+        <PropertyImage src={place.image} alt="" sizes={DEST_SIZES} blurDataURL={place.blur} seed={place.key} />
+      </div>
+      <div style={{ padding: "8px 4px 0" }}>
+        <h3 className="home-clip truncate" style={{ letterSpacing: "normal", fontSize: 13, lineHeight: "16px", fontWeight: 500, color: "#222222" }}>
+          {place.name}
+        </h3>
+        <p className="home-clip truncate" style={{ fontSize: 12, lineHeight: "16px", color: "#6c6c6c" }}>
+          {place.note}
+        </p>
+      </div>
+    </Link>
+  );
+}
+
+/** Neighbourhoods that hold homes, one real photo each. Each card is its own list; the row has none. */
+export function DestinationsRow({ places }: { places: HomeDestination[] }) {
+  const title = useDictionary().home?.places?.destinations ?? "Destinations for you";
+  if (places.length === 0) return null;
+  return (
+    <HomeRowShell title={title} className="home-row-dest">
+      {places.map((p) => (
+        <DestinationCard key={p.key} place={p} />
+      ))}
+    </HomeRowShell>
   );
 }

@@ -26,7 +26,7 @@ export async function homeMetadata(lang: Locale, country: Country): Promise<Meta
 
 export async function HomePageBody({ lang, country }: { lang: Locale; country: Country }) {
   const d = await getDictionary(lang);
-  const { rows, tabs } = await homeRows(lang, country, d);
+  const { rows, tabs, destinations } = await homeRows(lang, country, d);
   // The strip is Kigali's (its homes and its chat): off the Sudan home once Rwanda has its own site.
   const kigaliStrip = country === "RW" || !rwLive();
 
@@ -36,7 +36,7 @@ export async function HomePageBody({ lang, country }: { lang: Locale; country: C
       <JsonLd data={organizationJsonLd(country)} />
       <JsonLd data={webSiteJsonLd(lang, country)} />
       {/* "Today on Mkan" (2026-11-15): rendered here, on the server, and handed to the client page as a node. */}
-      <HomeContent rows={rows} tabs={tabs} strip={kigaliStrip ? <TodayStrip lang={lang} d={d} /> : null} />
+      <HomeContent rows={rows} tabs={tabs} destinations={destinations} strip={kigaliStrip ? <TodayStrip lang={lang} d={d} /> : null} />
     </>
   );
 }

@@ -16,6 +16,14 @@ import {
 import type { SEARCH_LISTING_SELECT } from "@/lib/listing-select";
 import type { Lang } from "@/components/translation/types";
 import { requestCountry } from "@/lib/country-server";
+import { getDictionary } from "@/components/internationalization/dictionaries";
+import { i18n, type Locale } from "@/components/internationalization/config";
+import { cleanSearch } from "@/components/site/home/last-search";
+import { toCard, type HomeCardData } from "@/lib/home-rows";
+import { KIGALI_ZONE_BY_SLUG, zoneLabel, zoneNamed } from "@/lib/geo/kigali-zones";
+import { getPortSudanZone, matchPortSudanZoneByText } from "@/lib/geo/portsudan-zones";
+import type { Country } from "@/lib/country";
+import type { Listing } from "@/types/listing";
 import {
   getHomeListingsFor,
   locationSuggestionsFor,
@@ -57,6 +65,58 @@ export async function searchListings(
   lang?: Lang
 ): Promise<SearchResult<Prisma.ListingGetPayload<{ select: typeof SEARCH_LISTING_SELECT }>[]>> {
   return searchListingsFor(await requestCountry(), filters, lang);
+}
+
+/** The searched place in the visitor's language: a Kigali zone or a Port Sudan zone by name, else the text as typed. */
+function placeLabel(text: string, country: Country, lang: Locale): string {
+  if (country === "RW") {
+    const zone = KIGALI_ZONE_BY_SLUG.get(text.toLowerCase().trim()) ?? zoneNamed(text);
+    return zoneLabel(zone?.slug, lang) ?? text;
+  }
+  const zone = getPortSudanZone(text) ?? matchPortSudanZoneByText(text);
+  return zone ? (lang === "ar" ? zone.nameAr : zone.nameEn) : text;
+}
+
+/** The most cards "Continue your search" shows. */
+const LAST_SEARCH_CARDS = 14;
+
+/**
+ * The homes behind a visitor's last search, for the home page's "Based on your … search" row. The
+ * input comes from a browser's storage, so it is a public endpoint's input like any other: it is
+ * cleaned (shape, dates in order, guest ceilings) and the country is the request's, never an argument.
+ * No match, or nothing valid to match, is an empty `cards`, never an error.
+ */
+export async function lastSearchRow(
+  location: string,
+  checkIn: string | undefined,
+  checkOut: string | undefined,
+  guests: number | undefined,
+  lang: string
+): Promise<{ place: string; cards: HomeCardData[] }> {
+  const clean = cleanSearch({ location, checkIn, checkOut, guests });
+  if (!clean) return { place: "", cards: [] };
+  const locale = (i18n.locales as readonly string[]).includes(lang) ? (lang as Locale) : i18n.defaultLocale;
+  const country = await requestCountry();
+  const place = placeLabel(clean.location, country, locale);
+
+  const [d, found] = await Promise.all([
+    getDictionary(locale),
+    searchListingsFor(
+      country,
+      {
+        location: clean.location,
+        checkIn: clean.checkIn,
+        checkOut: clean.checkOut,
+        guests: clean.guests,
+        take: LAST_SEARCH_CARDS,
+        skip: 0,
+      },
+      locale
+    ),
+  ]);
+  if (!found.success) return { place, cards: [] };
+  const homes = found.data.slice(0, LAST_SEARCH_CARDS) as unknown as Listing[];
+  return { place, cards: homes.map((l) => toCard(l, locale, d)) };
 }
 
 /**

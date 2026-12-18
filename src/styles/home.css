@@ -156,6 +156,61 @@
     border-radius: 20px;
     background: #dddddd;
   }
+  /* A card title wraps to three lines, then ends in an ellipsis. The padding keeps Arabic
+     descenders inside the clip, as .home-clip does. */
+  .home-clamp {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    padding-bottom: 5px;
+    margin-bottom: -5px;
+  }
+  /* Destinations: the photo is 124 x 118 at 1440 (ten a screen), 134 x 127 at 768 (five), 106 x 100 on a phone. */
+  .home-dest-photo {
+    position: relative;
+    aspect-ratio: 1 / 0.95;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #dddddd;
+  }
+  .home-row.home-row-dest { --cols: 3; }
+
+  /* "Continue your search". Phone: a card, text at the start, photos at the end. */
+  .home-continue { margin: 18px 24px 16px; }
+  .home-continue-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    height: 110px;
+    box-sizing: border-box;
+    padding: 16px 16px 16px 20px;
+    border-radius: 24px;
+    background: #ffffff;
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.02), 0 8px 24px rgb(0 0 0 / 0.1);
+  }
+  [dir="rtl"] .home-continue-link { padding: 16px 20px 16px 16px; }
+  .home-continue-text { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .home-continue-kind { display: flex; align-items: center; gap: 4px; font-size: 11px; line-height: 16px; color: #6c6c6c; }
+  .home-continue-kind svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.5; }
+  .home-continue-title { font-size: 16px; line-height: 20px; font-weight: 500; color: #222222; }
+  .home-continue-sub { display: flex; align-items: center; gap: 6px; min-height: 16px; font-size: 12px; line-height: 16px; color: #6c6c6c; }
+  .home-continue-arrow { flex: none; width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 4; }
+  .home-continue-stack { position: relative; isolation: isolate; flex: none; width: 72px; height: 72px; }
+  .home-continue-photo {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border: 2px solid #ffffff;
+    border-radius: 12px;
+    background: rgb(140 140 140);
+    box-shadow: 0 4px 8px rgb(0 0 0 / 0.1), 0 2px 6px rgb(0 0 0 / 0.04), 0 0 0 1px rgb(0 0 0 / 0.02);
+  }
+  /* Two more behind it, a few degrees each way (boxes 61.5 and 60.7 at 56px, 79.1 and 78 at 72px). */
+  .home-continue-photo[data-back="1"] { z-index: -1; transform: translate(-2.05px, 2.95px) rotate(-6deg); }
+  .home-continue-photo[data-back="2"] { z-index: -2; transform: translate(4.05px, 2.05px) rotate(5deg); }
+
   .home-places {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -177,6 +232,20 @@
     .home-row { --cols: 4; margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
     .home-rows { gap: 40px; padding-top: 51px; }
     .home-row-title { font-size: 20px; }
+    .home-row.home-row-dest { --cols: 5; }
+    /* Under the band the rows start 39px below it: the title lands at y329 at 768, y330 at 1440. */
+    .home-rows.home-rows-banded { padding-top: 39px; }
+    /* Tablet and desktop: one centred line over a full-width rule. */
+    .home-continue { margin: 0; height: 87px; border-bottom: 1px solid #ebebeb; background: #ffffff; display: flex; justify-content: center; }
+    .home-continue-link { height: 86px; padding: 15px 24px; border-radius: 0; box-shadow: none; justify-content: flex-start; }
+    [dir="rtl"] .home-continue-link { padding: 15px 24px; }
+    .home-continue-text { flex-direction: row; align-items: center; gap: 6px; }
+    .home-continue-kind { display: none; }
+    .home-continue-title { white-space: nowrap; }
+    .home-continue-sub { gap: 6px; min-height: 26px; font-size: 16px; line-height: 26px; }
+    [dir="ltr"] .home-continue-sub { letter-spacing: -0.2px; }
+    .home-continue-arrow { width: 9.6px; height: 9.6px; color: #222222; }
+    .home-continue-stack { order: -1; width: 56px; height: 56px; }
     .home-footer { padding-top: 48px; }
     .home-footer-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .home-footer-cols > * + * { border-top: 0; padding-top: 0; }
@@ -184,10 +253,12 @@
   @media (min-width: 950px) {
     .home-gutter { padding-inline: 32px; }
     .home-row { --cols: 5; }
+    .home-row.home-row-dest { --cols: 7; }
     .home-places { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
   @media (min-width: 1128px) {
     .home-row { --cols: 6; }
+    .home-row.home-row-dest { --cols: 8; }
     .home-places { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   }
   @media (min-width: 1440px) {
@@ -195,9 +266,12 @@
     .home-gutter { padding-inline: max(48px, calc((100% - 1824px) / 2)); }
     /* The rows stop growing at 1344px until the screen reaches 1920px. */
     .home-rows { padding-top: 52px; padding-inline: max(48px, calc((100% - 1344px) / 2)); }
+    .home-continue-link { padding: 15px 48px; }
+    [dir="rtl"] .home-continue-link { padding: 15px 48px; }
     .hdr-box { --bar: 96px; --pt: 6px; --pb: 32px; }
     .search-small-seg { padding-inline: 15.5px; }
     .home-row { --cols: 7; }
+    .home-row.home-row-dest { --cols: 10; }
     .home-tabs { display: flex; top: 0; gap: 35px; }
     .home-tab[data-tab="all"] { padding-inline-end: 5px; }
     .home-tab { flex-direction: row; justify-content: flex-start; min-width: 0; height: 36px; padding-inline-start: var(--label-x); }

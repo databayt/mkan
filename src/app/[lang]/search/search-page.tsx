@@ -13,6 +13,7 @@ import type { Country } from "@/lib/country";
 import { type SearchFilters } from "@/lib/schemas/search-schema";
 import { parseCoords } from "@/lib/distance";
 import { Listing } from "@/types/listing"
+import { SaveLastSearch } from "@/components/site/home/save-last-search"
 
 // The search page of one country site (databayt/mkan#158). Sudan's route (`search/page.tsx`) and Rwanda's
 // internal route (`country-rw/search/page.tsx`, which the proxy rewrites www.mkan.rw/<lang>/search to)
@@ -100,6 +101,10 @@ export async function SearchPageBody({
     checkIn?: string
     checkOut?: string
     guests?: string
+    adults?: string
+    children?: string
+    infants?: string
+    pets?: string
     lat?: string
     lng?: string
   }>
@@ -130,6 +135,21 @@ export async function SearchPageBody({
 
   return (
     <div className="min-h-screen bg-background">
+      {/* The home page's "Continue your search" reads this back; a Nearby search (lat/lng) is never kept. */}
+      <SaveLastSearch
+        params={{
+          location: resolvedSearchParams?.location,
+          checkIn: resolvedSearchParams?.checkIn,
+          checkOut: resolvedSearchParams?.checkOut,
+          guests: resolvedSearchParams?.guests,
+          adults: resolvedSearchParams?.adults,
+          children: resolvedSearchParams?.children,
+          infants: resolvedSearchParams?.infants,
+          pets: resolvedSearchParams?.pets,
+          lat: resolvedSearchParams?.lat,
+          lng: resolvedSearchParams?.lng,
+        }}
+      />
       {/* Keyed on the resolved query. The provider seeds its listings from
           `initialListings` with useState, so a search started while already on
           /search (picking a zone in the "Where" panel, changing dates) pushed

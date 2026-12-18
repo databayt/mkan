@@ -7,13 +7,14 @@ import useSearchHeaderStore, { type SearchTab } from "@/hooks/useSearchHeaderSto
 /** Where each tab lives, after `/{lang}`. A tab is a page, as on airbnb.com. */
 export const TAB_PATH: Record<SearchTab, string> = {
   all: "",
-  homes: "/listings",
+  homes: "/homes",
   hotels: "/hotels",
   experiences: "/experiences",
   services: "/services",
 };
 
-function tabOf(pathname: string | null): SearchTab {
+/** Exported for tests. /homes, /listings and everything else that is not another tab's page is Homes. */
+export function tabOf(pathname: string | null): SearchTab {
   // "/en", and "/en/country-rw" while the Rwanda home is prerendered, are the home page.
   const rest = (pathname ?? "").split("/").slice(2).filter((s) => s !== "country-rw");
   if (rest.length === 0) return "all";
