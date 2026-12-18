@@ -212,9 +212,12 @@ export default async function ListingPage({ params, searchParams }: ListingPageP
   const serializedListing = JSON.parse(JSON.stringify(listing));
 
   const isSuperhost = (serializedListing.averageRating ?? 0) >= 4.8 && (serializedListing.numberOfReviews ?? 0) >= 10;
-  const start = new Date(serializedListing.host?.createdAt || new Date());
-  const end = new Date();
-  const hostingMonths = Math.max(1, (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth()));
+  // No join date, no tenure: never "1 month" invented from today's date.
+  const hostSince = serializedListing.host?.createdAt ? new Date(serializedListing.host.createdAt) : null;
+  const now = new Date();
+  const hostingMonths = hostSince
+    ? Math.max(1, (now.getFullYear() - hostSince.getFullYear()) * 12 + (now.getMonth() - hostSince.getMonth()))
+    : undefined;
 
   // Heart state chains off the session promise inside the same wave — it used
   // to run as a separate awaited round trip after this Promise.all.
@@ -341,9 +344,8 @@ export default async function ListingPage({ params, searchParams }: ListingPageP
         <div>
           <ListingsHeader disableScrollExpand />
         </div>
-        {/* Listing column capped at 1120px (px-8 → 1120 content at 1440), the
-            live room page's content width — keeps the gallery at 1120×560. */}
-        <div className="mx-auto w-full max-w-[1184px] px-8">
+        {/* Listing column: 1120 content at 1440 (.room-wrap, styles/room.css). */}
+        <div className="room-wrap">
           <Suspense fallback={<ListingDetailSkeleton />}>
             <ListingDetailsClient
               listing={serializedListing}
@@ -355,33 +357,37 @@ export default async function ListingPage({ params, searchParams }: ListingPageP
                   curatedGuestFavorite={serializedListing.isGuestFavorite ?? false}
                 />
               }
+              locationSlot={
+                <Suspense fallback={<MapSectionSkeleton label={d.rental?.listing?.loadingMap} />}>
+                  <Location
+                    latitude={serializedListing.location?.latitude}
+                    longitude={serializedListing.location?.longitude}
+                    city={serializedListing.location?.city}
+                    state={serializedListing.location?.state}
+                    country={serializedListing.location?.country}
+                  />
+                </Suspense>
+              }
               meetHostSlot={
                 <MeetHost
                   listingId={listing.id}
                   hostUser={serializedListing.host ?? null}
                   reviewsCount={serializedListing.numberOfReviews ?? undefined}
-                  averageRating={serializedListing.averageRating ?? undefined}
+                  averageRating={serializedListing.averageRating || undefined}
                   superhost={isSuperhost}
                   hostingMonths={hostingMonths}
                 />
               }
+              nearbySlot={
+                <MoreStaysNearby
+                  stays={nearbyStays}
+                  lang={lang}
+                  heading={d.rental?.listing?.moreStaysNearby ?? "More stays nearby"}
+                  newLabel={d.rental?.searchPage?.new ?? "New"}
+                />
+              }
             />
           </Suspense>
-          <Suspense fallback={<MapSectionSkeleton label={d.rental?.listing?.loadingMap} />}>
-            <Location
-              latitude={serializedListing.location?.latitude}
-              longitude={serializedListing.location?.longitude}
-              city={serializedListing.location?.city}
-              state={serializedListing.location?.state}
-              country={serializedListing.location?.country}
-            />
-          </Suspense>
-          <MoreStaysNearby
-            stays={nearbyStays}
-            lang={lang}
-            heading={d.rental?.listing?.moreStaysNearby ?? "More stays nearby"}
-            newLabel={d.rental?.searchPage?.new ?? "New"}
-          />
         </div>
       </div>
 
@@ -398,7 +404,7 @@ export default async function ListingPage({ params, searchParams }: ListingPageP
       <div className="md:hidden pb-10">
         <MobileBookingProvider
           listingId={listingId}
-          pricePerNight={serializedListing.pricePerNight || 700}
+          pricePerNight={serializedListing.pricePerNight ?? 0}
           currency={serializedListing.currency ?? "SDG"}
           cleaningFee={serializedListing.cleaningFee ?? 0}
           city={serializedListing.location?.city ?? ""}
@@ -464,7 +470,7 @@ export default async function ListingPage({ params, searchParams }: ListingPageP
         </div>
         {/* REPORT_TO_AIRBNB — the closing row of the live mobile PDP (report →
             seo). Opens the reason → detail → confirmation report flow. */}
-        <MobileReportListing listingId={listingId} />
+        <MobileReportListing code={canonicalSegment} />
         <MobileReserve />
         </MobileBookingProvider>
       </div>

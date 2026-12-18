@@ -1,57 +1,30 @@
 "use client"
-import { cdn } from "@/lib/cdn";
 
-import { BlurImage } from "@/components/atom/blur-image"
+import { PropertyImage } from "@/components/atom/property-image"
 
-interface PhotoSection {
+export interface TourThumb {
   id: string
   label: string
-  photos: string[]
+  /** First photo of the room. */
+  url: string
 }
 
 interface NavThumbnailsProps {
-  sections: PhotoSection[]
-  onSectionClick: (sectionId: string) => void
-  selectedSection: string
+  thumbs: TourThumb[]
+  onSelect: (id: string) => void
 }
 
-export default function NavThumbnails({ 
-  sections, 
-  onSectionClick, 
-  selectedSection 
-}: NavThumbnailsProps) {
+/** One thumbnail per room of the photo tour; a click scrolls to that room. Geometry: styles/room.css. */
+export default function NavThumbnails({ thumbs, onSelect }: NavThumbnailsProps) {
   return (
-    <div className="flex gap-4 mb-8 overflow-x-auto pb-2">
-      {sections.map((section) => (
-        <div
-          key={section.id}
-          className="flex-shrink-0 cursor-pointer"
-          onClick={() => onSectionClick(section.id)}
-        >
-          <div className="relative w-30 h-20 overflow-hidden bg-muted shadow-md">
-            <BlurImage
-              src={section.photos[0] ?? cdn.product("property-placeholder.svg")}
-              alt={section.label}
-              fill
-              sizes="120px"
-              // the SVG placeholder is a glyph — fade it, don't blur it
-              plain={!section.photos[0]}
-              // blur-up runs at 700ms; once sharp, hover keeps its 200ms
-              className={`data-[loaded]:duration-200 ${
-                selectedSection === section.id
-                  ? 'ring-2 ring-black'
-                  : 'hover:opacity-80'
-              } ${
-                !section.photos[0]
-                  ? 'object-contain p-2 bg-muted/40'
-                  : 'object-cover'
-              }`}
-            />
-          </div>
-          <span className="mt-2 text-sm">
-            {section.label}
+    <div className="tour-thumbs">
+      {thumbs.map((t) => (
+        <button key={t.id} type="button" className="tour-thumb" onClick={() => onSelect(t.id)}>
+          <span className="tour-thumb-img block">
+            <PropertyImage src={t.url} alt="" variant="nearby" sizes="165px" />
           </span>
-        </div>
+          <span className="tour-thumb-label">{t.label}</span>
+        </button>
       ))}
     </div>
   )

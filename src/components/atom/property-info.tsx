@@ -31,7 +31,7 @@ export default function AirbnbInfo({ highlights = [], heading, headingClassName 
 
   return (
     <div className="space-y-6">
-      <h2 className={headingClassName ?? "text-[22px] font-semibold leading-[26px] tracking-[-0.44px] text-[#222222]"}>
+      <h2 className={headingClassName ?? "text-[22px] font-medium leading-[26px] tracking-[-0.44px] text-[#222222]"}>
         {heading ?? (dict?.property?.sections?.highlights ?? "Highlights")}
       </h2>
       <div className="space-y-4">

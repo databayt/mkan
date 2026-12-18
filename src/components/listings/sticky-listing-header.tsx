@@ -5,10 +5,12 @@ import { Phone } from "lucide-react";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 import { trackEvent } from "@/lib/analytics/beacon";
 
+/** The sections the bar can jump to; the room page lists only those it actually renders. */
+export type StickyTab = "photos" | "amenities" | "reviews" | "location";
+
 interface StickyListingHeaderProps {
-  price: number;
-  rating: number;
-  reviewCount: number;
+  /** Tabs to show, in order. A section the page does not render has no tab. */
+  tabs: StickyTab[];
   ownerPhone?: string;
   /** Attributes a header call tap to the listing. */
   listingId: number;
@@ -17,9 +19,7 @@ interface StickyListingHeaderProps {
 }
 
 export default function StickyListingHeader({
-  price,
-  rating,
-  reviewCount,
+  tabs: tabIds,
   ownerPhone = "+249915494649",
   listingId,
   reserveElement,
@@ -29,7 +29,7 @@ export default function StickyListingHeader({
   const [isHeaderVisible, setIsHeaderVisible] = useState(false);
   const [showCallButton, setShowCallButton] = useState(false);
   const [callButtonOpacity, setCallButtonOpacity] = useState(0);
-  const [activeTab, setActiveTab] = useState("photos");
+  const [activeTab, setActiveTab] = useState<string>(tabIds[0] ?? "photos");
   const headerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -39,6 +39,15 @@ export default function StickyListingHeader({
       // Header appears after gallery is out of view (~650px, just a bit delayed)
       const headerThreshold = 650;
       setIsHeaderVisible(scrollY > headerThreshold);
+
+      // The active tab is the last section whose top has passed under the bar.
+      const line = (headerRef.current?.offsetHeight || 80) + 24;
+      let current: string = tabIds[0] ?? "photos";
+      for (const id of tabIds) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= line) current = id;
+      }
+      setActiveTab(current);
 
       // Call button only appears when reserve card is EXTREMELY close to header
       if (reserveElement?.current) {
@@ -63,19 +72,26 @@ export default function StickyListingHeader({
 
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [reserveElement]);
+  }, [reserveElement, tabIds]);
 
   // Notify parent when call button merges to header
   useEffect(() => {
     onCallButtonMerge?.(showCallButton);
   }, [showCallButton, onCallButtonMerge]);
 
-  const tabs = [
-    { id: "photos", label: dict?.property?.tabs?.photos ?? "Photos" },
-    { id: "amenities", label: dict?.property?.tabs?.amenities ?? "Amenities" },
-    { id: "reviews", label: dict?.property?.tabs?.reviews ?? "Reviews" },
-    { id: "location", label: dict?.property?.tabs?.location ?? "Location" },
-  ];
+  const labels: Record<StickyTab, string> = {
+    photos: dict?.property?.tabs?.photos ?? "Photos",
+    amenities: dict?.property?.tabs?.amenities ?? "Amenities",
+    reviews: dict?.property?.tabs?.reviews ?? "Reviews",
+    location: dict?.property?.tabs?.location ?? "Location",
+  };
+  const tabs = tabIds.map((id) => ({ id, label: labels[id] }));
+
+  // The sections carry .room-anchor (scroll-margin for this bar), so the browser stops below it.
+  const goTo = (id: string) => {
+    setActiveTab(id);
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   return (
     <>
@@ -95,7 +111,7 @@ export default function StickyListingHeader({
                 {tabs.map((tab) => (
                   <button
                     key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
+                    onClick={() => goTo(tab.id)}
                     className={`relative whitespace-nowrap border-b-2 px-0 py-3 text-xs font-medium transition-colors duration-200 lg:py-4 lg:text-sm ${
                       activeTab === tab.id
                         ? "border-[#222222] text-[#222222]"

@@ -1,25 +1,21 @@
 // @vitest-environment jsdom
-// databayt/mkan#54: "عرض جميع صور العقار" opened a spinner, then an empty placeholder.
+// databayt/mkan#54 / #169: /listings/[id]/photos only forwards to the room page's photo-tour dialog.
 import { describe, it, expect, vi } from "vitest";
-import { render, waitFor } from "@testing-library/react";
-import React from "react";
 
-const getListing = vi.fn();
-vi.mock("@/lib/actions/listing-actions", () => ({ getListing: (...a: unknown[]) => getListing(...a) }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ back() {} }), useParams: () => ({ id: "1002-01" }) }));
-vi.mock("@/components/internationalization/dictionary-context", () => ({ useDictionary: () => ({}) }));
-vi.mock("@/components/internationalization/use-dictionary", () => ({ useDictionary: () => ({}) }));
-vi.mock("@/components/listings/photo-tour", () => ({
-  default: ({ sections }: { sections: { photos: string[] }[] }) => <div data-testid="tour">{sections[0]!.photos.length}</div>,
-}));
+const redirect = vi.fn();
+vi.mock("next/navigation", () => ({ redirect: (...a: unknown[]) => redirect(...a) }));
 
-import PhotoTourPage from "@/app/[lang]/listings/[id]/photos/page";
+import PhotoTourRedirect from "@/app/[lang]/listings/[id]/photos/page";
 
-describe("photo tour page", () => {
-  it("asks for the listing by its public code, as-is, and shows its photos", async () => {
-    getListing.mockResolvedValue({ photoUrls: ["a.jpg", "b.jpg"] });
-    const { getByTestId } = render(<PhotoTourPage />);
-    await waitFor(() => expect(getByTestId("tour").textContent).toBe("2"));
-    expect(getListing).toHaveBeenCalledWith("1002-01");
+describe("photo tour route", () => {
+  it("redirects to the room page with the code as-is and the tour open", async () => {
+    await PhotoTourRedirect({ params: Promise.resolve({ lang: "ar", id: "1002-01" }) });
+    expect(redirect).toHaveBeenCalledWith("/ar/listings/1002-01?modal=PHOTO_TOUR_SCROLLABLE");
+  });
+
+  it("keeps a percent-encoded segment encoded", async () => {
+    redirect.mockClear();
+    await PhotoTourRedirect({ params: Promise.resolve({ lang: "en", id: "tiktok%3A123" }) });
+    expect(redirect).toHaveBeenCalledWith("/en/listings/tiktok%3A123?modal=PHOTO_TOUR_SCROLLABLE");
   });
 });

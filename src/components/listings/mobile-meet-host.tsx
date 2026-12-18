@@ -1,13 +1,12 @@
 "use client";
 
 import { Fragment } from "react"
-import { BlurImage } from "@/components/atom/blur-image"
-import { STOCK_BLUR } from "@/lib/stock-blur-map"
 import { Shield } from "lucide-react"
-import { IdentityVerified, Building, Chat, SuperhostSimple } from "@/components/atom/icons"
+import { SuperhostSimple } from "@/components/atom/icons"
 import { useDictionary } from "@/components/internationalization/dictionary-context"
 import { PHASE1 } from "@/config/phase-flags"
 import ContactHostDialog from "./contact-host-dialog"
+import HostAvatar from "./host-avatar"
 
 interface MobileMeetHostUser {
   username: string | null;
@@ -24,9 +23,6 @@ interface MobileMeetHostProps {
   hostingMonths?: number;
   superhost?: boolean;
 }
-
-const FALLBACK_AVATAR =
-  "https://cdn.databayt.org/mkan/stock/photo-1506905925346-21bda4d32df4.jpg";
 
 /** Small filled star (14px) — matches the Airbnb rating stat glyph. */
 function RatingStar() {
@@ -54,7 +50,6 @@ export default function MobileMeetHost({
   const host = dict.rental?.host as Record<string, any> | undefined
   const displayName =
     hostUser?.username ?? hostUser?.email?.split("@")[0] ?? host?.hostFallback ?? "Host";
-  const avatar = hostUser?.image ?? FALLBACK_AVATAR;
 
   // Airbnb switches the tenure stat from "Months hosting" to "Years hosting"
   // once the host crosses a year — mirror that so we never show "13 Months".
@@ -83,20 +78,10 @@ export default function MobileMeetHost({
         style={{ boxShadow: "0 6px 16px rgba(0,0,0,0.12)" }}
       >
         <div className="flex items-center gap-5">
-          {/* Host image and verification badge */}
+          {/* Host photo, or the initial in a circle */}
           <div className="relative shrink-0">
             <div className="w-24 h-24 rounded-full overflow-hidden bg-muted relative">
-              <BlurImage
-                src={avatar}
-                alt={displayName}
-                width={96}
-                height={96}
-                blurDataURL={STOCK_BLUR[avatar]}
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="absolute bottom-0 -end-1 w-7 h-7 rounded-full bg-[#e31c5f] ring-2 ring-white flex items-center justify-center">
-              <IdentityVerified className="w-4 h-4 text-white" />
+              <HostAvatar name={displayName} image={hostUser?.image} size={96} />
             </div>
           </div>
 
@@ -135,20 +120,6 @@ export default function MobileMeetHost({
         )}
       </div>
 
-      {/* Host facts */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <Building className="w-6 h-6 text-[#222222]" />
-          <span className="text-[#222222] text-base">{host?.myWork}</span>
-        </div>
-        <div className="flex items-center gap-3">
-          <Chat className="w-6 h-6 text-[#222222]" />
-          <span className="text-[#222222] text-base">{host?.speaksLanguages}</span>
-        </div>
-      </div>
-
-      <p className="text-[#222222] text-base leading-6">{host?.livingTheDream}</p>
-
       {/* Host details */}
       <div className="space-y-4">
         {superhost && (
@@ -159,14 +130,6 @@ export default function MobileMeetHost({
             </p>
           </div>
         )}
-
-        <div>
-          <h3 className="mb-1 text-base font-semibold text-[#222222]">{host?.hostDetails}</h3>
-          <div className="text-sm text-[#6a6a6a] space-y-0.5">
-            <p>{host?.responseRate}</p>
-            <p>{host?.respondsWithin}</p>
-          </div>
-        </div>
 
         {/* Message host — wired to createConversation (message-actions.ts). */}
         {PHASE1.showMessageHost && (

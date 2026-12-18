@@ -8,10 +8,11 @@ import { useFavorites } from '@/components/favorites/favorites-context';
 import MobileInfo from './mobile-info';
 import MobileAmenities from './mobile-amenities';
 import Laurel from './laurel';
+import HostAvatar from './host-avatar';
+import { openPhotoTour } from './photo-tour-url';
 import AirbnbInfo from '@/components/atom/property-info';
 import WhereYouSleep from './where-you-sleep';
 import { PropertyImageFallback } from '@/components/atom/property-image-fallback';
-import { BlurImage } from '@/components/atom/blur-image';
 import cdnVariantLoader from '@/lib/image-loader';
 import { STOCK_BLUR } from '@/lib/stock-blur-map';
 import { coverBlurOf } from '@/lib/image-variants';
@@ -95,17 +96,16 @@ const MobileListingDetails: React.FC<MobileListingDetailsProps> = ({
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
   const [descExpanded, setDescExpanded] = useState(false);
 
-  const FALLBACK_AVATAR = "https://cdn.databayt.org/mkan/stock/photo-1506905925346-21bda4d32df4.jpg";
   const isSuperhost = (listing?.averageRating ?? 0) >= 4.8 && (listing?.numberOfReviews ?? 0) >= 10;
   // Airbnb's GUEST_FAVORITE_BANNER only renders for qualifying homes; other
   // reviewed homes get the plain "★ 4.75 · 4 reviews" row (probed live).
   const isGuestFavorite = qualifiesAsGuestFavorite(listing ?? {});
   const displayName = listing?.host?.username ?? listing?.host?.email?.split("@")[0] ?? "Host";
-  const avatar = listing?.host?.image ?? FALLBACK_AVATAR;
   const hostCreatedDate = listing?.host?.createdAt ? new Date(listing.host.createdAt) : null;
+  // Whole years only; unknown or under a year shows no tenure line.
   const yearsHosting = hostCreatedDate
-    ? Math.max(1, new Date().getFullYear() - hostCreatedDate.getFullYear())
-    : 12; // Fallback to 12 years if not available (matching the HTML payload)
+    ? Math.floor((new Date().getTime() - hostCreatedDate.getTime()) / (365.25 * 24 * 60 * 60 * 1000))
+    : 0;
 
   const typeLabels = dict?.rental?.property?.types as Record<string, string> | undefined;
   const typeLabel = (listing?.propertyType && typeLabels?.[listing?.propertyType]) || (listing?.propertyType ?? "place");
@@ -740,7 +740,13 @@ const MobileListingDetails: React.FC<MobileListingDetailsProps> = ({
             className="no-scrollbar flex h-full w-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain"
           >
             {displayImages.map((src, i) => (
-              <div key={`${src}-${i}`} className="relative h-full w-full flex-none snap-center overflow-hidden">
+              <button
+                type="button"
+                key={`${src}-${i}`}
+                onClick={() => openPhotoTour(i)}
+                aria-label={(dict?.atom?.propertyGallery?.viewPhotoN ?? "View property photo {n}").replace("{n}", String(i + 1))}
+                className="relative block h-full w-full flex-none snap-center overflow-hidden"
+              >
                 <div 
                   className="i1y91qbp atm_mk_h2mmj6 atm_1w_1xbheko atm_e2_jngzkn atm_vy_4hg7yc atm_5j_nw3v2p atm_vh_yfq0k3 dir dir-ltr w-full h-full"
                   role="img"
@@ -785,7 +791,7 @@ const MobileListingDetails: React.FC<MobileListingDetailsProps> = ({
                     />
                   </picture>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         ) : (
@@ -1162,18 +1168,7 @@ const MobileListingDetails: React.FC<MobileListingDetailsProps> = ({
                               "--AirImage-background-image": "none",
                             } as React.CSSProperties}
                           >
-                            {/* 40px avatar — `plain` fade, no blur-up; the
-                                wrapper's bg shows while it loads. */}
-                            <BlurImage
-                              className="i11046vh atm_e2_1osqo2v atm_vy_1osqo2v atm_jp_sm7xtg atm_jr_xm9jbw atm_5j_nw3v2p atm_vh_yfq0k3 dir dir-ltr h-full w-full object-cover"
-                              aria-hidden="true"
-                              alt={dict?.listings?.detail?.hostProfilePicture ?? "Host profile picture"}
-                              {...{ elementtiming: "LCP-target" }}
-                              src={avatar}
-                              width={40}
-                              height={40}
-                              plain
-                            />
+                            <HostAvatar name={displayName} image={listing?.host?.image} size={40} />
                           </div>
                         </div>
                       </button>

@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 // ("1002-01"); parseInt turned it into 1002, another home's photos or none.
 describe("photo tour id (mkan#54)", () => {
   const src = readFileSync("src/app/[lang]/listings/[id]/photos/page.tsx", "utf8");
-  it("hands the code to getListing untouched", () => {
-    expect(src).toMatch(/getListing\(params\.id\)/);
-    expect(src).not.toMatch(/parseInt\(\s*params\.id/);
+  it("forwards the code to the room page untouched", () => {
+    expect(src).toMatch(/\/listings\/\$\{id\}\?/);
+    expect(src).not.toMatch(/parseInt|Number\(|decodeURIComponent|encodeURIComponent/);
   });
 });

@@ -71,7 +71,7 @@ export default async function Reviews({ listingId, lang, curatedGuestFavorite = 
   if (total === 0) {
     return (
       <section className="border-b border-[#DDDDDD] py-12">
-        <h2 className="mb-2 text-[22px] font-semibold text-[#222222]">{t.heading ?? "Reviews"}</h2>
+        <h2 className="room-h2 mb-2">{t.heading ?? "Reviews"}</h2>
         <p className="text-[#6A6A6A]">{t.empty ?? "No reviews yet — be the first to share your experience."}</p>
       </section>
     )
@@ -126,7 +126,7 @@ export default async function Reviews({ listingId, lang, curatedGuestFavorite = 
           </p>
         </div>
       ) : (
-        <h2 className="mb-8 flex items-center gap-2 text-[22px] font-semibold text-[#222222]">
+        <h2 className="room-h2 mb-8 flex items-center gap-2">
           <Star size={20} /> {avg.toFixed(1)} · {withN(t.reviewsCount ?? "{n} reviews")}
         </h2>
       )}

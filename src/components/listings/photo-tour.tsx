@@ -1,135 +1,195 @@
 "use client"
 
-import { useState } from "react"
-import NavThumbnails from "./nav-thumbnails"
-import { PropertyImageFallback } from "@/components/atom/property-image-fallback"
+import { useEffect, useMemo } from "react"
+import { useSearchParams } from "next/navigation"
+import { Dialog as DialogPrimitive } from "radix-ui"
+import { Phone } from "lucide-react"
+
 import { PropertyImage } from "@/components/atom/property-image"
-import { useDictionary } from "@/components/internationalization/use-dictionary"
+import { PropertyImageFallback } from "@/components/atom/property-image-fallback"
+import { ShareIcon, HeartIcon } from "@/components/atom/icons"
+import { useDictionary } from "@/components/internationalization/dictionary-context"
+import { useLocale } from "@/components/internationalization/use-locale"
+import { formatNumber } from "@/lib/i18n/formatters"
+import { trackEvent } from "@/lib/analytics/beacon"
+import { tourLines, tourSections, type TourSection } from "@/lib/photo-rooms"
+import NavThumbnails from "./nav-thumbnails"
+import {
+  TOUR_PARAM,
+  clearPendingPhoto,
+  closePhotoTour,
+  isTourOpen,
+  peekPendingPhoto,
+  resetTourHistory,
+} from "./photo-tour-url"
 
-interface PhotoSection {
-  id: string
-  label: string
+interface PhotoTourContentProps {
   photos: string[]
+  /** Listing.photoRooms as stored; anything unlabelled lands in one "All photos" section. */
+  photoRooms: unknown
+  /** The contact the room card calls; no phone, no button. */
+  phone?: string | null
+  listingId?: number
+  isSaved?: boolean
+  onShare?: () => void
+  onSave?: () => void
+  onClose: () => void
+  /** Index in `photos` to scroll to on mount. */
+  startAt?: number | null
 }
 
-interface PhotoTourProps {
-  sections?: PhotoSection[]
-}
-
-// Mock data - replace with actual listing data
-const mockSections: PhotoSection[] = [
-  {
-    id: "living-room",
-    label: "Living room",
-    photos: [
-      "https://cdn.databayt.org/mkan/stock/photo-1586023492125-27b2c045efd7.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1560448204-e02f11c3d0e2.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1556909114-f6e7ad7d3136.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1552321554-5fefe8c9ef14.jpg"
-    ]
-  },
-  {
-    id: "kitchen",
-    label: "Full kitchen",
-    photos: [
-      "https://cdn.databayt.org/mkan/stock/photo-1556909114-f6e7ad7d3136.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1560448204-e02f11c3d0e2.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1552321554-5fefe8c9ef14.jpg"
-    ]
-  },
-  {
-    id: "bedroom",
-    label: "Bedroom",
-    photos: [
-      "https://cdn.databayt.org/mkan/stock/photo-1560448204-e02f11c3d0e2.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1556909114-f6e7ad7d3136.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1552321554-5fefe8c9ef14.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1560448204-e02f11c3d0e2.jpg"
-    ]
-  },
-  {
-    id: "bathroom",
-    label: "Full bathroom",
-    photos: [
-      "https://cdn.databayt.org/mkan/stock/photo-1552321554-5fefe8c9ef14.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1560448204-e02f11c3d0e2.jpg",
-      "https://cdn.databayt.org/mkan/stock/photo-1556909114-f6e7ad7d3136.jpg"
-    ]
-  }
-]
-
-export default function PhotoTour({ sections = mockSections }: PhotoTourProps) {
+/** The tour's page: top bar, room thumbnails, then each room's photos. Pure of the URL, so it is testable alone. */
+export function PhotoTourContent({
+  photos,
+  photoRooms,
+  phone,
+  listingId,
+  isSaved = false,
+  onShare,
+  onSave,
+  onClose,
+  startAt,
+}: PhotoTourContentProps) {
   const dict = useDictionary()
-  const [selectedSection, setSelectedSection] = useState<string>(sections[0]?.id || "")
+  const { locale } = useLocale()
+  const t = dict?.listings?.photoTour
+  const sections = useMemo(() => tourSections(photos, photoRooms), [photos, photoRooms])
+  const indexOf = useMemo(() => new Map(photos.map((u, i) => [u, i])), [photos])
 
-  const scrollToSection = (sectionId: string) => {
-    setSelectedSection(sectionId)
-    const element = document.getElementById(sectionId)
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' })
-    }
+  const roomName = (s: TourSection): string => {
+    if (!s.room) return t?.allPhotos ?? "All photos"
+    const name = (t?.rooms as Record<string, string> | undefined)?.[s.room] ?? s.room
+    return s.n ? (t?.numbered ?? "{room} {n}").replace("{room}", name).replace("{n}", formatNumber(s.n, locale)) : name
   }
+  const labelled = !(sections.length === 1 && sections[0]?.room === null)
 
-  const hasPhotos = sections.some((section) => section.photos && section.photos.length > 0)
+  useEffect(() => {
+    if (typeof startAt !== "number") return
+    document.getElementById(`tour-photo-${startAt}`)?.scrollIntoView({ block: "center" })
+    clearPendingPhoto()
+  }, [startAt])
 
-  if (!hasPhotos) {
-    return (
-      <div className="px-6 md:px-20 py-8 flex flex-col items-center justify-center min-h-[50vh]">
-        <div className="relative w-full max-w-2xl aspect-[4/3] bg-gray-100 rounded-xl overflow-hidden border border-gray-200">
-          <PropertyImageFallback className="object-contain p-6 bg-muted/40" />
-        </div>
-      </div>
-    )
-  }
+  const goTo = (id: string) => document.getElementById(`tour-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" })
+  const shareText = dict?.rental?.listing?.share ?? "Share"
+  const saveText = dict?.rental?.listing?.save ?? "Save"
+  const callText = dict?.property?.contactHost?.call ?? "Call"
 
   return (
-    <div className=" px-20">
-      {/* Title */}
-      <h3 className="text-2xl mb-8">{dict?.listings?.photoTour?.heading ?? "Photo tour"}</h3>
+    <div className="tour">
+      <div className="tour-bar">
+        <button type="button" className="tour-back" onClick={onClose} aria-label={t?.back ?? "Back to the home"}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="rtl:rotate-180">
+            <path d="M15 18 9 12l6-6" />
+          </svg>
+        </button>
+        <div className="tour-acts">
+          <button type="button" className="room-act" onClick={onShare} aria-label={shareText}>
+            <ShareIcon className="size-4" />
+            <span className="hidden md:inline">{shareText}</span>
+          </button>
+          <button type="button" className="room-act hidden md:inline-flex" onClick={onSave} aria-pressed={isSaved}>
+            <HeartIcon className={`size-4 ${isSaved ? "fill-red-500 text-red-500" : ""}`} />
+            <span>{saveText}</span>
+          </button>
+        </div>
+      </div>
 
-             {/* Navigation Thumbnails */}
-       <NavThumbnails
-         sections={sections}
-         onSectionClick={scrollToSection}
-         selectedSection={selectedSection}
-       />
+      <div className="tour-body">
+        <h1 className="tour-h1">{t?.heading ?? "Photo tour"}</h1>
 
-             {/* Photo Sections */}
-       <div className="space-y-8">
-         {sections.map((section) => (
-                       <div key={section.id} id={section.id} className="grid grid-cols-1 md:grid-cols-6 gap-8">
-              {/* Label Column */}
-              <div className="md:col-span-2">
-                <div className="sticky top-24">
-                  <h4 className="">
-                    {section.label}
-                  </h4>
-                </div>
-              </div>
+        {photos.length === 0 ? (
+          <div className="relative mx-auto mt-10 aspect-[4/3] w-full max-w-2xl overflow-hidden rounded-xl border bg-muted">
+            <PropertyImageFallback className="object-contain p-6 bg-muted/40" />
+          </div>
+        ) : (
+          <>
+            {labelled && (
+              <>
+                <NavThumbnails
+                  thumbs={sections.map((s) => ({ id: s.id, label: roomName(s), url: s.photos[0]?.url ?? "" }))}
+                  onSelect={goTo}
+                />
+                <div className="tour-rule" />
+              </>
+            )}
+            {sections.map((s) => {
+              const label = roomName(s)
+              return (
+                <section key={s.id} id={`tour-${s.id}`} className="tour-sec" aria-label={label}>
+                  <div className="tour-label">
+                    <h2 className="tour-h2">{label}</h2>
+                    {labelled && (
+                      <p className="tour-count">{(t?.photoCount ?? "{n} photos").replace("{n}", formatNumber(s.photos.length, locale))}</p>
+                    )}
+                  </div>
+                  <div className="tour-photos">
+                    {tourLines(s.photos).map((line, li) => {
+                      const cell = (p: { url: string }, n: number) => (
+                        <div
+                          key={p.url}
+                          id={`tour-photo-${indexOf.get(p.url) ?? n}`}
+                          className={`tour-ph ${line.kind === "full" ? "tour-full" : line.kind === "half" ? "tour-half" : ""}`}
+                        >
+                          <PropertyImage
+                            src={p.url}
+                            alt={(t?.photoAlt ?? "{label} photo {number}").replace("{label}", label).replace("{number}", String((indexOf.get(p.url) ?? n) + 1))}
+                            variant="full"
+                            sizes="(max-width: 767px) 100vw, 741px"
+                          />
+                        </div>
+                      )
+                      return line.kind === "pair" ? (
+                        <div key={li} className={`tour-pair ${line.portrait ? "tour-pair-portrait" : ""}`}>
+                          {line.photos.map((p, n) => cell(p, n))}
+                        </div>
+                      ) : (
+                        cell(line.photos[0] as { url: string }, 0)
+                      )
+                    })}
+                  </div>
+                </section>
+              )
+            })}
+          </>
+        )}
+      </div>
 
-              {/* Photos Column */}
-              <div className="md:col-span-4 space-y-4">
-               {section.photos.map((photo, index) => (
-                 <div
-                   key={index}
-                   className="relative aspect-[4/3] overflow-hidden cursor-pointer group"
-                 >
-                   <PropertyImage
-                     src={photo}
-                     alt={(dict?.listings?.photoTour?.photoAlt ?? "{label} photo {number}")
-                       .replace("{label}", section.label)
-                       .replace("{number}", String(index + 1))}
-                     variant="full"
-                     // Blur-up runs at 700ms; once sharp, the hover zoom keeps its 300ms.
-                     className="group-hover:scale-105 data-[loaded]:duration-300"
-                   />
-                   <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300" />
-                 </div>
-               ))}
-             </div>
-           </div>
-         ))}
-       </div>
+      {phone && (
+        <a
+          href={`tel:${phone}`}
+          className="tour-call"
+          onClick={() => typeof listingId === "number" && trackEvent(listingId, "CONTACT_PHONE_CLICK")}
+        >
+          <Phone className="size-5" aria-hidden="true" />
+          {callText}
+        </a>
+      )}
     </div>
+  )
+}
+
+/** The full-screen dialog, open exactly while ?modal=PHOTO_TOUR_SCROLLABLE is in the URL. */
+export default function PhotoTourDialog(props: Omit<PhotoTourContentProps, "onClose" | "startAt">) {
+  const dict = useDictionary()
+  const open = isTourOpen(useSearchParams()?.get(TOUR_PARAM))
+
+  // Closed by Back, a replace or a deleted param: the next open is a fresh history entry.
+  useEffect(() => {
+    if (!open) resetTourHistory()
+  }, [open])
+
+  return (
+    <DialogPrimitive.Root open={open} onOpenChange={(o) => !o && closePhotoTour()}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-label={dict?.listings?.photoTour?.heading ?? "Photo tour"}
+          aria-describedby={undefined}
+          className="fixed inset-0 z-50 overflow-y-auto bg-white outline-none"
+        >
+          <DialogPrimitive.Title className="sr-only">{dict?.listings?.photoTour?.heading ?? "Photo tour"}</DialogPrimitive.Title>
+          <PhotoTourContent {...props} onClose={closePhotoTour} startAt={peekPendingPhoto()} />
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   )
 }

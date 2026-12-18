@@ -16,6 +16,8 @@ export interface Listing {
   photoUrls: string[];
   videoUrl?: string | null
   videoPosterUrl?: string | null
+  /** Which room each photo shows, keyed by photo URL (lib/photo-rooms.ts). */
+  photoRooms?: unknown;
   coverBlur?: string | null;
   coverBlurUrl?: string | null;
   amenities?: string[];

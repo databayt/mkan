@@ -139,7 +139,7 @@ test.describe("Listings — detail page", () => {
 });
 
 test.describe("Listings — photos route", () => {
-  test("/listings/:id/photos reachable for a real listing", async ({ page, request }) => {
+  test("/listings/:id/photos forwards to the room page with the photo tour open", async ({ page, request }) => {
     const apiRes = await request.get("/api/listings/published");
     if (apiRes.status() !== 200) {
       test.skip(true, "API unreachable");
@@ -154,5 +154,7 @@ test.describe("Listings — photos route", () => {
     await page.goto(`/en/listings/${listings[0].id}/photos`);
     await waitForPageLoad(page);
     await expectNoServerError(page);
+    await expect(page).toHaveURL(/modal=PHOTO_TOUR_SCROLLABLE/);
+    await expect(page.getByRole("dialog")).toBeVisible();
   });
 });
