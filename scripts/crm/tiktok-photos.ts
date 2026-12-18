@@ -25,7 +25,7 @@ import { dHashFromGrey, hamming } from '../../src/lib/pricing/risk-pure';
 import { AnthropicCap, MONTHLY_CAP_USD, monthSpend, runAnthropic } from './anthropic-reader';
 import { firstLine, ocrBin, ocrBoxes } from './tiktok-ocr';
 import { fetchFailure } from './tiktok-post-pure';
-import { brake, dropReason, jsonIn, MIN_GOOD, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems } from './tiktok-photos-pure';
+import { PAIR_PROMPT, bothLooks, digits, brake, dropReason, jsonIn, MIN_GOOD, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems } from './tiktok-photos-pure';
 import { postToMkan, recordRun } from './notify';
 import { twentyClient } from './twenty-rest';
 
@@ -93,13 +93,13 @@ function py<T>(...args: string[]): T {
   return JSON.parse(out.trim().split('\n').pop()!) as T;
 }
 
-interface Made { at: number; file?: string; shape?: 'wide' | 'tall'; refused?: string; from: number[]; seam: number; widened: number; filled?: number }
+interface Made { at: number; file?: string; frame?: string; shape?: 'wide' | 'tall'; refused?: string; from: number[]; seam: number; widened: number; filled?: number }
 
 /** Frames in, one finished photo each. Nano Banana would take this function's place, never the checks after it. */
 async function develop(dir: string, made: Made[]): Promise<(string | null)[]> {
   const inDir = join(dir, 'up-in');
   const upDir = join(dir, 'up-out');
-  for (const f of readdirSync(dir)) if (/^(photo|pair)-[\d]+(-[ab])?\.jpg$/.test(f)) rmSync(join(dir, f)); // a run before this one
+  for (const f of readdirSync(dir)) if (/^((photo|pair)-\d+(-[ab])?\.jpg|ready\.json)$/.test(f)) rmSync(join(dir, f)); // a run before this one
   for (const d of [inDir, upDir]) {
     rmSync(d, { recursive: true, force: true });
     mkdirSync(d, { recursive: true });
@@ -139,13 +139,14 @@ rooms: ${ROOMS.join(', ')}. outside = the building, yard, gate, parking, balcony
 taken = true only if words on the pictures say the home is already rented or taken.
 Answer with JSON only: {"taken": false, "views": [{"n": 1, "room": "living", "keep": true, "score": 7, "features": ["..."]}]}`;
 
-const PAIR_PROMPT = (n: number) => `${n} pairs of pictures. In each pair the first picture is the original video frame and the second is the listing photo made from it. The photo may be cropped, brighter, sharper, and wider (its sides come from other moments of the same video). The words, prices, numbers and logos printed over the frame should be gone.
-Check each photo as a strict editor:
-same = false if any door, window, wall, fixture, furniture, stain, crack or view that is visible in the frame and inside the photo's crop was removed, added, moved or changed.
-flaw = a short description if anything looks broken to a careful viewer: a visible seam, a floor line, ceiling edge or beam that breaks and continues a little higher or lower, a doubled or cut object, a bent line, a smudge where words used to be, leftover letters, a person. Otherwise null.
-quality = 1 to 10 as a rental listing photo a tenant would choose a home by. 5 or less when it mostly shows a bare corner, a wall, tiles, a door or a ceiling, or looks soft or smeared. 7 or more only when the space itself is clear to see.
-room = what the listing photo mainly shows, one of: ${ROOMS.join(', ')}. A kitchen needs a counter, sink or cupboards in the picture; a room seen through a doorway is not the room.
-Answer with JSON only: {"photos": [{"n": 1, "same": true, "flaw": null, "quality": 7, "room": "living"}]}`;
+/** Frame and photo in one picture: sent apart, the checker sometimes counted pictures and judged the wrong photo. */
+async function sideBySide(frame: string, photo: string, to: string): Promise<string> {
+  const H = 760;
+  const [a, b] = await Promise.all([[frame, 430], [photo, 1014]].map(([f, w]) => sharp(f as string).resize(w as number, H, { fit: 'inside' }).toBuffer({ resolveWithObject: true })));
+  await sharp({ create: { width: a!.info.width + 40 + b!.info.width, height: H, channels: 3, background: '#ffffff' } })
+    .composite([{ input: a!.data, left: 0, top: 0 }, { input: b!.data, left: a!.info.width + 40, top: 0 }]).jpeg({ quality: 85 }).toFile(to);
+  return to;
+}
 
 /** What is known about the home, for the writer and the checker. Contacts are masked before anything is sent. */
 function factsOf(h: Home, seen: { room: Room; features: string[] }[], ledger: { caption?: string; ocr?: string[]; transcript?: string } | undefined): { evidence: string; numbers: number[] } {
@@ -190,9 +191,9 @@ List every claim in TEXT that FACTS do not state or plainly show (a room, featur
 async function write(facts: { evidence: string; numbers: number[] }): Promise<{ text: { title: string; description: string } | null; why: string[] }> {
   let why: string[] = [];
   let ask = WRITE_PROMPT(facts.evidence);
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 4; attempt++) {
     const raw = jsonIn<{ title?: string; description?: string }>(await runAnthropic({ prompt: ask, maxTokens: 3000 }));
-    const text = { title: String(raw.title ?? '').trim(), description: String(raw.description ?? '').trim() };
+    const text = { title: digits(String(raw.title ?? '').trim()), description: digits(String(raw.description ?? '').trim()) };
     why = textProblems(text, facts);
     if (!why.length) {
       const bad = jsonIn<{ unsupported?: unknown }>(await runAnthropic({ prompt: TRUTH_PROMPT(facts.evidence, text), maxTokens: 2000 })).unsupported;
@@ -233,10 +234,10 @@ async function make(h: Home, id: string): Promise<Result> {
   const boxes = ocrBoxes(alive.map((a) => a.f));
   const pairs: string[] = [];
   for (const a of alive) {
-    const view = seen.views.find((v) => v.n === shots[a.i]!.n)!;
-    pairs.push(await small(view.file, join(dir, `pair-${a.i}-a.jpg`)), await small(a.f, join(dir, `pair-${a.i}-b.jpg`), 800));
+pairs.push(await sideBySide(made[a.i]!.frame!, a.f, join(dir, `pair-${a.i}.jpg`)));
   }
-  const verdicts = parsePairs(await runAnthropic({ prompt: PAIR_PROMPT(alive.length), images: pairs, maxTokens: 6000 }), alive.length);
+  const look = async () => parsePairs(await runAnthropic({ prompt: PAIR_PROMPT(alive.length), images: pairs, maxTokens: 6000 }), alive.length);
+  const verdicts = bothLooks(await look(), await look());
   const good: Photo[] = [];
   for (const [k, a] of alive.entries()) {
     const shot = shots[a.i]!;
@@ -250,7 +251,9 @@ async function make(h: Home, id: string): Promise<Result> {
   const photos = orderShots(good);
   const ledger = readJson<Record<string, { caption?: string; ocr?: string[]; transcript?: string }>>(LEDGER, {})[id];
   const { text, why } = await write(factsOf(h, photos.map((p) => ({ room: p.room, features: p.features })), ledger));
-  return { status: 'ready', photos, dropped, text, textWhy: why };
+  const ready: Result = { status: 'ready', photos, dropped, text, textWhy: why };
+  writeJson(join(dir, 'ready.json'), { engine: ENGINE, result: ready });
+  return ready;
 }
 
 /** Before and after side by side, for a person to look at. */
@@ -374,6 +377,13 @@ function lock(): boolean {
   return true;
 }
 
+/** `--id=K… --apply --reviewed`: save the very photos and text of the last dry run, not a new set nobody looked at. */
+function reviewed(id: string): Result {
+  const last = readJson<{ engine?: string; result?: Result }>(join(DATA, id, 'ready.json'), {});
+  if (last.engine !== ENGINE || !last.result?.photos.every((p) => existsSync(p.file))) throw new Error('no dry run to save: run it without --apply first');
+  return last.result;
+}
+
 async function run(): Promise<void> {
   if (!existsSync(PY)) throw new Error('the photo tools are missing: bash scripts/crm/install-home-photos.sh');
   if (!lock()) return console.log('another run is making photos now');
@@ -405,7 +415,7 @@ async function run(): Promise<void> {
       writeJson(STATE, state);
     };
     try {
-      const r = await make(h, id);
+      const r = (flag('reviewed') && reviewed(id)) || (await make(h, id));
       const secs = Math.round((Date.now() - t0) / 1000);
       const lost = Object.entries(r.dropped).map(([k, n]) => `${k} ${n}`).join(', ');
       if (r.status !== 'ready') {

@@ -604,6 +604,10 @@ def main():
             p = out / f"clean-{k + 1:02d}.png"
             cv2.imwrite(str(p), photo)
             info["file"] = str(p)
+            # What the photo is judged against: the frame it was made from, which may be a second from the one asked for.
+            near = min(range(len(frames)), key=lambda i: abs(frames[i][0] - info["at"]))
+            info["frame"] = str(out / f"frame-{k + 1:02d}.jpg")
+            cv2.imwrite(info["frame"], img(frames, near), [cv2.IMWRITE_JPEG_QUALITY, 92])
         return info
 
     # Two at a time: OpenCV works outside Python's lock, and more would crowd the Mac's other jobs.

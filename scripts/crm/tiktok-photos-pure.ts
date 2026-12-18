@@ -73,15 +73,35 @@ export function orderShots<T extends Shot>(shots: T[]): T[] {
   return [cover, ...shots.filter((s) => s !== cover).sort((a, b) => ROOMS.indexOf(a.room) - ROOMS.indexOf(b.room) || b.score - a.score)];
 }
 
+/** The second look: each finished photo beside its frame. */
+export const PAIR_PROMPT = (n: number) => `${n} pictures, numbered 1 to ${n}. Each has two halves with a white bar between them: on the LEFT the original video frame, on the RIGHT the listing photo made from it. The photo may be cropped, brighter, sharper, and wider than the frame (its sides come from other moments of the same video). The words, prices, numbers and logos printed over the frame should be gone: their absence is right, never a fault.
+Give exactly one answer for each picture, ${n} in all. Judge the right half as a tenant scrolling on a phone sees it.
+same = false if any door, window, wall, fixture, furniture, stain, crack or view that is visible in the frame and inside the photo's crop was removed, added, moved or changed. Parts beyond the frame's edges are not a change.
+flaw = what looks broken in the photo, or null: a cut or doubled object, a floor line, ceiling edge or beam that breaks and continues higher or lower, a smudge where words used to be, leftover letters, a person.
+flawSize = "none", "small" (you have to search for it, or you are not sure) or "big" (a tenant sees it at first glance and would doubt the photo).
+quality = 1 to 10 as a rental listing photo a tenant would choose a home by. 5 or less when it mostly shows a bare corner, a wall, tiles, a door or a ceiling, or looks soft or smeared. 6 when the room is clear to see. 7 or more when the space is clear and well framed. An empty, plain or untidy home is not a worse photo.
+room = what the listing photo mainly shows, one of: ${ROOMS.join(', ')}. A kitchen needs a counter, sink or cupboards in the picture; a room seen through a doorway is not the room.
+Answer with JSON only: {"photos": [{"n": 1, "same": true, "flaw": null, "flawSize": "none", "quality": 7, "room": "living"}]}`;
+
 export interface PairVerdict { n: number; same: boolean; flaw: string | null; quality: number; room?: Room }
 export function parsePairs(text: string, count: number): PairVerdict[] {
-  const raw = jsonIn<{ photos?: Record<string, unknown>[] }>(text).photos ?? [];
+  const all = jsonIn<{ photos?: Record<string, unknown>[] }>(text).photos ?? [];
+  // More or fewer answers than photos means they were counted some other way, so no answer can be trusted.
+  const raw = all.length === count ? all : [];
   // A photo the checker did not answer for is not good: the checks fail closed.
   return Array.from({ length: count }, (_, i) => {
     const r = raw.find((x) => Number(x.n) === i + 1);
     return r
-      ? { n: i + 1, same: r.same === true, flaw: typeof r.flaw === 'string' && r.flaw.trim() && !/^(none|no|null)$/i.test(r.flaw.trim()) ? r.flaw.trim() : null, quality: Number(r.quality) || 0, ...((ROOMS as readonly string[]).includes(String(r.room)) ? { room: r.room as Room } : {}) }
+      ? { n: i + 1, same: r.same === true, flaw: r.flawSize !== 'small' && typeof r.flaw === 'string' && r.flaw.trim() && !/^(none|no|null)$/i.test(r.flaw.trim()) ? r.flaw.trim() : null, quality: Number(r.quality) || 0, ...((ROOMS as readonly string[]).includes(String(r.room)) ? { room: r.room as Room } : {}) }
       : { n: i + 1, same: false, flaw: 'not checked', quality: 0 };
+  });
+}
+
+/** Two looks at the same photos: a fault either one sees stands, and one harsh or kind mark does not decide alone. */
+export function bothLooks(a: PairVerdict[], b: PairVerdict[]): PairVerdict[] {
+  return a.map((x, i) => {
+    const y = b[i]!;
+    return { n: x.n, same: x.same && y.same, flaw: x.flaw ?? y.flaw, quality: (x.quality + y.quality) / 2, ...(x.room && x.room === y.room ? { room: x.room } : {}) };
   });
 }
 
@@ -91,7 +111,7 @@ export function dropReason(p: { text: string[]; distance: number; verdict: PairV
   if (p.distance > 14) return 'changed';
   if (!p.verdict.same) return 'not-the-footage';
   if (p.verdict.flaw) return 'flaw';
-  if (p.verdict.quality < 6) return 'weak';
+  if (p.verdict.quality < 5.5) return 'weak';
   return null;
 }
 
@@ -104,6 +124,10 @@ export function readable(boxes: { text?: string; conf: number; w: number; h: num
     })
     .map((b) => b.text!.trim());
 }
+
+const WORDS = ['two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+/** "Four-bedroom" → "4-bedroom", so that every number meets the facts check. */
+export const digits = (s: string): string => s.replace(new RegExp(`\\b(${WORDS.join('|')})\\b`, 'gi'), (w) => String(WORDS.indexOf(w.toLowerCase()) + 2));
 
 export interface Facts { numbers: number[]; evidence: string }
 /** Why a title and description may not be saved. Empty = they may. */

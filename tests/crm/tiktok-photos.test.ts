@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { byRoom, coverPhoto, hasHomePhotos, roomOf } from '../../src/lib/home-photos';
 import { cardImages } from '../../src/lib/listing-price';
-import { brake, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, type View } from '../../scripts/crm/tiktok-photos-pure';
+import { bothLooks, brake, digits, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, type View } from '../../scripts/crm/tiktok-photos-pure';
 
 const made = (room: string, n = 1) => `https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/photos/202612181500/${room}-${n}.webp`;
 const raw = 'https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/3.jpg';
@@ -57,7 +57,15 @@ describe('the checks fail closed', () => {
   it('drops a photo nobody checked', () => {
     expect(parsePairs('{"photos":[{"n":1,"same":true,"quality":7,"room":"hallway"}]}', 1)[0]!.room).toBe('hallway');
     expect(parsePairs('{"photos":[{"n":1,"same":true,"quality":7,"room":"garage"}]}', 1)[0]!.room).toBeUndefined();
-    const [a, b] = parsePairs('{"photos":[{"n":1,"same":true,"flaw":"none","quality":7}]}', 2);
+    const [a] = parsePairs('{"photos":[{"n":1,"same":true,"flaw":"none","quality":7}]}', 1);
+    // One answer for two photos: counted some other way, so neither photo passes.
+    const [c, b] = parsePairs('{"photos":[{"n":1,"same":true,"flaw":null,"quality":7}]}', 2);
+    expect(dropReason({ text: [], distance: 3, verdict: c! })).toBe('not-the-footage');
+    const look = (quality: number, flaw: string | null = null) => [{ n: 1, same: true, flaw, quality }];
+    const why = (x: ReturnType<typeof look>, y: ReturnType<typeof look>) => dropReason({ text: [], distance: 0, verdict: bothLooks(x, y)[0]! });
+    expect(why(look(5), look(6))).toBeNull();
+    expect(why(look(5), look(5))).toBe('weak');
+    expect(why(look(7), look(7, 'a broken beam'))).toBe('flaw');
     expect(dropReason({ text: [], distance: 3, verdict: a! })).toBeNull();
     expect(dropReason({ text: [], distance: 3, verdict: b! })).toBe('not-the-footage');
   });
@@ -88,6 +96,7 @@ describe('what the text may say', () => {
   });
   it('refuses a contact, an unsourced number, nightly words and a long title', () => {
     const p = (title: string, d: string) => textProblems({ title, description: long(d) }, facts);
+    expect(digits('Four-bedroom home with two baths, often')).toBe('4-bedroom home with 2 baths, often');
     expect(p('Four-bedroom house', 'A house with a yard.').join()).toContain('number in words');
     expect(p('House', 'Call +250 780 000 000.')).toContain('contact');
     expect(p('House', 'A garden of 400 square metres.')).toContain('number-400');
