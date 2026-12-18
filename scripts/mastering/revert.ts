@@ -14,6 +14,8 @@
  * prompt-v2 rewrite that followed therefore had no evidence to work from. A
  * reason that is not written down is a reason the next prompt cannot use.
  */
+import type { Prisma } from '@prisma/client';
+import { movePhotoRoom } from '@/lib/photo-rooms';
 import { argv, flag, positional, findRun, getDb, shortId, confirm, slackReplySafe, twentyRollup, describeError } from './lib';
 
 async function main(): Promise<void> {
@@ -40,13 +42,17 @@ async function main(): Promise<void> {
   const applied = await db.$transaction(async (tx) => {
     const listing = await tx.listing.findUniqueOrThrow({
       where: { id: run.listingId },
-      select: { photoUrls: true },
+      select: { photoUrls: true, photoRooms: true },
     });
     const idx = listing.photoUrls.indexOf(run.masteredUrl as string);
     if (idx === -1) return null;
     const next = [...listing.photoUrls];
     next[idx] = run.originalUrl;
-    await tx.listing.update({ where: { id: run.listingId }, data: { photoUrls: next } });
+    const rooms = movePhotoRoom(listing.photoRooms, run.masteredUrl as string, run.originalUrl);
+    await tx.listing.update({
+      where: { id: run.listingId },
+      data: { photoUrls: next, ...(rooms ? { photoRooms: { ...rooms } as unknown as Prisma.InputJsonObject } : {}) },
+    });
     await tx.masteringRun.update({
       where: { id: run.id },
       data: { status: 'REJECTED', humanNote: note },

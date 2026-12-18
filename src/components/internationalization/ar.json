@@ -1244,7 +1244,13 @@
       "adjustFilters": "حاول تعديل فلاتر البحث لرؤية المزيد من النتائج.",
       "perMonth": "شهر",
       "perNight": "ليلة",
-      "moreStaysNearby": "أماكن إقامة قريبة أخرى"
+      "moreStaysNearby": "أماكن إقامة قريبة أخرى",
+      "reportListing": {
+        "link": "الإبلاغ عن هذا الإعلان",
+        "sending": "جارٍ الإرسال…",
+        "failed": "تعذّر إرسال بلاغك. حاول مرة أخرى."
+      },
+      "moveInCost": "تكلفة الانتقال"
     },
     "map": {
       "whereYoullBe": "أين ستكون",
@@ -3245,7 +3251,8 @@
       "count": "{n} منزل",
       "showMore": "عرض المزيد",
       "previous": "المنازل السابقة",
-      "next": "المزيد من المنازل"
+      "next": "المزيد من المنازل",
+      "destinations": "وجهات تناسبك"
     },
     "nav": {
       "label": "الرئيسية",
@@ -3265,7 +3272,12 @@
       "servicesBody": "تنظيف أو نقل أو طبخ أو صيانة؟ أضف ما تقدمه وكن أول من يراه الضيوف.",
       "list": "أضف إعلانك",
       "ask": "أخبر مكان بما تحتاجه",
-      "meanwhile": "منازل متاحة للإيجار الآن"
+      "meanwhile": "منازل متاحة للإيجار الآن",
+      "hotelsIn": "فنادق في {place}"
+    },
+    "continueSearch": {
+      "title": "تابع بحثك",
+      "basedOn": "بناءً على بحثك في {place}"
     }
   },
   "search": {
@@ -3466,7 +3478,29 @@
     },
     "photoTour": {
       "heading": "جولة الصور",
-      "photoAlt": "صورة {label} رقم {number}"
+      "photoAlt": "صورة {label} رقم {number}",
+      "back": "العودة إلى المنزل",
+      "allPhotos": "كل الصور",
+      "photoCount": "{n} صورة",
+      "numbered": "{room} {n}",
+      "rooms": {
+        "living_room": "غرفة المعيشة",
+        "kitchen": "المطبخ",
+        "dining": "منطقة الطعام",
+        "bedroom": "غرفة نوم",
+        "bedrooms": "غرف النوم",
+        "bedroom_double": "غرفة بسرير مزدوج",
+        "bedroom_twin": "غرفة بسريرين",
+        "bathroom": "الحمّام",
+        "reception": "الاستقبال",
+        "seating": "الجلسة",
+        "campfire": "أمسيات النار",
+        "beach": "الشاطئ",
+        "diving": "الغوص",
+        "exterior": "الواجهة الخارجية",
+        "building": "مرافق المبنى",
+        "nearby": "في الجوار"
+      }
     },
     "thingsToKnow": {
       "checkInAfter": "تسجيل الوصول بعد 3:00 م",

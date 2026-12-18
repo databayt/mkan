@@ -1244,7 +1244,13 @@
       "adjustFilters": "Gerageza guhindura amahitamo yo gushakisha kugira ngo ubone ibindi bisubizo.",
       "perMonth": "ukwezi",
       "perNight": "ijoro",
-      "moreStaysNearby": "Ahandi ho kuba hafi"
+      "moreStaysNearby": "Ahandi ho kuba hafi",
+      "reportListing": {
+        "link": "Tanga raporo kuri iri tangazo",
+        "sending": "Biri koherezwa…",
+        "failed": "Raporo yawe ntiyoherejwe. Ongera ugerageze."
+      },
+      "moveInCost": "Amafaranga yo kwinjira"
     },
     "map": {
       "whereYoullBe": "Aho uzaba",
@@ -3245,7 +3251,8 @@
       "count": "Inzu {n}",
       "showMore": "Reba ibindi",
       "previous": "Inzu zabanje",
-      "next": "Izindi nzu"
+      "next": "Izindi nzu",
+      "destinations": "Uduce twakubera"
     },
     "nav": {
       "label": "Ibanze",
@@ -3265,7 +3272,12 @@
       "servicesBody": "Usukura, wimura, uteka cyangwa usana? Shyiraho ibyo ukora ube uwa mbere abashyitsi babona.",
       "list": "Shyiraho ibyawe",
       "ask": "Bwira Mkan icyo ukeneye",
-      "meanwhile": "Amacumbi wakodesha ubu"
+      "meanwhile": "Amacumbi wakodesha ubu",
+      "hotelsIn": "Amahoteli i {place}"
+    },
+    "continueSearch": {
+      "title": "Komeza gushakisha",
+      "basedOn": "Dushingiye ku byo washatse i {place}"
     }
   },
   "search": {
@@ -3466,7 +3478,29 @@
     },
     "photoTour": {
       "heading": "Urugendo mu mafoto",
-      "photoAlt": "Ifoto {number} ya {label}"
+      "photoAlt": "Ifoto {number} ya {label}",
+      "back": "Subira ku nzu",
+      "allPhotos": "Amafoto yose",
+      "photoCount": "Amafoto {n}",
+      "numbered": "{room} {n}",
+      "rooms": {
+        "living_room": "Icyumba cyo kwicaramo",
+        "kitchen": "Igikoni",
+        "dining": "Aho gufatira amafunguro",
+        "bedroom": "Icyumba cyo kuraramo",
+        "bedrooms": "Ibyumba byo kuraramo",
+        "bedroom_double": "Icyumba cy'igitanda kinini",
+        "bedroom_twin": "Icyumba cy'ibitanda bibiri",
+        "bathroom": "Ubwiherero",
+        "reception": "Aho bakirira abantu",
+        "seating": "Aho kwicara",
+        "campfire": "Umugoroba ku muriro",
+        "beach": "Inkombe",
+        "diving": "Kwibira",
+        "exterior": "Inyuma y'inzu",
+        "building": "Ibikoresho by'inyubako",
+        "nearby": "Hafi aho"
+      }
     },
     "thingsToKnow": {
       "checkInAfter": "Kwinjira nyuma ya saa cyenda z'amanywa (3:00 PM)",

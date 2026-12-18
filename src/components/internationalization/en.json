@@ -1244,7 +1244,13 @@
       "adjustFilters": "Try adjusting your search filters to see more results.",
       "perMonth": "month",
       "perNight": "night",
-      "moreStaysNearby": "More stays nearby"
+      "moreStaysNearby": "More stays nearby",
+      "reportListing": {
+        "link": "Report this listing",
+        "sending": "Sending…",
+        "failed": "We could not send your report. Please try again."
+      },
+      "moveInCost": "Move-in cost"
     },
     "map": {
       "whereYoullBe": "Where you'll be",
@@ -3245,7 +3251,8 @@
       "count": "{n} homes",
       "showMore": "Show more",
       "previous": "Previous homes",
-      "next": "More homes"
+      "next": "More homes",
+      "destinations": "Destinations for you"
     },
     "nav": {
       "label": "Main",
@@ -3265,7 +3272,12 @@
       "servicesBody": "Clean, move, cook or repair? List what you do and be the first one guests see.",
       "list": "List yours",
       "ask": "Tell Mkan what you need",
-      "meanwhile": "Homes you can rent now"
+      "meanwhile": "Homes you can rent now",
+      "hotelsIn": "Hotels in {place}"
+    },
+    "continueSearch": {
+      "title": "Continue your search",
+      "basedOn": "Based on your {place} search"
     }
   },
   "search": {
@@ -3466,7 +3478,29 @@
     },
     "photoTour": {
       "heading": "Photo tour",
-      "photoAlt": "{label} photo {number}"
+      "photoAlt": "{label} photo {number}",
+      "back": "Back to the home",
+      "allPhotos": "All photos",
+      "photoCount": "{n} photos",
+      "numbered": "{room} {n}",
+      "rooms": {
+        "living_room": "Living room",
+        "kitchen": "Kitchen",
+        "dining": "Dining area",
+        "bedroom": "Bedroom",
+        "bedrooms": "Bedrooms",
+        "bedroom_double": "Double bedroom",
+        "bedroom_twin": "Twin bedroom",
+        "bathroom": "Bathroom",
+        "reception": "Reception",
+        "seating": "Seating area",
+        "campfire": "Evening campfire",
+        "beach": "Beach",
+        "diving": "Diving",
+        "exterior": "Exterior",
+        "building": "Building services",
+        "nearby": "Around the area"
+      }
     },
     "thingsToKnow": {
       "checkInAfter": "Check-in after 3:00 PM",

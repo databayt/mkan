@@ -257,6 +257,8 @@ model Listing {
   securityDeposit             Float?
   applicationFee              Float?
   photoUrls                   String[]            @default([])
+  /// Which room each photo shows, keyed by photo URL (src/lib/photo-rooms.ts). Null = unlabelled.
+  photoRooms                  Json?
   /// 16 px WebP data URL of photoUrls[0] — a card paints the real photo, blurred,
   /// before the image loads (scripts/process-cover-blurs.ts, hourly).
   coverBlur                   String?

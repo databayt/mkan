@@ -1244,7 +1244,13 @@
       "adjustFilters": "Modifiez vos filtres de recherche pour voir plus de résultats.",
       "perMonth": "mois",
       "perNight": "nuit",
-      "moreStaysNearby": "Plus de logements à proximité"
+      "moreStaysNearby": "Plus de logements à proximité",
+      "reportListing": {
+        "link": "Signaler cette annonce",
+        "sending": "Envoi en cours…",
+        "failed": "Impossible d'envoyer votre signalement. Veuillez réessayer."
+      },
+      "moveInCost": "Coût d'emménagement"
     },
     "map": {
       "whereYoullBe": "Où vous serez",
@@ -3245,7 +3251,8 @@
       "count": "{n} logements",
       "showMore": "Afficher plus",
       "previous": "Logements précédents",
-      "next": "Plus de logements"
+      "next": "Plus de logements",
+      "destinations": "Des quartiers pour vous"
     },
     "nav": {
       "label": "Principal",
@@ -3265,7 +3272,12 @@
       "servicesBody": "Ménage, déménagement, cuisine ou réparations ? Publiez votre offre et soyez le premier que les voyageurs verront.",
       "list": "Publier une annonce",
       "ask": "Dites à Mkan ce qu'il vous faut",
-      "meanwhile": "Logements à louer maintenant"
+      "meanwhile": "Logements à louer maintenant",
+      "hotelsIn": "Hôtels à {place}"
+    },
+    "continueSearch": {
+      "title": "Reprendre votre recherche",
+      "basedOn": "D'après votre recherche à {place}"
     }
   },
   "search": {
@@ -3466,7 +3478,29 @@
     },
     "photoTour": {
       "heading": "Visite en photos",
-      "photoAlt": "{label}, photo {number}"
+      "photoAlt": "{label}, photo {number}",
+      "back": "Retour au logement",
+      "allPhotos": "Toutes les photos",
+      "photoCount": "{n} photos",
+      "numbered": "{room} {n}",
+      "rooms": {
+        "living_room": "Salon",
+        "kitchen": "Cuisine",
+        "dining": "Espace repas",
+        "bedroom": "Chambre",
+        "bedrooms": "Chambres",
+        "bedroom_double": "Chambre double",
+        "bedroom_twin": "Chambre à deux lits",
+        "bathroom": "Salle de bain",
+        "reception": "Réception",
+        "seating": "Coin salon",
+        "campfire": "Soirée feu de camp",
+        "beach": "Plage",
+        "diving": "Plongée",
+        "exterior": "Extérieur",
+        "building": "Équipements du bâtiment",
+        "nearby": "Aux alentours"
+      }
     },
     "thingsToKnow": {
       "checkInAfter": "Arrivée après 15 h 00",

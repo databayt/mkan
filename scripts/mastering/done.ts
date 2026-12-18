@@ -58,6 +58,8 @@ import {
   swapPhoto,
   trim,
   twentyRollup, describeError } from './lib';
+import type { Prisma } from '@prisma/client';
+import { movePhotoRoom } from '@/lib/photo-rooms';
 import { correctedModel, resolveModel } from './models';
 
 const FILE = argv('file');
@@ -301,7 +303,7 @@ async function main(): Promise<void> {
     }
     const listing = await tx.listing.findUniqueOrThrow({
       where: { id: run.listingId },
-      select: { photoUrls: true },
+      select: { photoUrls: true, photoRooms: true },
     });
     const next = swapPhoto(listing.photoUrls, run.originalUrl, masteredUrl as string);
     if (!next) {
@@ -311,7 +313,11 @@ async function main(): Promise<void> {
       });
       return null;
     }
-    await tx.listing.update({ where: { id: run.listingId }, data: { photoUrls: next } });
+    const rooms = movePhotoRoom(listing.photoRooms, run.originalUrl, masteredUrl as string);
+    await tx.listing.update({
+      where: { id: run.listingId },
+      data: { photoUrls: next, ...(rooms ? { photoRooms: { ...rooms } as unknown as Prisma.InputJsonObject } : {}) },
+    });
     await tx.masteringRun.update({
       where: { id: run.id },
       data: { status: 'UPDATED', appliedAt: new Date() },
