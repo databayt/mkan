@@ -55,6 +55,8 @@ describe('choosing and ordering', () => {
 describe('the checks fail closed', () => {
   const ok = { n: 1, same: true, flaw: null, quality: 7 };
   it('drops a photo nobody checked', () => {
+    expect(parsePairs('{"photos":[{"n":1,"same":true,"quality":7,"room":"hallway"}]}', 1)[0]!.room).toBe('hallway');
+    expect(parsePairs('{"photos":[{"n":1,"same":true,"quality":7,"room":"garage"}]}', 1)[0]!.room).toBeUndefined();
     const [a, b] = parsePairs('{"photos":[{"n":1,"same":true,"flaw":"none","quality":7}]}', 2);
     expect(dropReason({ text: [], distance: 3, verdict: a! })).toBeNull();
     expect(dropReason({ text: [], distance: 3, verdict: b! })).toBe('not-the-footage');
@@ -64,6 +66,7 @@ describe('the checks fail closed', () => {
     expect(dropReason({ text: [], distance: 30, verdict: ok })).toBe('changed');
     expect(dropReason({ text: [], distance: 0, verdict: { ...ok, flaw: 'a seam' } })).toBe('flaw');
     expect(dropReason({ text: [], distance: 0, verdict: { ...ok, quality: 3 } })).toBe('weak');
+    expect(dropReason({ text: [], distance: 0, verdict: { ...ok, quality: 5 } })).toBe('weak');
   });
   it('reads a faint number, and leaves noise alone', () => {
     const b = (text: string, conf: number) => ({ text, conf, w: 0.1, h: 0.02 });
@@ -85,6 +88,7 @@ describe('what the text may say', () => {
   });
   it('refuses a contact, an unsourced number, nightly words and a long title', () => {
     const p = (title: string, d: string) => textProblems({ title, description: long(d) }, facts);
+    expect(p('Four-bedroom house', 'A house with a yard.').join()).toContain('number in words');
     expect(p('House', 'Call +250 780 000 000.')).toContain('contact');
     expect(p('House', 'A garden of 400 square metres.')).toContain('number-400');
     expect(p('House', 'Price is per night.')).toContain('nightly-words');

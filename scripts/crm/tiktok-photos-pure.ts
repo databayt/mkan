@@ -73,14 +73,14 @@ export function orderShots<T extends Shot>(shots: T[]): T[] {
   return [cover, ...shots.filter((s) => s !== cover).sort((a, b) => ROOMS.indexOf(a.room) - ROOMS.indexOf(b.room) || b.score - a.score)];
 }
 
-export interface PairVerdict { n: number; same: boolean; flaw: string | null; quality: number }
+export interface PairVerdict { n: number; same: boolean; flaw: string | null; quality: number; room?: Room }
 export function parsePairs(text: string, count: number): PairVerdict[] {
   const raw = jsonIn<{ photos?: Record<string, unknown>[] }>(text).photos ?? [];
   // A photo the checker did not answer for is not good: the checks fail closed.
   return Array.from({ length: count }, (_, i) => {
     const r = raw.find((x) => Number(x.n) === i + 1);
     return r
-      ? { n: i + 1, same: r.same === true, flaw: typeof r.flaw === 'string' && r.flaw.trim() && !/^(none|no|null)$/i.test(r.flaw.trim()) ? r.flaw.trim() : null, quality: Number(r.quality) || 0 }
+      ? { n: i + 1, same: r.same === true, flaw: typeof r.flaw === 'string' && r.flaw.trim() && !/^(none|no|null)$/i.test(r.flaw.trim()) ? r.flaw.trim() : null, quality: Number(r.quality) || 0, ...((ROOMS as readonly string[]).includes(String(r.room)) ? { room: r.room as Room } : {}) }
       : { n: i + 1, same: false, flaw: 'not checked', quality: 0 };
   });
 }
@@ -91,7 +91,7 @@ export function dropReason(p: { text: string[]; distance: number; verdict: PairV
   if (p.distance > 14) return 'changed';
   if (!p.verdict.same) return 'not-the-footage';
   if (p.verdict.flaw) return 'flaw';
-  if (p.verdict.quality < 5) return 'weak';
+  if (p.verdict.quality < 6) return 'weak';
   return null;
 }
 
@@ -115,6 +115,8 @@ export function textProblems(t: { title: string; description: string }, f: Facts
   if (redactPublic(all) !== all) out.push('contact');
   if (/\b(tiktok|broker|agent|commission|whatsapp|call me|dm)\b/i.test(all)) out.push('off-page-words');
   if (/\b(per night|nightly|check-?in|check-?out|guests? favou?rite|superhost)\b/i.test(all)) out.push('nightly-words');
+  // A number in words would pass the check below unseen.
+  if (/\b(two|three|four|five|six|seven|eight|nine|ten)\b/i.test(all)) out.push('number in words: use digits');
   const known = new Set(f.numbers.map(Number));
   for (const m of f.evidence.matchAll(/\d[\d,.]*/g)) known.add(Number(m[0].replace(/[,.](?=\d{3}\b)/g, '').replace(/[.,]$/, '')));
   for (const m of all.matchAll(/\d[\d,.]*/g)) {

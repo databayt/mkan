@@ -27,6 +27,8 @@ DEBUG = ""         # --debug=<dir>: every composed canvas, uncovered parts in pi
 DENSE = 12         # frames a second followed around a chosen moment: a turning phone outruns 6
 SEAM_MAX = 13.0    # mean colour difference (0-255) allowed where a neighbour meets the base frame
 
+BREAK_MAX = 32.0   # the same for the worst 24 rows of a join: clean joins measured 17-31, broken lines 36-127
+
 
 def load(video: str):
     """Every (fps / FPS)th frame as JPEG bytes: a minute of video stays under ~100 MB."""
@@ -275,6 +277,16 @@ def meet(part, pic, ring):
     return float(np.abs(a - b * gain).mean()), gain
 
 
+def worst_break(part, pic, rim, gain, rows=24) -> float:
+    """The worst stretch along an upright join. A floor line or a ceiling edge that does not meet its other half
+    is lost in the average of the whole join, and is the first thing a person sees."""
+    off = np.abs(part.astype(np.float32) - np.clip(pic * gain, 0, 255)).mean(2) * rim
+    n = np.add.reduceat(rim.sum(1), np.arange(0, rim.shape[0], rows))
+    e = np.add.reduceat(off.sum(1), np.arange(0, rim.shape[0], rows))
+    ok = n > rows * 8
+    return float((e[ok] / n[ok]).max()) if ok.any() else 999.0
+
+
 def compose(cap, rate, frames, boxes, still, at, sift):
     """One chosen moment → the photo and what went into it, or the reason it was refused."""
     first, near = follow(cap, rate, at, frames, boxes, still, sift)
@@ -370,7 +382,7 @@ def compose(cap, rate, frames, boxes, still, at, sift):
                 run = v[:, :edge][:, ::-1] if way < 0 else v[:, edge:]
                 reach.append((int(np.argmin(np.concatenate([run.mean(0) > 0.75, [False]]))), k))
             best = None
-            for far, k in sorted(reach, reverse=True)[:8]:
+            for far, k in sorted(reach, reverse=True)[:14]:
                 if far < w * 0.05:
                     break
                 t, im, m, M = by[k]
@@ -381,7 +393,10 @@ def compose(cap, rate, frames, boxes, still, at, sift):
                 rim = np.zeros_like(known)
                 rim[:, max(0, min(e, e - way * 45)):max(e, e - way * 45)] = True
                 err, gain = meet(canvas[y0:y1, x0:x1], pic, rim & known & val)
-                if err <= SEAM_MAX * 0.85 and (best is None or far - err * 10 > best[0]):
+                snap = worst_break(canvas[y0:y1, x0:x1], pic, rim & known & val, gain)
+                if DEBUG and err <= SEAM_MAX * 0.85:
+                    print(f"{at} {name} far {far} err {err:.1f} break {snap:.1f}", file=sys.stderr)
+                if err <= SEAM_MAX * 0.85 and snap <= BREAK_MAX and (best is None or far - err * 10 > best[0]):
                     best = (far - err * 10, err, t, (x0, x1, y0, y1), pic, val, known, gain, far, e)
             if best is None:
                 break

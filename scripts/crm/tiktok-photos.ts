@@ -142,9 +142,10 @@ Answer with JSON only: {"taken": false, "views": [{"n": 1, "room": "living", "ke
 const PAIR_PROMPT = (n: number) => `${n} pairs of pictures. In each pair the first picture is the original video frame and the second is the listing photo made from it. The photo may be cropped, brighter, sharper, and wider (its sides come from other moments of the same video). The words, prices, numbers and logos printed over the frame should be gone.
 Check each photo as a strict editor:
 same = false if any door, window, wall, fixture, furniture, stain, crack or view that is visible in the frame and inside the photo's crop was removed, added, moved or changed.
-flaw = a short description if anything looks broken to a careful viewer: a visible seam, a doubled or cut object, a bent line, a smudge where words used to be, leftover letters, a person. Otherwise null.
-quality = 1 to 10 as a rental listing photo.
-Answer with JSON only: {"photos": [{"n": 1, "same": true, "flaw": null, "quality": 7}]}`;
+flaw = a short description if anything looks broken to a careful viewer: a visible seam, a floor line, ceiling edge or beam that breaks and continues a little higher or lower, a doubled or cut object, a bent line, a smudge where words used to be, leftover letters, a person. Otherwise null.
+quality = 1 to 10 as a rental listing photo a tenant would choose a home by. 5 or less when it mostly shows a bare corner, a wall, tiles, a door or a ceiling, or looks soft or smeared. 7 or more only when the space itself is clear to see.
+room = what the listing photo mainly shows, one of: ${ROOMS.join(', ')}. A kitchen needs a counter, sink or cupboards in the picture; a room seen through a doorway is not the room.
+Answer with JSON only: {"photos": [{"n": 1, "same": true, "flaw": null, "quality": 7, "room": "living"}]}`;
 
 /** What is known about the home, for the writer and the checker. Contacts are masked before anything is sent. */
 function factsOf(h: Home, seen: { room: Room; features: string[] }[], ledger: { caption?: string; ocr?: string[]; transcript?: string } | undefined): { evidence: string; numbers: number[] } {
@@ -162,6 +163,7 @@ const maskForModel = (s: string): string => s.replace(/\+?\d[\d\s().-]{7,}\d/g, 
 
 const WRITE_PROMPT = (evidence: string) => `Write the title and description of a home for MONTHLY rent in Kigali, the way the best-reviewed Airbnb homes write theirs. Use only the facts below. A thing not stated or seen there does not exist: do not guess, do not soften a guess into "ideal for" or "close to".
 Two photos can show the same room, so photos never say how many rooms share a feature: write "a bedroom opens onto the balcony", never "two of them". Counts come only from the bedrooms and bathrooms lines.
+When the caption, the words on the video or the voice name a place, that is the place: use it, and leave out any other area, sector or district.
 
 FACTS
 ${evidence}
@@ -241,7 +243,7 @@ async function make(h: Home, id: string): Promise<Result> {
     const distance = hamming(await hashOf(made[a.i]!.file!), await hashOf(a.f));
     const why = dropReason({ text: readable(boxes[k]!), distance, verdict: verdicts[k]! });
     if (why) drop(why);
-    else good.push({ file: a.f, room: shot.room, score: verdicts[k]!.quality, t: shot.t, wide: made[a.i]!.shape === 'wide', from: made[a.i]!.from, features: shot.features });
+    else good.push({ file: a.f, room: verdicts[k]!.room ?? shot.room, score: verdicts[k]!.quality, t: shot.t, wide: made[a.i]!.shape === 'wide', from: made[a.i]!.from, features: (verdicts[k]!.room ?? shot.room) === shot.room ? shot.features : [] });
   }
   writeJson(join(dir, 'checks.json'), { shots, made, verdicts, dropped });
   if (good.length < MIN_GOOD) return none('thin', `${good.length} of ${alive.length} photos passed the checks`, dropped);
