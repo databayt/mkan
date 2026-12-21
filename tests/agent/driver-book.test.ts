@@ -44,6 +44,7 @@ const turn = (at: Date) =>
     taskId: "t1",
     phone: "+250700000000",
     lang: "en",
+    earlier: [],
     shown: [{ id: 7109, title: "4 bedroom house", availability: "unconfirmed" }],
     pool: new Map(),
     taken: new Set(),

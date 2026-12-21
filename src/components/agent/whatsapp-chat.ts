@@ -45,7 +45,7 @@ import { homeForRef, homeForShortCode } from "./home-ref";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { isPersonal } from "./personal";
 import { noteAnger } from "./anger";
-import { answerCheckIn, askConnect, askWhichHome, takeWhichHome } from "./connect";
+import { answerCheckIn, askWhichHome, exchangeNumbers, takeWhichHome } from "./connect";
 import { wantsBroker } from "./connect-pure";
 import { viewingMode } from "./viewing-loop-pure";
 import { afterViewingFor, lostAnswer, openViewingAsk, prepareDealSheet, proposeViewing, readViewingAsk, recordAfterViewing, recordTookIt, tookItFor } from "./deal";
@@ -270,7 +270,7 @@ export async function handleTenantWhatsApp(input: {
     return { reply: lost.reply, taskId: lost.taskId };
   }
 
-  // The day-after "did you talk?" thumb, then "let me talk to the broker" about the home they are on (connect.ts).
+  // The day-after "did you talk?" thumb, then "give me his number" about the home they are on: both get each other's (connect.ts).
   const thumb = await answerCheckIn(profile.waPhone ?? `+${digits}`, rest, lang).catch(() => null);
   if (thumb) {
     if (current) await stampSeen(current.id, input.msgId, 0);
@@ -283,10 +283,12 @@ export async function handleTenantWhatsApp(input: {
     const view = await loadTask(viewer, current.id);
     const pick = readPick(rest, view, d);
     const ask = await readViewingAsk(me).catch(() => null);
-    const shown = view?.shortlist.slice(0, MAX_HOMES) ?? [];
+    // Only homes they really saw: the stored list also holds homes checked behind it, and those asked "which one?" for nothing.
+    const seen = lastShownIds(current.messages as unknown as AgentMessage[]);
+    const shown = (view?.shortlist ?? []).filter((s, i) => (seen.length ? seen.includes(s.id) : i < MAX_HOMES));
     const focus = readHomeRef(rest) ?? (pick?.kind === "check" ? pick.listingId : null) ?? (wants && ask?.taskId === current.id ? ask.listingId : null) ?? (wants && shown.length === 1 ? shown[0]!.id : null);
     const reply = focus
-      ? await askConnect({ taskId: current.id, listingId: focus, tenant: me, lang }).catch((err) => {
+      ? await exchangeNumbers({ taskId: current.id, listingId: focus, tenant: me, lang }).catch((err) => {
           console.warn(`[agent] connect: ${(err as Error).message}`);
           return null;
         })
@@ -443,6 +445,12 @@ export async function handleTenantWhatsApp(input: {
       const item = view!.shortlist.find((s) => s.id === pick.listingId)!;
       const taskId = current.id;
       input.onAnswering?.();
+      // They like this home: each gets the other's number now (#175). Where that cannot be, the check below answers as before.
+      const swapped = await exchangeNumbers({ taskId, listingId: pick.listingId, tenant: me, lang }).catch(() => null);
+      if (swapped) {
+        await stampSeen(taskId, input.msgId, pick.listingId);
+        return { reply: swapped, taskId };
+      }
       // A check that threw (a dropped connection, usually) is tried once more before the tenant hears of it.
       const ask = (): Promise<AskOutcome | null> => askAvailabilityFor(taskId, pick.listingId).catch(() => null);
       let res = await ask();
@@ -651,6 +659,12 @@ async function dealSheetFor(taskId: string, listingId: number): Promise<string |
   }
   const sheet = await prepareDealSheet(task, listingId);
   return sheet?.body ?? null;
+}
+
+/** The homes of the last list the tenant was sent (the driver notes them on its message); [] in a chat from before that. */
+function lastShownIds(messages: AgentMessage[]): number[] {
+  const m = messages.findLast((x) => x.role === "agent" && "shownIds" in x && !!x.shownIds?.length);
+  return m && "shownIds" in m ? m.shownIds ?? [] : [];
 }
 
 /** A digit that ran no turn is kept as a silent trace row, so a retried webhook does not ask the broker twice. */

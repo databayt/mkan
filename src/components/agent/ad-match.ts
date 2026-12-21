@@ -8,7 +8,7 @@ import "server-only";
  */
 import { db } from "@/lib/db";
 import { parseBrokerReply } from "./broker-reply";
-import { adNotOursNote, pickAdCandidate, tiktokAccountOf, type AdCandidate, type AdHints } from "./ad-match-pure";
+import { adNotOursNote, isOwnAccount, ownPostNote, pickAdCandidate, pickOwnPost, tiktokAccountOf, type AdCandidate, type AdHints } from "./ad-match-pure";
 import { expandTikTokLink, homeForVideoId } from "./tiktok-link";
 import { tiktokLink, videoIdOf, withoutTikTokLink } from "./tiktok-link-pure";
 import type { ListingHints } from "./media-in-pure";
@@ -28,6 +28,20 @@ const title = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1).toLower
 export function hintsFromWords(words: string): AdHints {
   const r = parseBrokerReply(words);
   return { rent: r.price ?? null, bedrooms: r.bedrooms ?? null, area: r.place ?? null };
+}
+
+/** The home one of our own posts shows (last 90 days, taken ones too: they are told it is taken). */
+export async function homeForOwnPost(hints: AdHints): Promise<number | null> {
+  const posts = await db.tikTokPost.findMany({ where: { status: "POSTED", postedAt: { gte: new Date(Date.now() - 90 * 86_400_000) } }, orderBy: { postedAt: "desc" }, take: 400, select: { listingId: true } });
+  const ids = [...new Set(posts.map((p) => p.listingId))];
+  if (!ids.length) return null;
+  const homes = await db.listing.findMany({ where: { id: { in: ids } }, select: { id: true, priceMonth: true, bedrooms: true, location: { select: { neighbourhood: true, address: true } } } });
+  const byId = new Map(homes.map((h) => [h.id, h]));
+  const cands: AdCandidate[] = ids.flatMap((id) => {
+    const h = byId.get(id);
+    return h ? [{ id, rent: h.priceMonth != null ? Number(h.priceMonth) : null, bedrooms: h.bedrooms, area: h.location?.address ?? h.location?.neighbourhood ?? null }] : [];
+  });
+  return pickOwnPost(cands, hints);
 }
 
 /** The account's open homes, narrowed by `hints`; with the broker's own area. */
@@ -59,7 +73,8 @@ export async function resolveTikTokAd(text: string): Promise<AdLookup | null> {
   const account = tiktokAccountOf(post);
   let home = videoId ? await homeForVideoId(videoId) : null;
   let area: string | null = null;
-  if (!home && account) {
+  if (!home && isOwnAccount(account)) home = await homeForOwnPost(hintsFromWords(withoutTikTokLink(text)));
+  else if (!home && account) {
     const found = await homeForAccount(account, hintsFromWords(withoutTikTokLink(text)));
     home = found.home;
     area = found.area;
@@ -71,6 +86,10 @@ export async function resolveTikTokAd(text: string): Promise<AdLookup | null> {
 export async function matchAdHints(hints: ListingHints | undefined): Promise<{ home: number | null; note: string | null }> {
   const handle = hints?.brokerHandle;
   if (!hints || !handle) return { home: null, note: null };
+  if (isOwnAccount(handle)) {
+    const own = await homeForOwnPost({ rent: hints.rent ?? null, bedrooms: hints.bedrooms ?? null, area: hints.area ?? null });
+    return own ? { home: own, note: null } : { home: null, note: ownPostNote };
+  }
   const { home } = await homeForAccount(handle, { rent: hints.rent ?? null, bedrooms: hints.bedrooms ?? null, area: hints.area ?? null });
   return home ? { home, note: null } : { home: null, note: adNotOursNote(handle) };
 }

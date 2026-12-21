@@ -33,7 +33,9 @@ import { bookedViewingOf, visitFeeFor, proposeViewing, openViewingAsk, readViewi
 import { phrase } from "./phrasebook-pure";
 import { moneyNorms, readViewingTime, viewingLabel } from "./deal-pure";
 import { converse, type LoopResult } from "./driver-loop";
-import { slotOnAgreement, brokerCheckOf, closestOverBudget, composeReply, driverEnabled, driverSystem, guardDriverText, guardNumbers, hasRealBrief, hasStatedNeed, matchFirst, budgetAsksIn, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
+import { isSlotAgreement, slotOnAgreement, brokerCheckOf, closestOverBudget, composeReply, driverEnabled, driverSystem, guardDriverText, guardNumbers, hasRealBrief, hasStatedNeed, matchFirst, budgetAsksIn, lowBudgetNote, lowBudgetPlan, mergeHumanLines, pickHumanTurns, preverifyCount, renderTurn, replyLanguageOf, resolvePick, type ChatLine, type DriverState, type HumanTurn, type PickRead } from "./driver-pure";
+import { commitExchange, connectionsOf, exchangeNumbers, planExchange, tellBroker } from "./connect";
+import { exchangeLimitText, likesShownHome } from "./connect-pure";
 import { withoutListingBudget } from "./ref-budget-pure";
 import { findChatMessages } from "@/lib/whatsapp/evolution";
 import { messageText } from "../../../scripts/wa/outbox-pure";
@@ -104,6 +106,8 @@ function chatLines(messages: AgentMessage[]): ChatLine[] {
     }
     const said = "said" in m ? m.said : undefined;
     const say = (text: string) => out.push({ who: "mkan", text, ...when });
+    // Homes a saved search found overnight are written in the chat, never sent on WhatsApp: the tenant has not seen them.
+    if (m.kind === "shortlist" && m.demand) continue;
     if (said) say(said);
     else if (m.kind === "answer" && m.text) say(m.text);
     else if (m.kind === "ask") say(`(asked for their ${m.field === "maxPrice" ? "budget" : m.field})`);
@@ -129,6 +133,16 @@ async function earlierChat(profileId: string, taskId: string): Promise<{ said: s
     for (const l of chatLines((r.messages as unknown as AgentMessage[] | null) ?? [])) (l.who === "mkan" ? said : wrote).push(l.text);
   }
   return { said, wrote };
+}
+
+/** The rent of the home this person's last chat was about (two weeks), or null. */
+async function earlierRefRent(profileId: string, taskId: string): Promise<number | null> {
+  const row = await db.agentTask
+    .findFirst({ where: { profileId, id: { not: taskId }, refListingId: { not: null }, updatedAt: { gte: new Date(Date.now() - 14 * 86_400_000) } }, orderBy: { updatedAt: "desc" }, select: { refListingId: true } })
+    .catch(() => null);
+  if (!row?.refListingId) return null;
+  const home = await db.listing.findUnique({ where: { id: row.refListingId }, select: { priceMonth: true } }).catch(() => null);
+  return home?.priceMonth != null ? Number(home.priceMonth) : null;
 }
 
 /** A budget stated in a message: a real monthly figure, never a phone number or a year. */
@@ -191,6 +205,8 @@ interface Turn {
   /** The homes of the latest list, in order: "home 1" and "home 2". */
   shown: ShortlistItem[];
   shownIds: Set<number>;
+  /** Homes shown before the latest list, newest first: numbered after it, so "the first one, in Kicukiro" can still be meant. */
+  earlier: ShortlistItem[];
   /** Candidates from this turn's search. */
   pool: Map<number, ShortlistItem>;
   justShown: ShortlistItem[] | null;
@@ -208,6 +224,8 @@ interface Turn {
   taken: Set<number>;
   offered: { id: number; labels: string[]; at: string[] } | null;
   lastOffered: { id: number; at: string[] } | null;
+  /** Both sides have each other's number for this home (connect.ts): said by the line itself, after the model's words. */
+  exchanged: { id: number; text: string } | null;
   booked: string | null;
   /** What book_viewing told the tenant (proposeViewing's reply): said even when the model fails after the tool ran. */
   bookedText: string | null;
@@ -418,7 +436,7 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
 
 function homeByNumber(t: Turn, n: unknown): ShortlistItem | null {
   const i = typeof n === "number" ? n - 1 : -1;
-  return i >= 0 ? t.shown[i] ?? null : null;
+  return i >= 0 ? [...t.shown, ...t.earlier][i] ?? null : null;
 }
 
 async function showTool(t: Turn, input: Record<string, unknown>) {
@@ -498,6 +516,8 @@ async function priceTool(t: Turn, input: Record<string, unknown>) {
   return res;
 }
 
+const EXCHANGED_FOR_MODEL = "the line sends the tenant the broker's name and number right after your message, and the broker has theirs. Write one short warm line that leads into it, answering what they asked. No number, no viewing times, no \"checking with the broker\", no question.";
+
 const OUTCOME_FOR_MODEL: Record<string, string> = {
   asked: "the broker was messaged; the answer usually comes within a day, then you tell the tenant here",
   slow: "the broker was messaged (they have been slow on this home); it may take a while",
@@ -532,6 +552,15 @@ async function checkTool(t: Turn, input: Record<string, unknown>) {
   if (!items.length) return { error: "no such home in the latest list" };
   // The task is "running" while the driver works: the check waits for a quiet task (availability.ts).
   await db.agentTask.updateMany({ where: { id: t.taskId, status: "RUNNING" }, data: { status: "DONE" } });
+  // A tenant who picked a home gets the broker's number, and the broker theirs (#175): nobody waits for "is it free?".
+  if (items.length === 1) {
+    const item = items[0]!;
+    if (!t.exchanged) {
+      const text = await exchangeNumbers({ taskId: t.taskId, listingId: item.id, tenant: t.phone, lang: t.lang }).catch(() => null);
+      if (text) t.exchanged = { id: item.id, text };
+    }
+    if (t.exchanged?.id === item.id) return { results: [{ home_number: [...t.shown, ...t.earlier].indexOf(item) + 1, title: item.title, status: "numbers_exchanged", meaning: EXCHANGED_FOR_MODEL }] };
+  }
   const results = await Promise.all(
     items.map(async (item) => {
       // A home this turn's search already asked about is not asked twice: its answer is the check's.
@@ -682,9 +711,22 @@ async function exec(t: Turn, name: string, input: Record<string, unknown>): Prom
       return slotsTool(t, input);
     case "book_viewing":
       return bookTool(t, input);
+    case "tell_broker":
+      return tellTool(t, input);
     default:
       return { error: `unknown tool ${name}` };
   }
+}
+
+/** The tenant's words to a broker they are connected with: only words they said, never a number the tools or they did not give. */
+async function tellTool(t: Turn, input: Record<string, unknown>) {
+  const words = typeof input.message === "string" ? input.message.trim() : "";
+  const id = typeof input.home_id === "number" ? input.home_id : NaN;
+  if (!words || words.length > 300) return { error: "message must be 1 to 300 characters" };
+  const res = await tellBroker({ taskId: t.taskId, listingId: id, words }).catch(() => "not-connected" as const);
+  t.events.push(["reply_written", "done", { tool: "tell_broker", listingId: id, res }]);
+  if (res === "sent") return { sent: true, meaning: "passed on; the broker's answer comes back here in the tenant's language. Say so in one short line, with no time promised." };
+  return { sent: false, meaning: res === "busy" ? "the broker is answering another client right now: tell the tenant to call or write to them directly" : "these two are not connected on this home: use check_availability for the home they like first" };
 }
 
 /** The tenant's message taken back out of the chat, so the Phase 1 path sees the chat as it was. */
@@ -732,11 +774,16 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     if (!task) throw new Error("task vanished");
     const all = (task.messages as unknown as AgentMessage[]) ?? [];
     const before = all.slice(0, all.findLastIndex((m) => m.role === "user" && m.wa === message.wa));
-    const onDisk = (task.shortlist as unknown as ShortlistItem[] | null) ?? [];
-    const listed = before.some((m) => m.role === "agent" && m.kind === "shortlist" && !m.same);
+    const stored = (task.shortlist as unknown as ShortlistItem[] | null) ?? [];
+    const isList = (m: AgentMessage) => m.role === "agent" && m.kind === "shortlist" && !m.same && !m.demand;
+    const listed = before.some(isList);
     // How many of the stored shortlist the tenant was shown: the last list's own count (one home now, up to three at the end).
-    const lastList = [...before].reverse().find((m) => m.role === "agent" && m.kind === "shortlist" && !m.same) as { count?: number } | undefined;
+    const lastList = [...before].reverse().find(isList) as { count?: number; shownIds?: number[] } | undefined;
     const shownN = Math.max(1, Math.min(LAST_MOVE_SHOW, lastList?.count ?? MAX_HOMES));
+    // The homes really shown lead, whatever was put on the stored list since (12-20: a tenant pointed at the first home and was
+    // told it could not be found again).
+    const front = (lastList?.shownIds ?? []).map((id) => stored.find((s) => s.id === id)).filter((s): s is ShortlistItem => !!s);
+    const onDisk = [...front, ...stored.filter((s) => !front.includes(s))];
     const lastOffered = [...before].reverse().find((m): m is Extract<AgentMessage, { role: "agent" }> & DriverNote => m.role === "agent" && "offered" in m && !!m.offered);
     const scope = await agencyScope(all);
     const t: Turn = {
@@ -755,12 +802,14 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       backups: listed ? onDisk.slice(shownN).filter((s) => s.availability !== "rented") : [],
       shown: listed ? onDisk.slice(0, shownN) : [],
       shownIds: new Set([...(listed ? onDisk.slice(0, shownN).map((s) => s.id) : []), ...before.flatMap((m) => (m.role === "agent" && "shownIds" in m ? m.shownIds ?? [] : []))]),
+      earlier: [],
       pool: new Map(listed ? onDisk.slice(shownN).filter((s) => s.availability !== "rented").map((s) => [s.id, s]) : []),
       justShown: null,
       checks: [],
       fresh: new Set(),
       taken: new Set(),
       offered: null,
+      exchanged: null,
       lastOffered: lastOffered?.offered ?? null,
       booked: null,
       bookedText: null,
@@ -786,6 +835,13 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       t.backups = t.backups.filter((s) => !v.taken.has(s.id)).map((s) => withVerdicts(s, v));
       t.pool = new Map([...t.pool].filter(([id]) => !v.taken.has(id)).map(([id, s]) => [id, withVerdicts(s, v)] as [number, ShortlistItem]));
     }
+    // The homes shown before the last one, read again (stored lists drop them): the tenant scrolls up and means one of these.
+    const past = [...t.shownIds].filter((id) => !t.shown.some((s) => s.id === id) && !t.taken.has(id)).slice(-6).reverse();
+    if (past.length) {
+      const base: Requirements = { ...EMPTY_REQUIREMENTS, stay: "long" };
+      const again = await searchKigali(base, { onlyIds: past }).then((r) => toShortlist(rankCandidates(r.candidates, base, past.length).ranked, panelLocale(lang))).catch(() => [] as ShortlistItem[]);
+      t.earlier = past.map((id) => again.find((s) => s.id === id)).filter((s): s is ShortlistItem => !!s);
+    }
     t.pick = resolvePick(
       message.text,
       t.shown.map((s, i) => ({ number: i + 1, id: s.id, title: s.title, places: [s.zone, s.district], rentRwf: Math.round(s.cost.headline) })),
@@ -803,6 +859,13 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     });
     const tenantMessages = [...before.filter((m) => m.role === "user").map((m) => (m as { text: string }).text), message.text];
     const earlier = await earlierChat(t.profileId, taskId);
+    // Someone who comes back in a new chat (12-19: asked about a 400k home for days, said hello again and was shown one at 1.2M):
+    // the budget they stated then stands, else the rent of the home they came for is the yardstick.
+    if (!t.requirements.maxPrice) {
+      const before3d = [...earlier.wrote].reverse().map(statedBudget).find((b) => b != null) ?? null;
+      if (before3d) t.requirements = { ...t.requirements, maxPrice: before3d, pricePeriod: "month" };
+      else if (t.refRent == null) t.refRent = await earlierRefRent(t.profileId, taskId);
+    }
     const budgetKnown = !!t.requirements.maxPrice || [...tenantMessages, ...earlier.wrote].some((x) => statedBudget(x) != null);
     // A message with no language in it ("1", "ok", a code) keeps the language of the last one that had some.
     const basisText = !isLanguageNeutral(message.text) ? message.text : [...tenantMessages].reverse().find((x) => !isLanguageNeutral(x)) ?? message.text;
@@ -820,6 +883,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       brief: briefView(t.requirements),
       budgetKnown,
       homesShown: t.shown.map((s, i) => ({ number: i + 1, id: s.id, title: s.title, area: s.district, rent: `${short(s.cost.headline)} a month`, availability: s.availability })),
+      ...(t.earlier.length ? { earlierHomes: t.earlier.map((s, i) => ({ number: t.shown.length + i + 1, id: s.id, title: s.title, area: s.district, rent: `${short(s.cost.headline)} a month` })) } : {}),
       earlierHomesShown: Math.max(0, t.shownIds.size - t.shown.length),
       viewing: viewingAsk || t.lastOffered ? { homeNumber: t.shown.findIndex((s) => s.id === (viewingAsk?.listingId ?? t.lastOffered?.id)) + 1 || null, slotsOffered: t.lastOffered ? t.lastOffered.at.map((a) => viewingLabel(new Date(a), lang)) : [], requested: !!viewingAsk?.proposedAt } : null,
       replyLanguage: replyLanguageOf(basisText, lang),
@@ -836,6 +900,14 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       booked: bookedNow ? { home: bookedNow.home, time: bookedNow.time, exactPlace: bookedNow.exactPlace } : null,
       refHome: input.refHome ? { code: `K${input.refHome.id}`, found: true, ...(input.refHome.taken ? { taken: true } : {}) } : readHomeRef(message.text) ? { code: `K${readHomeRef(message.text)}`, found: false } : null,
     };
+    // They like a home: its code sent (from a TikTok post or a home's page), a sure pick, or a plain yes right after the ONE home
+    // shown. Decided here, not by the model (#175). Planned first and done after the reply, so nothing goes out on a failed turn.
+    const lastWords = said.at(-1) ?? null;
+    const lastWasOneHome = !!lastBot && isList(lastBot) && t.shown.length === 1;
+    const likedId = input.refHome ? (input.refHome.taken ? null : input.refHome.id) : t.pick?.sure ? t.pick.id : lastWasOneHome && isSlotAgreement(message.text) && likesShownHome(lastWords) ? t.shown[0]!.id : null;
+    const plan = likedId != null && !t.taken.has(likedId) && !bookedNow ? await planExchange({ taskId, listingId: likedId, tenant: phone, lang }).catch(() => null) : null;
+    if (plan && plan !== "limit") state.exchange = { homeId: likedId!, note: EXCHANGED_FOR_MODEL };
+    state.connected = await connectionsOf(taskId).catch(() => []);
     const toolResults: unknown[] = [];
     const guard = (raw: string) =>
       guardDriverText(raw, {
@@ -856,7 +928,9 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     // A bare "ok" after times were offered for a shown home books the FIRST of them, without the model (2026-12-01):
     // 11-30 a tenant wrote "Ok" twice under "Tue 1 Dec, 09:00 or Wed 2 Dec, 09:00" and was asked again both times.
     let quick: string | null = null;
-    if (t.lastOffered) {
+    // A plain yes or a sure pick needs no words of the model's: the exchange is the answer.
+    if (plan && !input.refHome) quick = plan === "limit" ? exchangeLimitText(lang) : await commitExchange(plan);
+    else if (t.lastOffered) {
       const at = before.findLastIndex((m) => m.role === "agent" && "offered" in m && !!m.offered);
       const since = before.slice(at + 1).filter((m) => m.role === "agent").length;
       const home = t.shown.findIndex((s) => s.id === t.lastOffered!.id) + 1;
@@ -867,7 +941,7 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
       }
     }
     const loop: LoopResult = quick
-      ? { ok: true, raw: quick, text: quick, calls: 0, tools: ["book_viewing"], effects: true }
+      ? { ok: true, raw: quick, text: quick, calls: 0, tools: [t.booked ? "book_viewing" : "exchange"], effects: true }
       : await converse(
       {
         client,
@@ -915,7 +989,9 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
 
     // No list block any more: the home's video or photos go first and the model's own line follows (its facts from show_homes).
     let reply = composeReply(text, null, raw);
-    if (t.picked && !t.bookedText) {
+    if (plan && plan !== "limit" && input.refHome && !t.exchanged && !t.checks.some((c) => c.id === likedId && c.outcome === "taken")) t.exchanged = await commitExchange(plan).then((text) => ({ id: likedId!, text })).catch(() => null);
+    if (t.exchanged) reply = `${reply}\n\n${t.exchanged.text}`;
+    if (t.picked && !t.bookedText && !t.exchanged) {
       if (t.offered?.id === t.picked) await markPickAsk(t.phone, taskId, t.picked).catch(() => {});
       else if (!t.offered) {
         const when = await askTimeAtPick(t.phone, taskId, t.picked, lang).catch(() => null);

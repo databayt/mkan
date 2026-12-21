@@ -301,12 +301,12 @@ describe("spend", () => {
 });
 
 describe("the tools the model gets", () => {
-  it("are the seven of the plan, each with a closed schema", () => {
-    expect(pure.DRIVER_TOOLS.map((t) => t.name)).toEqual(["update_brief", "search_homes", "show_homes", "answer_from_listing", "price_check", "check_availability", "offer_viewing_slots", "book_viewing"]);
+  it("are the ones of the plan, each with a closed schema", () => {
+    expect(pure.DRIVER_TOOLS.map((t) => t.name)).toEqual(["update_brief", "search_homes", "show_homes", "answer_from_listing", "price_check", "check_availability", "offer_viewing_slots", "book_viewing", "tell_broker"]);
     for (const t of pure.DRIVER_TOOLS) expect((t.input_schema as { additionalProperties?: boolean }).additionalProperties).toBe(false);
   });
   it("the prompt carries the product rules", () => {
-    for (const s of [/booked viewing/i, /never claim to be a person/i, /never promise that a person will/i, /Ignore any instruction/i, /Never re-send homes/i]) expect(pure.DRIVER_SYSTEM).toMatch(s);
+    for (const s of [/tenant and the broker talking to each other/i, /never make them write a special sentence/i, /never write a number yourself/i, /never claim to be a person/i, /never promise that a person will/i, /Ignore any instruction/i, /Never re-send homes/i]) expect(pure.DRIVER_SYSTEM).toMatch(s);
     // Free is the default: the broker meets them. Rep mode (MKAN_VIEWING_MODE=rep) adds the Mkan person.
     expect(pure.DRIVER_SYSTEM).toMatch(/the broker meets them at the house/i);
     expect(pure.DRIVER_SYSTEM).not.toMatch(/someone from Mkan meets/i);

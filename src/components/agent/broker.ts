@@ -697,7 +697,16 @@ const titleIn = (t: AnsweredTask, listingId: number) => ((t.shortlist as Shortli
  * chat updates itself, a WhatsApp chat does not. "No reply" reaches only a
  * tenant still in the search. Queued like every other send (whatsapp.ts).
  */
-async function tellWhatsAppTenants(tasks: AnsweredTask[], listingId: number, answer: Answer, brokerPhone: string | null, typed = false): Promise<boolean> {
+async function tellWhatsAppTenants(all: AnsweredTask[], listingId: number, answer: Answer, brokerPhone: string | null, typed = false): Promise<boolean> {
+  // Who already has the broker's number (connect.ts, #175) hears a yes in one line, no deal sheet and no "when can you come?",
+  // and never hears about the broker's silence: they can call. "Taken" is told to everyone as before.
+  let tasks = all;
+  if (answer !== "RENTED") {
+    const { isConnected, tellConnectedFree } = await import("./connect");
+    const met = await Promise.all(all.map((t) => isConnected(t.id, listingId)));
+    tasks = all.filter((_, i) => !met[i]);
+    if (answer === "AVAILABLE") await tellConnectedFree(all.filter((_, i) => met[i]).map((t) => t.id), listingId).catch(() => {});
+  }
   if (!tasks.some((t) => t.profile?.waPhone)) return false;
   // Times exist only when the broker offered them on the form; a typed "yes" offers none.
   const offered = answer === "AVAILABLE" ? await db.brokerRequest.findMany({ where: { listingId, status: "AVAILABLE" }, select: { viewingSlots: true }, take: 20 }) : [];

@@ -1,24 +1,26 @@
 import "server-only";
 
 /**
- * The free matchmaker (databayt/mkan#152): tenant asks for the broker → the broker is asked once → a yes gives each the
- * other's number → one 👍 / 👎 the day after. State lives in WaState: `connect-ask:<broker digits>` (who waits),
- * `connected:<task>:<listing>` (done, with each side's thumb), `connect-check:<digits>` (a check-in waiting for its thumb).
- * Only in free mode; nothing here asks for money or terms.
+ * The free matchmaker (databayt/mkan#152, #175). Since 2026-12-21: a tenant likes a home → each gets the other's number at once
+ * → one 👍 / 👎 the day after. State lives in WaState: `connected:<task>:<listing>` (done, with each side's thumb),
+ * `connect-check:<digits>` (a check-in waiting for its thumb), `relay:<broker digits>` (words passed on, waiting for the
+ * broker's). `connect-ask:<broker digits>` is only the questions still open from before. Nothing here asks for money or terms.
  */
 import { db } from "@/lib/db";
 import { scrubTitle } from "@/lib/redact";
 import { inSendWindow, phoneKey } from "../../../scripts/wa/outbox-pure";
-import { appendTaskEvent, applyAnswer } from "./broker";
+import { appendTaskEvent, applyAnswer, brokerVerdicts, markIntroduced, wasIntroduced } from "./broker";
 import { gateForTask } from "./broker-sends";
-import { needLines, tenantStatedBudget } from "./broker-message";
+import { greetName, needLines, tenantStatedBudget } from "./broker-message";
 import { parseBrokerReply } from "./broker-reply";
-import { checkInBroker, checkInTenant, checkInThanks, connectAskMessage, connectedBrokerMessage, connectedTenantMessage, connectExplainMessage, connectGoneText, connectNoText, connectPendingText, connectStillText, connectWhichText, feeQuestion, isRealPhone, readFeeAnswer, readThumb } from "./connect-pure";
+import { checkInBroker, checkInTenant, checkInThanks, connectedBrokerMessage, connectedTenantMessage, connectExplainMessage, connectGoneText, connectNoText, connectWhichText, exchangedBrokerMessage, exchangedFreeText, exchangedTenantMessage, exchangeLimitText, EXCHANGES_PER_DAY, feeQuestion, isRealPhone, readFeeAnswer, readThumb, relayBrokerMessage, relayTenantMessage } from "./connect-pure";
 import { visitFeeSaid } from "./deal";
 import { readTermsReply } from "./intro-pure";
 import { toLang, type Lang } from "./language";
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements } from "./requirements";
+import { isTtPhone } from "./tiktok-channel-pure";
 import { viewingMode } from "./viewing-loop-pure";
+import { inLanguage } from "./relay-words";
 import { readState, writeState } from "./wa-state";
 import { postSlackCard, sendMessages } from "./whatsapp";
 
@@ -38,6 +40,8 @@ const doneKey = (taskId: string, listingId: number) => `connected:${taskId}:${li
 const checkKey = (phone: string) => `connect-check:${phoneKey(phone)}`;
 /** The line's own words back (broker-inbox.ts), which ask nothing. */
 const isWordBack = (label: string | null) => /^auto-(?:ack|about|price|greet|answer|photos|resend|connect-fee|connect-thanks|connected)/.test(label ?? "");
+/** The broker's half of an exchange; `auto-connected` keeps it out of the one-a-day and rest rules (outbox-pure.ts isNeeded). */
+const EXCHANGE_LABEL = "auto-connected:";
 const plus = (phone: string) => `+${phoneKey(phone)}`;
 const wantKey = (phone: string) => `connect-want:${phoneKey(phone)}`;
 const feeKey = (phone: string) => `connect-fee:${phoneKey(phone)}`;
@@ -56,48 +60,157 @@ async function brokerOf(listingId: number) {
 }
 const nameOf = (b: { contactName: string | null; name: string }) => (b.contactName?.trim() || b.name).split(/\s+/).slice(0, 2).join(" ");
 
+type Plan = { v: ExchangeInput; now: Date; title: string; broker: NonNullable<Awaited<ReturnType<typeof brokerOf>>>; confirmed: boolean; done: Connected | null };
+export interface ExchangeInput {
+  taskId: string;
+  listingId: number;
+  tenant: string;
+  lang: Lang;
+  now?: Date;
+}
+
+/** This tenant's exchanges in the last day (never the same home twice). */
+async function exchangedToday(tenant: string, now: Date): Promise<number> {
+  const rows = await db.waState.findMany({ where: { key: { startsWith: "connected:" }, updatedAt: { gte: new Date(now.getTime() - 24 * HOUR) } }, select: { value: true }, take: 500 });
+  const homes = new Set<number>();
+  for (const r of rows) {
+    const c = r.value as unknown as Connected | null;
+    if (c && phoneKey(c.tenant ?? "") === phoneKey(tenant) && now.getTime() - Date.parse(c.at) < 24 * HOUR) homes.add(c.listingId);
+  }
+  return homes.size;
+}
+
 /**
- * A tenant asked for the broker of this home. The reply for the chat, or null when no broker can be asked (the caller
- * answers as before). Asking again repeats nothing to the broker.
+ * Whether these two can be put in touch now, writing nothing: a real phone, a home still on the market, a broker with a number
+ * who never said stop, broker sends on and not a team number. Null = no, and the caller answers as before.
  */
-export async function askConnect(v: { taskId: string; listingId: number; tenant: string; lang: Lang; now?: Date }): Promise<string | null> {
-  if (viewingMode() !== "free" || !isRealPhone(v.tenant)) return null;
+export async function planExchange(v: ExchangeInput): Promise<Plan | "limit" | null> {
+  if (viewingMode() !== "free" || isTtPhone(v.tenant) || !isRealPhone(v.tenant)) return null;
   const now = v.now ?? new Date();
   const home = await db.listing.findUnique({ where: { id: v.listingId }, select: { title: true, lostAt: true } });
   if (!home || home.lostAt) return null;
+  const verdict = await brokerVerdicts([v.listingId]);
+  if (verdict.taken.has(v.listingId)) return null;
   const title = scrubTitle(home.title) || `K${v.listingId}`;
-  const done = await readState<Connected | null>(doneKey(v.taskId, v.listingId), null);
-  if (done) return connectedTenantMessage(v.lang, { title, broker: null, phone: done.broker, feeLine: await visitFeeSaid(v.listingId, v.lang) });
   const broker = await brokerOf(v.listingId);
-  if (!broker) return null;
-  // The same gate as every ask to a broker: sends on, and never for a team or test number (broker-sends.ts).
+  if (!broker || !isRealPhone(broker.phone)) return null;
+  // The same gate as every message to a broker: sends on, and never for a team or test number (broker-sends.ts).
   if (!(await gateForTask(v.taskId)).ok) return null;
-  // A broker reached on the tenant's own number (a team test) is never asked about themselves.
+  // A broker reached on the tenant's own number (a team test) is never connected to themselves.
   if (phoneKey(broker.phone) === phoneKey(v.tenant)) return null;
-  const me: Waiting = { taskId: v.taskId, tenant: plus(v.tenant), lang: v.lang, at: now.toISOString() };
-  const open = await readState<ConnectAsk | null>(askKey(broker.phone), null);
-  const live = open && now.getTime() - Date.parse(open.at) < ASK_TTL_MS ? open : null;
-  if (live) {
-    if (live.listingId === v.listingId) {
-      const known = live.waiting.some((w) => w.tenant === me.tenant);
-      if (!known) await writeState(askKey(broker.phone), { ...live, waiting: [...live.waiting, me] });
-      return known ? connectStillText(v.lang) : connectPendingText(v.lang, title);
-    }
-    // One question at a time to a broker: another home of theirs is already being asked about.
-    return null;
-  }
+  const done = await readState<Connected | null>(doneKey(v.taskId, v.listingId), null);
+  if (!done && (await exchangedToday(v.tenant, now)) >= EXCHANGES_PER_DAY) return "limit";
+  return { v, now, title, broker, confirmed: verdict.fresh.has(v.listingId), done };
+}
+
+/** Each side gets the other's number: the tenant's text is returned for the chat, the broker's one message is queued. Said again, nothing goes twice. */
+export async function commitExchange(plan: Plan): Promise<string> {
+  const { v, now, title, broker, confirmed, done } = plan;
+  const text = exchangedTenantMessage(v.lang, { title, broker: nameOf(broker), phone: broker.phone, confirmed, feeLine: await visitFeeSaid(v.listingId, v.lang) });
+  if (done) return text;
   const task = await db.agentTask.findUnique({ where: { id: v.taskId }, select: { requirements: true, messages: true } });
   const need = mergeRequirements(EMPTY_REQUIREMENTS, coerceRequirements(task?.requirements));
   const told = { ...need, maxPrice: tenantStatedBudget(task?.messages, need.maxPrice) ? need.maxPrice : null };
   const bl = (broker.preferredLanguage ?? "EN").toUpperCase();
-  const needSaid = needLines(told)[bl === "FR" || bl === "RW" ? bl : "EN"] ?? null;
-  const body = connectAskMessage({ lang: bl, title, need: needSaid });
-  await writeState(askKey(broker.phone), { listingId: v.listingId, brokerId: broker.id, title, waiting: [me], at: now.toISOString(), need: needSaid, lang: bl } satisfies ConnectAsk);
-  // In a conversation with us today it is the next line of it; else it is an ask like any other and waits its turn (one a day).
-  const talking = !!broker.lastReplyAt && now.getTime() - broker.lastReplyAt.getTime() < 12 * HOUR;
-  await sendMessages([{ kind: "BROKER_REQUEST", to: broker.phone, body, label: `${talking ? "auto-" : ""}connect-ask:${v.listingId}`, brokerId: broker.id, listingId: v.listingId }], `Connect with a tenant? → broker (K${v.listingId})`);
-  await appendTaskEvent(v.taskId, "availability_asked", "waiting_person", { listingId: v.listingId, connect: true }).catch(() => {});
-  return connectPendingText(v.lang, title);
+  const introduce = !(await wasIntroduced(broker.phone));
+  const body = exchangedBrokerMessage({ lang: bl, name: greetName(broker.contactName), title, need: needLines(told)[bl === "FR" || bl === "RW" ? bl : "EN"] || null, tenant: plus(v.tenant), introduce });
+  await writeState(doneKey(v.taskId, v.listingId), { at: now.toISOString(), title, listingId: v.listingId, brokerId: broker.id, broker: broker.phone, tenant: plus(v.tenant), lang: v.lang } satisfies Connected);
+  await sendMessages([{ kind: "BROKER_REQUEST", to: broker.phone, body, label: `${EXCHANGE_LABEL}${v.listingId}`, brokerId: broker.id, listingId: v.listingId }], `Client's number → broker (K${v.listingId})`);
+  if (introduce) await markIntroduced(broker.phone, now);
+  await appendTaskEvent(v.taskId, "availability_asked", "done", { listingId: v.listingId, connected: true }).catch(() => {});
+  await postSlackCard(`🤝 *Connected* K${v.listingId} (${title}): tenant and broker have each other's number. Free, no terms. A 👍 / 👎 goes to each tomorrow.`).catch(() => {});
+  return text;
+}
+
+/** Plan and commit in one step. Null when they cannot be connected; the limit is said in words. */
+export async function exchangeNumbers(v: ExchangeInput): Promise<string | null> {
+  const plan = await planExchange(v);
+  return plan === "limit" ? exchangeLimitText(v.lang) : plan ? commitExchange(plan) : null;
+}
+
+/** Whether this chat and this home's broker already have each other's number. */
+export const isConnected = async (taskId: string, listingId: number): Promise<boolean> => !!(await readState<Connected | null>(doneKey(taskId, listingId), null).catch(() => null));
+
+/** A broker's yes to tenants who already have their number: one line each. */
+export async function tellConnectedFree(taskIds: string[], listingId: number): Promise<void> {
+  const rows = (await Promise.all(taskIds.map((id) => readState<Connected | null>(doneKey(id, listingId), null)))).filter((c): c is Connected => !!c);
+  if (rows.length) await sendMessages(rows.map((c) => ({ kind: "TENANT_ALERT" as const, to: c.tenant, body: exchangedFreeText(toLang(c.lang), c.title), label: "connected-free" })), `Still free → tenant (K${listingId})`);
+}
+
+/** The homes this chat was connected on, for the model: it may pass words on for these only. */
+export async function connectionsOf(taskId: string): Promise<{ listingId: number; title: string; brokerLang: string }[]> {
+  const rows = await db.waState.findMany({ where: { key: { startsWith: `connected:${taskId}:` } }, select: { value: true }, take: 10 });
+  return Promise.all(
+    rows.map(async (r) => {
+      const c = r.value as unknown as Connected;
+      const b = await db.broker.findUnique({ where: { id: c.brokerId }, select: { preferredLanguage: true } }).catch(() => null);
+      return { listingId: c.listingId, title: c.title, brokerLang: (b?.preferredLanguage ?? "EN").toUpperCase() };
+    }),
+  );
+}
+
+/**
+ * The broker's word after the exchange, when that message is the newest thing they got from us or the one they quoted: "taken"
+ * takes the home down and tells the tenants who have the number; "still free" is passed on. Null for anything else.
+ */
+export async function answerExchange(phone: string, text: string, at: Date): Promise<{ outcome: "taken" | "free" | "noted"; listingId: number } | null> {
+  const last = await db.outboundMessage.findFirst({
+    where: { to: { in: [plus(phone), phoneKey(phone)] }, status: "SENT", kind: { in: ["BROKER_REQUEST", "BROKER_ASK"] }, sentAt: { lte: at, gte: new Date(at.getTime() - 7 * 24 * HOUR) } },
+    orderBy: { sentAt: "desc" },
+    select: { label: true },
+  });
+  const listingId = Number(last?.label?.startsWith(EXCHANGE_LABEL) ? last.label.slice(EXCHANGE_LABEL.length) : NaN);
+  if (!Number.isInteger(listingId)) return null;
+  const r = parseBrokerReply(text);
+  // "Yes" to a message that asks nothing is an "okay", not "it's free": only the word itself counts, and a bare yes must not
+  // answer an older "is it free?" about another home either.
+  if (!r.gone && !(r.yes && FREE_RE.test(text))) return r.yes && text.trim().length <= 20 ? { outcome: "noted", listingId } : null;
+  const rows = await db.waState.findMany({ where: { key: { startsWith: "connected:" }, updatedAt: { gte: new Date(at.getTime() - 7 * 24 * HOUR) } }, select: { key: true, value: true }, take: 500 });
+  const pairs = rows.map((x) => ({ taskId: x.key.split(":")[1] ?? "", c: x.value as unknown as Connected })).filter((x) => x.c.listingId === listingId && phoneKey(x.c.broker) === phoneKey(phone));
+  if (r.gone) {
+    const asked = new Set((await db.brokerRequest.findMany({ where: { listingId, taskId: { in: pairs.map((p) => p.taskId) } }, select: { taskId: true } })).map((x) => x.taskId));
+    await applyAnswer(listingId, "RENTED", phone, "typed");
+    const untold = pairs.filter((p) => !asked.has(p.taskId));
+    if (untold.length) await sendMessages(untold.map(({ c }) => ({ kind: "TENANT_ALERT" as const, to: c.tenant, body: connectGoneText(toLang(c.lang), c.title), label: "connect-no" })), `Connected home taken → tenant (K${listingId})`);
+    return { outcome: "taken", listingId };
+  }
+  await db.listing.update({ where: { id: listingId }, data: { lastAvailabilityConfirmedAt: at } }).catch(() => {});
+  if (pairs.length) await sendMessages(pairs.map(({ c }) => ({ kind: "TENANT_ALERT" as const, to: c.tenant, body: exchangedFreeText(toLang(c.lang), c.title), label: "connected-free" })), `Still free → tenant (K${listingId})`);
+  return { outcome: "free", listingId };
+}
+const FREE_RE = /\b(?:available|free|vacant|still there|ira(?:cya)?hari|igihari|iracyahari|libre|disponible)\b/i;
+
+// ── passing words on, for two people who share no language ──────────────────────────────────────
+
+type Relay = { taskId: string; tenant: string; lang: Lang; listingId: number; title: string; at: string };
+const relayKey = (phone: string) => `relay:${phoneKey(phone)}`;
+const RELAY_LABEL = "auto-relay:";
+const RELAY_TTL_MS = 48 * HOUR;
+
+/** The tenant's words to a broker they are connected with, already in the broker's language (the driver writes them). */
+export async function tellBroker(v: { taskId: string; listingId: number; words: string; now?: Date }): Promise<"sent" | "not-connected" | "busy"> {
+  const now = v.now ?? new Date();
+  const c = await readState<Connected | null>(doneKey(v.taskId, v.listingId), null);
+  if (!c || !(await gateForTask(v.taskId)).ok) return "not-connected";
+  const broker = await db.broker.findUnique({ where: { id: c.brokerId }, select: { preferredLanguage: true, optOut: true } });
+  if (!broker || broker.optOut) return "not-connected";
+  // One tenant at a time per broker: their answer has to find its way back to the right person.
+  const open = await readState<Relay | null>(relayKey(c.broker), null);
+  if (open && open.taskId !== v.taskId && now.getTime() - Date.parse(open.at) < RELAY_TTL_MS) return "busy";
+  await writeState(relayKey(c.broker), { taskId: v.taskId, tenant: c.tenant, lang: c.lang, listingId: c.listingId, title: c.title, at: now.toISOString() } satisfies Relay);
+  await sendMessages([{ kind: "BROKER_REQUEST", to: c.broker, body: relayBrokerMessage({ lang: broker.preferredLanguage, title: c.title, words: v.words.trim().slice(0, 300) }), label: `${RELAY_LABEL}${c.listingId}`, brokerId: c.brokerId, listingId: c.listingId }], `Passed on → broker (K${c.listingId})`);
+  return "sent";
+}
+
+/** The broker's answer to words passed on, back to the tenant in their language. Null when nothing passed on is waiting, or something newer was asked. */
+export async function answerRelay(phone: string, text: string, at: Date): Promise<{ listingId: number } | null> {
+  const r = await readState<Relay | null>(relayKey(phone), null);
+  if (!r || !text.trim() || at.getTime() - Date.parse(r.at) > RELAY_TTL_MS) return null;
+  const last = await db.outboundMessage.findFirst({ where: { to: { in: [plus(phone), phoneKey(phone)] }, status: "SENT", sentAt: { lte: at } }, orderBy: { sentAt: "desc" }, select: { label: true } });
+  if (last?.label !== `${RELAY_LABEL}${r.listingId}`) return null;
+  const words = await inLanguage(text.trim().slice(0, 500), r.lang);
+  await sendMessages([{ kind: "TENANT_ALERT", to: r.tenant, body: relayTenantMessage(toLang(r.lang), r.title, words), label: "relay-answer" }], `Broker's answer → tenant (K${r.listingId})`);
+  return { listingId: r.listingId };
 }
 
 /**

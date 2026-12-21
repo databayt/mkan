@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const h = vi.hoisted(() => ({
-  db: { broker: { findMany: vi.fn() }, listingBroker: { findMany: vi.fn() } },
+  db: { broker: { findMany: vi.fn() }, listingBroker: { findMany: vi.fn() }, tikTokPost: { findMany: vi.fn() }, listing: { findMany: vi.fn() } },
   expand: vi.fn(),
   byVideoId: vi.fn(),
 }));
@@ -15,7 +15,7 @@ vi.mock("@/lib/db", () => ({ db: h.db }));
 vi.mock("@/components/agent/tiktok-link", () => ({ expandTikTokLink: h.expand, homeForVideoId: h.byVideoId }));
 
 import { matchAdHints, resolveTikTokAd } from "@/components/agent/ad-match";
-import { notWithUsText, pickAdCandidate, tiktokAccountOf } from "@/components/agent/ad-match-pure";
+import { isOwnAccount, notWithUsText, pickAdCandidate, pickOwnPost, tiktokAccountOf } from "@/components/agent/ad-match-pure";
 
 const rows = (...l: { id: number; price: number; beds: number; area: string }[]) => l.map((x) => ({ listing: { id: x.id, priceMonth: x.price, bedrooms: x.beds, location: { neighbourhood: x.area, address: x.area } } }));
 
@@ -104,5 +104,35 @@ describe("a screenshot of another account's ad", () => {
   });
   it("a screenshot with no account is left to the code or the words", async () => {
     expect(await matchAdHints({ rent: 90_000 })).toEqual({ home: null, note: null });
+  });
+});
+
+describe("a screenshot of Mkan's own post (12-11..12-20: five tenants were told it was not ours)", () => {
+  const posts = [
+    { id: 7504, priceMonth: 400_000, bedrooms: 4, location: { address: "Idahenze", neighbourhood: null } },
+    { id: 7201, priceMonth: 500_000, bedrooms: 4, location: { address: "Gahunga", neighbourhood: null } },
+    { id: 7106, priceMonth: 400_000, bedrooms: 4, location: { address: "Kimironko", neighbourhood: null } },
+    { id: 7300, priceMonth: 200_000, bedrooms: 3, location: { address: "Kanombe", neighbourhood: null } },
+  ];
+  beforeEach(() => {
+    h.db.tikTokPost.findMany.mockResolvedValue(posts.map((p) => ({ listingId: p.id })));
+    h.db.listing.findMany.mockResolvedValue(posts);
+  });
+  it.each([
+    [{ rent: 400_000, bedrooms: 4, area: "Idahenze" }, 7504],
+    [{ rent: 500_000, bedrooms: 4, area: "Gahanga" }, 7201],
+    [{ rent: 200_000, bedrooms: 3, area: "Kanombe" }, 7300],
+  ])("%o is found, however the area is spelled", async (hints, home) => {
+    expect(await matchAdHints({ brokerHandle: "@Mkan", ...hints })).toEqual({ home, note: null });
+  });
+  it("two alike: asks, and never says it is not ours", async () => {
+    const r = await matchAdHints({ brokerHandle: "@Mkan", rent: 400_000, bedrooms: 4 });
+    expect(r.home).toBeNull();
+    expect(r.note).toContain("Mkan's own");
+    expect(r.note).not.toContain("is not one of");
+  });
+  it("our account in every way it is read; another's never", () => {
+    expect([isOwnAccount("@Mkan"), isOwnAccount("mkan.rw"), isOwnAccount("@kigali.homes"), isOwnAccount(null)]).toEqual([true, true, false, false]);
+    expect(pickOwnPost([], {})).toBeNull();
   });
 });

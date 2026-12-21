@@ -1,27 +1,24 @@
 /**
- * "Let me talk to the broker" (databayt/mkan#152) — the words and the readers, pure. Mkan is a free matchmaker: a tenant asks
- * for the broker, the broker says yes, and each gets the other's number in one message. No share, no terms, no "did they
+ * The free matchmaker's words and readers, pure (databayt/mkan#152, #175). Since 2026-12-21 (Abdout): when a tenant likes a home
+ * each side gets the other's number at once; nobody waits for the broker's yes (49 of 82 asks in 14 days got no answer). No share, no terms, no "did they
  * sign?"; one friendly check-in to each side the day after. fr and sw are machine-written (native review sheet).
  */
 import type { Lang } from "./language";
 
 const ASK_RE =
   /\b(?:talk|speak|chat|call|connect|contact|reach|meet|ask)\b[^.?!]{0,30}\b(?:broker|owner|landlord|agent|commissionn?aire)\b|\b(?:broker|owner|landlord|agent|commissionn?aire)(?:'?s)?\b[^.?!]{0,16}\b(?:number|contact|phone|whatsapp)\b|\b(?:number|contact|phone|whatsapp)\b[^.?!]{0,16}\b(?:of|for|to)\b[^.?!]{0,10}\b(?:broker|owner|landlord|agent)\b|\b(?:nimero|numero|telefone|vugana)\b[^.?!]{0,24}\b(?:komisiyoneri|umukomisiyoneri|nyir'?inzu|nyirayo|broker)\b|^\W*(?:(?:yes|ok|okay|please)\W+)*connect (?:me|us)(?:\W+please)?\W*$|\b(?:komisiyoneri|umukomisiyoneri|nyir'?inzu)\b[^.?!]{0,16}\b(?:nimero|numero|telefone)\b|\b(?:parler|contacter|joindre|appeler)\b[^.?!]{0,20}\b(?:courtier|propri[ée]taire|agent|bailleur)\b|\bnum[ée]ro\b[^.?!]{0,10}\b(?:courtier|propri[ée]taire|agent)\b|\b(?:namba|simu|kuongea|zungumza)\b[^.?!]{0,16}\b(?:dalali|mwenye nyumba)\b|رقم (?:الوسيط|المالك|السمسار)|(?:أكلم|اكلم|أتكلم مع|اتكلم مع|التواصل مع) (?:الوسيط|المالك|السمسار)/i;
+/**
+ * The number asked for with no word for the broker, as people really write it (12-16: "Umpe number ye muvugishe kuri call",
+ * "Mpa number ye" were both answered "write connect me with the broker"). "My number is…" is not it.
+ */
+const NUMBER_RE =
+  /\b(?:u?mpa|mu?mpe|umpe|mpera|ndashaka|nshaka|ohereza)\b[^.?!]{0,16}\b(?:number|numero|nimero|telefone|contact)\b|\b(?:number|numero|nimero|telefone) (?:ye|yabo|yiwe)\b|\b(?:mu|na)?muvugishe\b|\b(?:give|send|share|drop|get|have)\b[^.?!]{0,12}\b(?:his|her|their|the)\b[^.?!]{0,10}\b(?:number|contact|phone|whatsapp)\b|\b(?:can|could|may) i (?:call|phone|ring|contact) (?:him|her|them)\b|\b(?:donne[zr]?|envoye[zr]?)[- ](?:moi )?(?:son|leur|le) (?:num[ée]ro|contact)\b|\b(?:nipe|naomba) (?:namba|simu)\b|(?:أعطني|اعطني|ارسل|أرسل) (?:لي )?(?:رقمه|رقمها|رقمهم|الرقم)/i;
 const NEG_RE = /\b(?:don'?t|do not|no need|never)\b[^.?!]{0,12}\b(?:talk|call|contact|speak)\b/i;
 /** The tenant asks for the broker (or the owner) in so many words. "Can I talk to someone?" is not it: the chat answers that. */
 export const wantsBroker = (text: string): boolean => {
   const t = text.replace(/[’`]/g, "'");
-  return ASK_RE.test(t) && !NEG_RE.test(t);
+  return (ASK_RE.test(t) || NUMBER_RE.test(t)) && !NEG_RE.test(t);
 };
-
-/** To the broker, in their language: one question, the need in a line, and what a yes does. */
-export function connectAskMessage(v: { lang?: string | null; title: string; need?: string | null }): string {
-  const l = (v.lang ?? "").toUpperCase();
-  const need = v.need?.trim() ? ` ${v.need.trim()}` : "";
-  if (l === "FR") return `Bonjour, ici Mkan. Un locataire aimerait vous parler de ${v.title}.${need} Si le logement est libre, pouvons-nous échanger vos numéros ? Répondez oui et nous vous envoyons le sien. C'est gratuit.`;
-  if (l === "RW") return `Muraho, ni Mkan. Hari umukiriya ushaka kuvugana namwe kuri ${v.title}.${need} Niba ikiriho, twabahuza mugahana nimero? Musubize yego, tuboherereze iye. Ni ubuntu.`;
-  return `Hello, this is Mkan. A tenant would like to talk to you about ${v.title}.${need} If it's still free, may we share your numbers with each other? Reply yes and we send you theirs. It's free.`;
-}
 
 /** They asked something back: what the tenant told us, and the question again. */
 export function connectExplainMessage(v: { lang?: string | null; need: string }): string {
@@ -42,25 +39,6 @@ export function connectedBrokerMessage(v: { lang?: string | null; title: string;
 
 type Say = Record<Lang, string>;
 const say = (lang: Lang, s: Say): string => s[lang] ?? s.en;
-
-/** The tenant asked: the broker is being asked. Never a promise of when. */
-export const connectPendingText = (lang: Lang, title: string): string =>
-  say(lang, {
-    en: `Yes, of course. We're asking the broker of "${title}" now. If they agree, we send you each other's number here.`,
-    rw: `Yego rwose. Tugiye kubaza komisiyoneri wa "${title}". Niyemera, turaboherereza nimero hano.`,
-    fr: `Oui, bien entendu. Nous demandons au courtier de « ${title} ». S'il est d'accord, vous recevez chacun le numéro de l'autre ici.`,
-    sw: `Ndiyo. Tunamuuliza dalali wa "${title}" sasa. Akikubali, tutawatumia namba zenu hapa.`,
-    ar: `نعم بالتأكيد. نسأل وسيط «${title}» الآن. إن وافق، نرسل لكل منكما رقم الآخر هنا.`,
-  });
-
-export const connectStillText = (lang: Lang): string =>
-  say(lang, {
-    en: "We've asked them and they haven't answered yet. Their number comes to you here as soon as they say yes.",
-    rw: "Twaramubajije ntarasubiza. Niyemera, nimero ye turayikoherereza hano.",
-    fr: "Nous lui avons demandé, il n'a pas encore répondu. Son numéro arrive ici dès qu'il dit oui.",
-    sw: "Tumemuuliza, bado hajajibu. Akikubali, namba yake itakufikia hapa.",
-    ar: "سألناه ولم يرد بعد. سيصلك رقمه هنا فور موافقته.",
-  });
 
 /** Yes: the tenant gets the broker's name and number, the fee if the broker asks one, and what Mkan costs. */
 export function connectedTenantMessage(lang: Lang, v: { title: string; broker: string | null; phone: string; feeLine?: string | null }): string {
@@ -155,3 +133,94 @@ export function readThumb(text: string): "up" | "down" | null {
   if (/^(?:yes|yes we did|we did|yeah|yego|oui|ndiyo|نعم)$/.test(bare)) return "up";
   return null;
 }
+
+// ── numbers at the pick (databayt/mkan#175, Abdout 2026-12-21) ───────────────────────────────────
+
+/** At most this many brokers for one tenant in a day: enough for any real search, too few to collect numbers. */
+export const EXCHANGES_PER_DAY = 5;
+
+export interface ExchangeWords {
+  title: string;
+  broker: string | null;
+  phone: string;
+  /** A broker said it is free in the last 48 h. Otherwise the tenant is told to ask first. */
+  confirmed: boolean;
+  feeLine?: string | null;
+}
+
+/**
+ * The tenant's half: who to call, that the broker has their number too, what to ask first, and that nothing is paid before
+ * the visit. rw, fr and sw are machine-written (native review sheet).
+ */
+export function exchangedTenantMessage(lang: Lang, v: ExchangeWords): string {
+  const who = [v.broker, v.phone].filter(Boolean).join(" ");
+  const free = v.confirmed;
+  const main = say(lang, {
+    en: `Here's the broker for the ${lower(v.title)}: ${who}. Call or write to them directly, they have your number too. ${free ? "They told us it's free." : "Ask first if it's still free."} Agree the exact place before you go, and don't pay anything before you see it.`,
+    rw: `Dore komisiyoneri wa "${v.title}": ${who}. Mumuhamagare cyangwa mumwandikire, na we afite nimero yanyu. ${free ? "Yatubwiye ko igihari." : "Mubanze mumubaze niba igihari."} Mwumvikane aho muhurira mbere yo kugenda, kandi ntimwishyure mutarayibona.`,
+    fr: `Voici le courtier pour « ${v.title} » : ${who}. Appelez-le ou écrivez-lui directement, il a aussi votre numéro. ${free ? "Il nous a dit que c'est libre." : "Demandez d'abord si c'est toujours libre."} Convenez du lieu exact avant de partir, et ne payez rien avant d'avoir vu.`,
+    sw: `Huyu ndiye dalali wa "${v.title}": ${who}. Mpigie au mwandikie moja kwa moja, naye ana namba yako. ${free ? "Ametuambia bado ipo wazi." : "Kwanza muulize kama bado ipo wazi."} Kubalianeni mahali hasa kabla ya kwenda, na usilipe chochote kabla ya kuiona.`,
+    ar: `هذا وسيط «${v.title}»: ${who}. اتصل به أو راسله مباشرة، ولديه رقمك أيضاً. ${free ? "أخبرنا أنه متاح." : "اسأله أولاً إن كان ما زال متاحاً."} اتفقا على المكان بالضبط قبل أن تذهب، ولا تدفع شيئاً قبل أن تراه.`,
+  });
+  const stay = say(lang, {
+    en: "If the language is a problem, write to me here and I'll pass it on.",
+    rw: "Niba ururimi ari ikibazo, nyandikira hano mbimugezeho.",
+    fr: "Si la langue pose problème, écrivez-moi ici et je lui transmets.",
+    sw: "Kama lugha ni shida, niandikie hapa nimfikishie.",
+    ar: "إن كانت اللغة عائقاً، اكتب لي هنا وأنا أوصل كلامك.",
+  });
+  return [main, v.feeLine, stay].filter(Boolean).join("\n");
+}
+const lower = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/** The broker's half: one message with a client, their need and number; "taken" is all we ask back. */
+export function exchangedBrokerMessage(v: { lang?: string | null; name?: string | null; title: string; need?: string | null; tenant: string; introduce: boolean }): string {
+  const l = (v.lang ?? "").toUpperCase();
+  const need = v.need?.trim() ? ` ${v.need.trim()}` : "";
+  const name = v.name ? ` ${v.name}` : "";
+  if (l === "FR") return `Bonjour${name}, ici Mkan.${v.introduce ? " Nous envoyons des locataires aux courtiers de Kigali, gratuitement." : ""} Un client aime votre ${lower(v.title)}.${need} Son numéro : ${v.tenant}. Il a aussi le vôtre, parlez-vous directement. Si c'est déjà pris, répondez « pris ».${v.introduce ? " Dites stop et je n'écris plus." : ""}`;
+  if (l === "RW") return `Muraho${name}, ni Mkan.${v.introduce ? " Twohereza abakiriya abakomisiyoneri b'i Kigali, ku buntu." : ""} Hari umukiriya wakunze ${v.title}.${need} Nimero ye: ${v.tenant}. Na we afite iyanyu, muvugane. Niba yarafashwe, musubize "yafashwe".${v.introduce ? " Mwambwire stop ntimwongere kubandikira." : ""}`;
+  return `Hi${name}, it's Mkan.${v.introduce ? " We send tenants to Kigali brokers, for free." : ""} A client likes your ${lower(v.title)}.${need} Their number: ${v.tenant}. They have yours too, so talk directly. If it's already taken, just reply "taken".${v.introduce ? " Say stop and I won't write again." : ""}`;
+}
+
+/** Five brokers today already: talk to those first. */
+export const exchangeLimitText = (lang: Lang): string =>
+  say(lang, {
+    en: "You have five brokers' numbers from today. Talk to them first, and tell me tomorrow how it went.",
+    rw: "Ufite nimero z'abakomisiyoneri batanu b'uyu munsi. Banza uvugane na bo, ejo umbwire uko byagenze.",
+    fr: "Vous avez déjà cinq numéros de courtiers aujourd'hui. Parlez-leur d'abord, et dites-moi demain comment ça s'est passé.",
+    sw: "Una namba za madalali watano wa leo. Ongea nao kwanza, kesho niambie ilikuwaje.",
+    ar: "لديك أرقام خمسة وسطاء من اليوم. تحدث معهم أولاً، وأخبرني غداً كيف سارت الأمور.",
+  });
+
+/** The broker said it is free, to a tenant who already has their number. */
+export const exchangedFreeText = (lang: Lang, title: string): string =>
+  say(lang, {
+    en: `Good news: the broker says the ${lower(title)} is still free. Call them soon to agree a time.`,
+    rw: `Inkuru nziza: komisiyoneri aravuga ko "${title}" igihari. Mumuhamagare vuba mwumvikane igihe.`,
+    fr: `Bonne nouvelle : le courtier dit que « ${title} » est toujours libre. Appelez-le vite pour fixer une heure.`,
+    sw: `Habari njema: dalali anasema "${title}" bado ipo wazi. Mpigie mapema mkubaliane muda.`,
+    ar: `خبر جيد: يقول الوسيط إن «${title}» ما زال متاحاً. اتصل به قريباً للاتفاق على موعد.`,
+  });
+
+/** A plain yes right after ONE home was shown is a like of it, unless the line had asked about its price ("too much?" → "yes"). */
+export const likesShownHome = (lastSaid: string | null | undefined): boolean =>
+  !/too (?:much|expensive|high|far)|(?:is|was) (?:that|it|the price|this) (?:ok|too)|trop (?:cher|loin)|price ok|birahenze|irahenze|ghali|غال|كثير/i.test(lastSaid ?? "");
+
+// ── passing words between two people who share no language ──────────────────────────────────────
+
+/** What the tenant asked us to pass on, as the broker reads it. */
+export function relayBrokerMessage(v: { lang?: string | null; title: string; words: string }): string {
+  const l = (v.lang ?? "").toUpperCase();
+  if (l === "FR") return `De la part du client pour ${v.title} : « ${v.words} » Répondez ici, nous lui transmettons.`;
+  if (l === "RW") return `Umukiriya wa ${v.title} arababwira ati: "${v.words}" Musubize hano, tubimugezeho.`;
+  return `From the client for ${v.title}: "${v.words}" Reply here and we pass it on.`;
+}
+export const relayTenantMessage = (lang: Lang, title: string, words: string): string =>
+  say(lang, {
+    en: `The broker for the ${lower(title)} says: "${words}"`,
+    rw: `Komisiyoneri wa "${title}" aravuga ati: "${words}"`,
+    fr: `Le courtier pour « ${title} » dit : « ${words} »`,
+    sw: `Dalali wa "${title}" anasema: "${words}"`,
+    ar: `يقول وسيط «${title}»: "${words}"`,
+  });

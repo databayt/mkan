@@ -71,5 +71,34 @@ export function notWithUsText(lang: WaLang, area?: string | null): string {
     : "That one isn't with us yet, and we can ask that broker for you. Tell me the area and your budget and I'll show you 2 like it.";
 }
 
+/** Mkan's own TikTok page, as a screenshot or a link names it ("@Mkan", "mkan.rw"): never "another account's ad" (12-11..12-20: five tenants were told our own post was not ours). */
+export const isOwnAccount = (handle: string | null | undefined, page: string | undefined = process.env.TIKTOK_PAGE_HANDLE): boolean => {
+  const h = (handle ?? "").trim().replace(/^@/, "").toLowerCase();
+  return !!h && (h === "mkan" || h === "mkan.rw" || h === (page ?? "").trim().replace(/^@/, "").toLowerCase());
+};
+
+/**
+ * Which of our own posts a screenshot shows, newest first in `posts`. The rent decides, then the rooms, then the area: an area is
+ * spelled many ways ("Gahanga" / "Gahunga"), so it only chooses between homes and never rules the only one out. Two posts alike
+ * in all of it is no guess: null.
+ */
+export function pickOwnPost(posts: readonly AdCandidate[], hints: AdHints): number | null {
+  if (hints.rent == null && hints.bedrooms == null && !hints.area) return null;
+  let fits = [...posts];
+  if (hints.rent != null) fits = fits.filter((c) => c.rent != null && Math.abs(c.rent - hints.rent!) <= hints.rent! * 0.02);
+  if (hints.bedrooms != null) fits = fits.filter((c) => c.bedrooms == null || c.bedrooms === hints.bedrooms);
+  if (fits.length > 1 && hints.area) {
+    const want = hints.area.toLowerCase();
+    const near = fits.filter((c) => c.area && (c.area.toLowerCase().includes(want) || want.includes(c.area.toLowerCase())));
+    if (near.length) fits = near;
+  }
+  // Without the rent only a full match on the rest is worth trusting.
+  if (hints.rent == null && (hints.bedrooms == null || !hints.area)) return null;
+  return fits.length === 1 ? fits[0]!.id : null;
+}
+
+/** Our own post, but which one is not certain: ask, never say it is not ours. */
+export const ownPostNote = "[this is Mkan's own TikTok post; which home it shows is not certain: never say it is not ours, search with what the picture says and ask if the closest is the one, or for the number written in the post's caption]";
+
 /** The line a screenshot read adds to the turn: the ad names no home of ours. */
 export const adNotOursNote = (handle: string | null): string => `[this ad${handle ? ` by ${handle}` : ""} is not one of Mkan's homes yet: say so, show two like it, and offer to ask that broker]`;

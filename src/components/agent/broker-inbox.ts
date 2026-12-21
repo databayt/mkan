@@ -34,7 +34,7 @@ import { isOffer, parseBrokerReply, readTakenWithOther, repostAnswer, type Broke
 import { coerceRequirements, EMPTY_REQUIREMENTS, mergeRequirements } from "./requirements";
 import { answerTerms, introBrokerUpdate, introReplyFor } from "./deal-intro";
 import { readViewingTime, viewingLabel } from "./deal-pure";
-import { answerCheckIn, answerConnect, answerFee } from "./connect";
+import { answerCheckIn, answerConnect, answerExchange, answerFee, answerRelay } from "./connect";
 import { noteAnger } from "./anger";
 import { mapLinkIn, withoutMapLink } from "./meet-words-pure";
 import { brokerViewingReply, noteMeetingPlace, type ViewingReply } from "./viewing-loop";
@@ -50,7 +50,7 @@ const REQUEST_WINDOW_MS = 48 * 3_600_000;
 
 export type InboxAction =
   /** "May we share your numbers?" answered, or the day-after thumb (connect.ts). */
-  | { kind: "connect"; listingId: number | null; outcome: "connected" | "declined" | "taken" | "explained" | "up" | "down" | "fee"; reply: { text: string; outboundId: string } | null }
+  | { kind: "connect"; listingId: number | null; outcome: "connected" | "declined" | "taken" | "explained" | "up" | "down" | "fee" | "free" | "noted" | "relayed"; reply: { text: string; outboundId: string } | null }
   /** A home the broker sent (or offered in words): a lead. `reply` is the answer to send them (two viewing times), when there is one. */
   | { kind: "home"; listingId: number; matched: boolean; reply?: { text: string; outboundId: string } | null }
   /** Send `text` now; `outboundId` is its row (already SENT) — mark it FAILED if the send fails. */
@@ -273,6 +273,11 @@ export async function handleBrokerReply(input: { brokerId: string; phone: string
       return null;
     });
     if (met) return { kind: "connect", listingId: met.listingId, outcome: met.outcome, reply: await replyTo(phone, met.outcome === "explained" ? `auto-connect-ask:${met.listingId}` : "auto-connected", met.reply ?? (met.outcome === "taken" ? takenAckMessage(brokerId, await replyLanguage(brokerId, text)) : "Okay, thank you for telling us."), brokerId) };
+    // After an exchange (#175): "taken" / "still free" about that home, or the answer to words we passed on.
+    const swapped = await answerExchange(phone, text, at).catch(() => null);
+    if (swapped) return { kind: "connect", listingId: swapped.listingId, outcome: swapped.outcome, reply: swapped.outcome === "taken" ? await replyTo(phone, "auto-connect-thanks", takenAckMessage(brokerId, await replyLanguage(brokerId, text)), brokerId) : null };
+    const passed = await answerRelay(phone, text, at).catch(() => null);
+    if (passed) return { kind: "connect", listingId: passed.listingId, outcome: "relayed", reply: null };
     const lang = (await replyLanguage(brokerId, text)).toLowerCase() as "en" | "fr" | "rw";
     const fee = await answerFee(phone, text, at).catch(() => null);
     if (fee != null) return { kind: "connect", listingId: null, outcome: "fee", reply: await replyTo(phone, "auto-connect-fee", lang === "rw" ? "Murakoze, twabyanditse." : lang === "fr" ? "Merci, c'est noté." : "Thank you, noted.", brokerId) };
