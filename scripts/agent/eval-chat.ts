@@ -8,6 +8,8 @@
  *   --only=<id>  one fixture (a fixture id, or a tag); --verbose prints each failed check's detail.
  *   --print      (replay) each chat's tenant turns and the new bot replies, interleaved, photos shown as [photo: caption].
  *   --driver=on|off  sets MKAN_DRIVER for the replay (default: the environment's; the conversational driver, docs/chat-funnel.md).
+ *   --connect    let a like connect tenant and broker on the branch, to read those replies (nothing is sent).
+ *   --shard=i/n  every n-th chat from the i-th (0-based): run n shards at once.
  *   --json       machine-readable output.
  *
  * --replay writes AgentProfile / AgentTask / AgentEvent rows, so it refuses to run against the production
@@ -32,6 +34,7 @@ import { aggregate, baselineTranscript, CHECKS, scoreChat, type Aggregate, type 
 const FIXTURE = join(__dirname, "..", "..", "tests", "agent", "fixtures", "real-chats.json");
 const args = process.argv.slice(2);
 const flag = (n: string) => args.includes(`--${n}`);
+const shard = args.find((a) => a.startsWith("--shard="))?.slice(8).split("/").map(Number);
 const only = args.find((a) => a.startsWith("--only="))?.slice(7);
 const replay = flag("replay");
 const verbose = flag("verbose");
@@ -41,7 +44,8 @@ if (driverArg) process.env.MKAN_DRIVER = driverArg;
 
 function loadFixtures(): ChatFixture[] {
   const all = JSON.parse(readFileSync(FIXTURE, "utf8")) as ChatFixture[];
-  return only ? all.filter((f) => f.id === only || f.tags.includes(only) || f.channel === only) : all;
+  const picked = only ? all.filter((f) => f.id === only || f.tags.includes(only) || f.channel === only) : all;
+  return shard ? picked.filter((_, i) => i % shard[1]! === shard[0]) : picked;
 }
 
 const pct = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%`.padStart(4) : " n/a");
@@ -118,7 +122,8 @@ function evalDatabase(): string {
   return url;
 }
 
-const fakeDigits = (i: number) => `2507200099${String(i).padStart(2, "0")}`;
+/** Each shard has its own ten numbers, so two at once never share a chat. */
+const fakeDigits = (i: number) => `2507200${90 + (shard?.[0] ?? 9)}${String(i).padStart(3, "0")}`;
 
 async function replayAll(fixtures: ChatFixture[]) {
   const url = evalDatabase();
@@ -154,7 +159,9 @@ async function replayAll(fixtures: ChatFixture[]) {
   const spendBefore = await spendNow().catch(() => new Map<string, { usd: number; calls: number }>());
   const numbers = fixtures.map((_, i) => fakeDigits(i));
   const prior = await testPhones();
-  await setTestPhones([...prior, ...numbers]);
+  // --connect: the made-up numbers stay off the team list, so a like really connects (connect.ts). Still nothing leaves: the outbox
+  // is off, every send is written SKIPPED on the branch, and e2e-locks refuses WhatsApp and Slack hosts.
+  await setTestPhones(flag("connect") ? [...prior].filter((p) => !numbers.includes(p)) : [...prior, ...numbers]);
   const RUN = `evalchat-${Date.now().toString(36)}`;
   const cleanup = async () => {
     for (const d of numbers) {

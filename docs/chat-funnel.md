@@ -49,3 +49,20 @@ One idea runs through it: **the bot sells a viewing, not a list.** Each stage ha
 All three phases are on main and not deployed yet. The public page is `content/docs-{en,ar}/chat-funnel.mdx`
 (`/docs/chat-funnel`). For what shipped, see `src/components/agent/README.md` ("The chat funnel", "The conversational
 driver"). For the scores and what is still owed, see `src/components/agent/ISSUE.md` (2026-11-21).
+
+## Numbers at the pick (2026-12-21, databayt/mkan#175)
+
+Abdout's decision: when a tenant likes a home, tenant and broker get each other's number **at once**. It replaces "when both agree"
+(12-15). Why: in 14 days 49 of 82 questions to brokers went unanswered, 17 tenants named a time, 3 viewings were booked and no
+number ever moved.
+
+- **A like** is a home's code, a sure pick, a plain yes right after one home was shown (not under "too much?"), the model's own
+  `check_availability`, or asking for the number in any of the five languages. The decision and the words are code (`connect.ts`,
+  `connect-pure.ts`); the model never writes a number.
+- **Never shared:** a home taken or off the market, a broker who said stop, a team number, a TikTok DM (no phone), a sixth broker in a day.
+- **The broker** gets one message with the client's need and number (`auto-connected:<listing>`); "taken" takes the home down and
+  tells the tenant. Night hours and the daily cap can hold it; the tenant never waits for it.
+- **After that** the line passes words on when they share no language (`tell_broker` → `relay:<broker>`), and asks each side the next
+  day whether they talked. A viewing arranged by the line stays possible for those who ask.
+- **Measure:** people who wrote → numbers exchanged → talked → moved in, on /monetize. Judge after 7 days; watch "stop" replies and 👎.
+- rw, fr and sw wordings are machine-written: a native read is owed.
