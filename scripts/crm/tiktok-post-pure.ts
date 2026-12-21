@@ -26,6 +26,8 @@ export interface PostRow {
   kitchen?: boolean;
   /** Listing.furnished: true = known furnished. Undefined or null = not stated (most broker homes): card v5 says nothing. */
   furnished?: boolean | null;
+  /** The ad's own words say the house has its own compound or gate (card v6). Undefined = not loaded. */
+  compound?: boolean;
   /** Neighbourhood (Location.address) and district (Location.state). */
   area: string | null;
   district: string | null;

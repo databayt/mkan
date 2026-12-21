@@ -23,11 +23,15 @@ import { cardStillsV4 } from './tiktok-v4-card';
 import { cardLinesV4, graphV4 } from './tiktok-v4-pure';
 import { cardStillsV5 } from './tiktok-v5-card';
 import { graphV5, timingV5 } from './tiktok-v5-pure';
+import { cardStillV6 } from './tiktok-v6-card';
+import { graphV6 } from './tiktok-v6-pure';
 
 const argv = (n: string, d = ''): string => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const DATA = join(__dirname, '.data', 'tiktok-post');
 const OUT = argv('out');
 if (!OUT) throw new Error('usage: tiktok-v4-preview.ts --out=<dir>');
+/** v5 and v6 read only clean reels: a finished one already carries a card. */
+const flat = ['v5', 'v6'].includes(argv('card'));
 const ffmpeg = (args: string[]): void => void execFileSync('ffmpeg', ['-y', '-v', 'error', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
 
 interface Frame {
@@ -84,13 +88,13 @@ async function main(): Promise<void> {
   const wa = argv('wa', '+250 780 984 777');
   const frames: Frame[] = [];
   const seen = new Set<string>();
-  for (const day of [...readdirSync(DATA).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse(), ...(argv('card') === 'v5' ? ['preview'] : [])]) {
+  for (const day of [...readdirSync(DATA).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse(), ...(flat ? ['preview'] : [])]) {
     for (const row of dayRows(day)) {
       const ref = row.code?.trim() || `K${row.id}`;
       const clean = join(DATA, day, `${ref}.clean.mp4`);
       const reel = join(DATA, day, `${ref}.mp4`);
       // v5 previews read only clean reels: a finished reel carries the v3 card, which would show through.
-      const src = existsSync(clean) ? clean : existsSync(reel) && argv('card') !== 'v5' ? reel : null;
+      const src = existsSync(clean) ? clean : existsSync(reel) && !flat ? reel : null;
       if (!src || seen.has(ref)) continue;
       seen.add(ref);
       const metaFile = join(DATA, day, `${ref}.meta.json`);
@@ -126,6 +130,18 @@ async function main(): Promise<void> {
     { label: 'long', f: withRow(pick(titleLen), { area: 'Kimihurura Kigali Heights Extension Gasabo', district: null }) },
     { label: 'short', f: withRow(pick((f) => -titleLen(f)), { propertyType: 'Rooms', bedrooms: 1, area: 'Remera', district: null }) },
   ];
+
+  if (argv('card') === 'v6') {
+    await Promise.all(chosen.flatMap(({ label, f }) => [false, true].map(async (split) => {
+      const dir = join(work, `v6-${label}-${split ? 3 : 2}`);
+      mkdirSync(dir, { recursive: true });
+      const s6 = await cardStillV6(dir, f.row, split);
+      const out = join(OUT, `v6-${label}-${f.ref}-${split ? 3 : 2}lines.png`);
+      ffmpeg(['-loop', '1', '-framerate', '30', '-t', '2', '-i', f.file, '-loop', '1', '-framerate', '30', '-t', '2', '-i', s6.card, '-filter_complex', graphV6(s6.geom), '-map', '[v]', '-ss', '1.5', '-frames:v', '1', out]);
+      console.log(`${label} ${f.ref} "${s6.lines.title.join(' / ')}" "${s6.lines.facts}" ${JSON.stringify(s6.sizes)} x ${s6.geom.x}..${s6.geom.x + s6.geom.w} y ${s6.geom.y}..${s6.geom.y + s6.geom.h}`);
+    })));
+    return;
+  }
 
   if (argv('card') === 'v5') {
     const t5 = timingV5(8);

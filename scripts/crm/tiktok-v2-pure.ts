@@ -49,16 +49,17 @@ export const CARD_V3: CardGeom = { x: 48, y: 150, w: 984, h: 268, r: 40, inAt: 0
 /** Lever 12 switch, read each time (a module-level read runs before dotenv). v2 stays the default. */
 export const cardV3On = (env: Record<string, string | undefined> = process.env): boolean => env.TIKTOK_CARD?.trim() === 'v3';
 
-/** The card format in force: TIKTOK_CARD=v5 | v4 | v3, anything else is the v2 default. */
-export const cardFormat = (env: Record<string, string | undefined> = process.env): 'v2' | 'v3' | 'v4' | 'v5' => {
+/** The card format in force: TIKTOK_CARD=v6 | v5 | v4 | v3, anything else is the v2 default. */
+export const cardFormat = (env: Record<string, string | undefined> = process.env): 'v2' | 'v3' | 'v4' | 'v5' | 'v6' => {
   const v = env.TIKTOK_CARD?.trim();
-  return v === 'v5' ? 'v5' : v === 'v4' ? 'v4' : v === 'v3' ? 'v3' : 'v2';
+  return v === 'v6' ? 'v6' : v === 'v5' ? 'v5' : v === 'v4' ? 'v4' : v === 'v3' ? 'v3' : 'v2';
 };
 export const cardV4On = (env: Record<string, string | undefined> = process.env): boolean => cardFormat(env) === 'v4';
 export const cardV5On = (env: Record<string, string | undefined> = process.env): boolean => cardFormat(env) === 'v5';
+export const cardV6On = (env: Record<string, string | undefined> = process.env): boolean => cardFormat(env) === 'v6';
 
 /**
- * A render made under the other card: meta.card.format ('v3' | 'v4' | 'v5', or none for v2) is not the card in force. Renders go
+ * A render made under the other card: meta.card.format ('v3' to 'v6', or none for v2) is not the card in force. Renders go
  * out the day after they are made, so a card switched on in the evening missed the next day's posts (12-01). A render
  * with no card at all is never stale.
  */

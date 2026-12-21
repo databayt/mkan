@@ -140,12 +140,14 @@ import { envMinutes, isVisionFailure, mayStartRender } from './tiktok-guard-pure
 import { shortCodeFor, loadPool } from './tiktok-short-code';
 import { shortCodeOn, shortLabel } from './tiktok-short-code-pure';
 import { cardStills } from './tiktok-v2-card';
-import { CARD, CARD_V3, TAKEN, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, cardV4On, cardV5On, companyCardLine, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, quantile, type CardGeom, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
+import { CARD, CARD_V3, TAKEN, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, cardV4On, cardV5On, cardV6On, companyCardLine, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, quantile, type CardGeom, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
 import { cardStillsV3 } from './tiktok-v3-card';
 import { cardStillsV4 } from './tiktok-v4-card';
 import { cardLinesV4, graphV4 } from './tiktok-v4-pure';
 import { cardStillsV5 } from './tiktok-v5-card';
 import { graphV5, timingV5 } from './tiktok-v5-pure';
+import { cardStillV6 } from './tiktok-v6-card';
+import { graphV6, saysCompound } from './tiktok-v6-pure';
 
 const argv = (n: string, d = ''): string => {
   const h = process.argv.find((a) => a.startsWith(`--${n}=`));
@@ -197,6 +199,7 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
     select: {
       id: true, code: true, source: true, priceMonth: true, bedrooms: true, bathrooms: true, propertyType: true, photoUrls: true, amenities: true,
       ...(cardV5On() ? { furnished: true } : {}),
+      ...(cardV6On() ? { title: true, description: true } : {}),
       postedDate: true, createdAt: true, lostAt: true,
       location: { select: { address: true, state: true } },
       host: { select: { sourceHostId: true } },
@@ -214,6 +217,7 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
     kitchen: r.amenities.includes('Kitchen'),
     // Card v5 names a furnished home; the column is read only under v5, so v4's rows (and queue.json) stay as they were.
     ...(cardV5On() ? { furnished: (r as { furnished?: boolean | null }).furnished ?? null } : {}),
+    ...(cardV6On() ? { compound: saysCompound(`${(r as { title?: string | null }).title ?? ''} ${(r as { description?: string | null }).description ?? ''}`) } : {}),
     area: r.location?.address ?? null,
     district: r.location?.state || null,
     hostSourceId: r.host?.sourceHostId ?? null,
@@ -1139,6 +1143,8 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   // v4 (TIKTOK_CARD=v4): the reference banner's place, low in the frame with the corner bracket, in v3's light glass
   // (tiktok-v4-card.ts); its veil follows what is under its own box, measured once the text has set the box's height.
   // v5 (TIKTOK_CARD=v5): a flat white box on the safe line, two lines of one size, the title then the facts (tiktok-v5-card.ts).
+  // v6 (TIKTOK_CARD=v6): one still box, type and area over beds, baths and rent (tiktok-v6-card.ts).
+  const v6 = cardV6On();
   const v5 = cardV5On();
   const v4 = cardV4On();
   const v3 = !v4 && cardV3On();
@@ -1151,7 +1157,14 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   // v5's layers: the flat box, the title's text, the facts' text (each a looped still the box's size, input 1..3).
   let layers: string[] | null = null;
   let faces: EditFace[];
-  if (v5) {
+  if (v6) {
+    const s6 = await cardStillV6(work, r);
+    layers = [s6.card];
+    faces = [{ file: s6.card, at: s6.geom.inAt }];
+    geom = s6.geom;
+    tint = 0; // a flat box: nothing under it is measured
+    graph = graphV6(s6.geom);
+  } else if (v5) {
     const s5 = await cardStillsV5(work, r);
     const t5 = timingV5(dur);
     layers = [s5.box, s5.title, s5.facts];
@@ -1192,7 +1205,7 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   const voiced = audioGuard(ref, { path: mezz, dur }, work);
   reelEncode(voiced.path, out);
   meta.edit = editProject(ref, dir, body, faces, voiced.path, dur, geom);
-  meta.card = { tint, ...(v5 ? { format: 'v5' } : v4 ? { format: 'v4' } : v3 ? { format: 'v3' } : {}), ...(short != null ? { short } : {}) };
+  meta.card = { tint, ...(v6 ? { format: 'v6' } : v5 ? { format: 'v5' } : v4 ? { format: 'v4' } : v3 ? { format: 'v3' } : {}), ...(short != null ? { short } : {}) };
   meta.seconds = Math.round((Date.now() - t0) / 1000);
   writeFileSync(join(dir, `${ref}.meta.json`), JSON.stringify(meta, null, 2));
   const note = `v2 ${plan.mode}${plan.mode === 'fill' ? ` (${plan.masks.length} region${plan.masks.length === 1 ? '' : 's'})` : ''}; card tint ${tint}; ${voiced.note}; ${meta.seconds} s`;
@@ -1288,7 +1301,7 @@ async function renderOne(r: PostRow, dir: string, phone: string): Promise<{ out:
         }
       }
       const v2 = await renderV2(r, dir, phone, work, short);
-      writeFileSync(join(dir, `${ref}.txt`), captionV2(r, phone, { short, ...(cardV5On() ? { company: companyCardLine() } : {}) }));
+      writeFileSync(join(dir, `${ref}.txt`), captionV2(r, phone, { short, ...(cardV5On() || cardV6On() ? { company: companyCardLine() } : {}) }));
       return v2;
     }
     const video = flag('slideshow') && r.source !== 'TIKTOK' ? null : await videoBody(r, work);
