@@ -165,6 +165,37 @@ function FunnelCard({ funnel, L, locale }: { funnel: Ladder; L: L; locale: Local
   );
 }
 
+/** The free matchmaker in four numbers (mkan#177): who wrote, who got a number, who talked, who moved in. */
+function MatchCard({ road, L, locale }: { road: RoadToDeal; L: L; locale: Locale }) {
+  const M = L.match;
+  const n = (v: number) => formatNumber(v, locale);
+  const people = (w: "w7" | "w30") => (road.funnel ? stat(road.funnel[w], "people").n : null);
+  const moved = (w: "w7" | "w30") => (road.funnel ? stat(road.funnel[w], "moved").n : null);
+  const cells = [
+    { label: M.people, w7: people("w7"), w30: people("w30") },
+    { label: M.connected, w7: road.w7.connected, w30: road.w30.connected },
+    { label: M.talked, w7: road.w7.talked, w30: road.w30.talked },
+    { label: M.moved, w7: moved("w7"), w30: moved("w30") },
+  ];
+  return (
+    <div className="mt-4 rounded-xl border p-4">
+      <h3 className={cn("text-base font-semibold", INK)}>{M.title}</h3>
+      <p className={cn("mt-1 text-xs", MUTED)}>{M.note}</p>
+      <dl className="mt-3 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {cells.map((c) => (
+          <div key={c.label}>
+            <dt className={cn("text-sm font-semibold", INK)}>{c.label}</dt>
+            <dd className={cn("mt-1 text-[28px] font-semibold leading-none tabular-nums", INK)}>{c.w7 == null ? "—" : n(c.w7)}</dd>
+            <dd className={cn("mt-1 text-xs tabular-nums", MUTED)}>
+              {L.d7} · {L.d30}: {c.w30 == null ? "—" : n(c.w30)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
+
 function LadderCard({ road, L, locale }: { road: RoadToDeal; L: L; locale: Locale }) {
   const { ladder } = road;
   const LL = L.ladder;
@@ -227,6 +258,7 @@ export function RoadToDealSection({ road, labels, locale }: { road: RoadToDeal; 
           {L.loggedOut}
         </p>
       )}
+      {L.match && <MatchCard road={road} L={L} locale={locale} />}
       <div className="mt-4 grid grid-cols-1 items-start gap-3 md:grid-cols-2 lg:grid-cols-4">
         {(["tiktok", "brokers", "viewings", "paid"] as const).map((k) => (
           <Step key={k} k={k} l={steps[k]} w7={road.w7} w30={road.w30} weak={road.weakest.step === k && road.weakest.fix !== "keepGoing"} fix={road.weakest.step === k ? (fixes[road.weakest.fix] ?? null) : null} openDeals={road.openDeals} locale={locale} L={L} />

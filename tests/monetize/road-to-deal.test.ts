@@ -8,14 +8,16 @@ import { arrivalMix, arrivalOf, buildRoadToDeal, dealLadder, isLoggedOutReason, 
 const NOW = Date.parse("2026-11-30T12:00:00Z");
 const ago = (days: number) => new Date(NOW - days * 86_400_000);
 
-const w = (over: Partial<{ posted: number; loggedOut: boolean; asked: number; answered: number; available: number; viewings: number; paid: number }> = {}): WindowStats => {
-  const o = { posted: 5, loggedOut: false, asked: 10, answered: 6, available: 3, viewings: 2, paid: 1, ...over };
+const w = (over: Partial<{ posted: number; loggedOut: boolean; asked: number; answered: number; available: number; viewings: number; paid: number; connected: number; talked: number }> = {}): WindowStats => {
+  const o = { posted: 5, loggedOut: false, asked: 10, answered: 6, available: 3, viewings: 2, paid: 1, connected: 0, talked: 0, ...over };
   return {
     days: 7,
     tiktok: { posted: o.posted, failed: 0, reasons: [], loggedOut: o.loggedOut },
     brokers: { asked: o.asked, answered: o.answered, available: o.available, rented: o.answered - o.available, noReply: o.asked - o.answered, answeredRate: o.asked ? o.answered / o.asked : null, availableRate: o.asked ? o.available / o.asked : null },
     viewings: o.viewings,
     paid: o.paid,
+    connected: o.connected,
+    talked: o.talked,
   };
 };
 
@@ -80,6 +82,14 @@ describe("weakestStep: the first broken step, and its one fix", () => {
   it("no viewings: book on the first yes", () => expect(weakestStep(w({ viewings: 0, paid: 0 }))).toEqual({ step: "viewings", fix: "bookOnYes" }));
   it("viewed, not paid: ask the commission", () => expect(weakestStep(w({ paid: 0 }), 2)).toEqual({ step: "paid", fix: "askCommission" }));
   it("a step above wins over one below it", () => expect(weakestStep(w({ posted: 0, loggedOut: true, viewings: 0, paid: 0 })).step).toBe("tiktok"));
+  it("numbers exchanged: silent brokers stop nobody, whether they talked is the question", () => {
+    expect(weakestStep(w({ asked: 20, answered: 0, available: 0, connected: 4, viewings: 0, paid: 0 }))).toEqual({ step: "viewings", fix: "askTalked" });
+    expect(weakestStep(w({ connected: 4, talked: 2, paid: 1 }))).toEqual({ step: "paid", fix: "keepGoing" });
+  });
+  it("counts exchanges and talks inside the window only", () => {
+    const s = windowStats({ posts: [], asks: [], viewingDates: [], deals: [], connects: [{ at: ago(1), talked: true }, { at: ago(3), talked: false }, { at: ago(20), talked: true }, { at: null, talked: true }] }, NOW, 7);
+    expect([s.connected, s.talked]).toEqual([2, 1]);
+  });
   it("nothing broken: keep going", () => expect(weakestStep(w())).toEqual({ step: "paid", fix: "keepGoing" }));
   it("today's numbers: 6 answers, none available, TikTok stopped → the TikTok fix", () => {
     expect(weakestStep(w({ posted: 0, loggedOut: true, asked: 20, answered: 6, available: 0, viewings: 0, paid: 0 })).fix).toBe("scanQr");

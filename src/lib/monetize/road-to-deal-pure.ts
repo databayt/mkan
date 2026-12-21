@@ -63,10 +63,19 @@ export interface WindowStats {
   brokers: { asked: number; answered: number; available: number; rented: number; noReply: number; answeredRate: number | null; availableRate: number | null };
   viewings: number;
   paid: number;
+  /** Tenants and brokers who got each other's number (connect.ts), and how many of them said they talked (👍 from either side). */
+  connected: number;
+  talked: number;
+}
+
+/** One exchange, from WaState `connected:<task>:<listing>`. */
+export interface ConnectRow {
+  at: Date | null;
+  talked: boolean;
 }
 
 export function windowStats(
-  i: { posts: readonly PostRow[]; asks: readonly AskRow[]; viewingDates: readonly Date[]; deals: readonly DealRowLite[] },
+  i: { posts: readonly PostRow[]; asks: readonly AskRow[]; viewingDates: readonly Date[]; deals: readonly DealRowLite[]; connects?: readonly ConnectRow[] },
   now: number,
   days: number,
 ): WindowStats {
@@ -84,8 +93,11 @@ export function windowStats(
   // The broker's own answer only (agent-funnel.ts): a close made by another broker's answer has no respondedAt.
   const answered = asks.filter((a) => a.respondedAt && (a.status === "AVAILABLE" || a.status === "RENTED"));
   const available = answered.filter((a) => a.status === "AVAILABLE").length;
+  const met = (i.connects ?? []).filter((c) => inside(c.at));
   return {
     days,
+    connected: met.length,
+    talked: met.filter((c) => c.talked).length,
     tiktok: { posted, failed: failedRows.length, reasons, loggedOut: failedRows.some((p) => isLoggedOutReason(p.reason)) },
     brokers: {
       asked: asks.length,
@@ -104,7 +116,7 @@ export function windowStats(
 // ── The weakest step and its one fix ────────────────────────────────────────
 
 export type StepKey = "tiktok" | "brokers" | "viewings" | "paid";
-export type FixKey = "scanQr" | "postAgain" | "fanOut" | "fresherHomes" | "bookOnYes" | "askCommission" | "keepGoing";
+export type FixKey = "scanQr" | "postAgain" | "fanOut" | "fresherHomes" | "bookOnYes" | "askCommission" | "askTalked" | "keepGoing";
 
 export interface Weakest {
   step: StepKey;
@@ -123,6 +135,12 @@ export const SILENT_BELOW = 0.3;
 export function weakestStep(w: WindowStats, openDeals = 0): Weakest {
   if (w.tiktok.posted === 0) return { step: "tiktok", fix: w.tiktok.loggedOut ? "scanQr" : "postAgain" };
   const b = w.brokers;
+  // Since 12-21 the two are connected without the broker's yes: silence on "is it free?" no longer stops anyone.
+  if (w.connected > 0) {
+    if (w.talked === 0 && w.viewings === 0) return { step: "viewings", fix: "askTalked" };
+    if (w.paid === 0) return { step: "paid", fix: openDeals > 0 ? "askCommission" : "askTalked" };
+    return { step: "paid", fix: "keepGoing" };
+  }
   if (b.asked > 0 && b.available === 0) {
     return { step: "brokers", fix: (b.answeredRate ?? 0) < SILENT_BELOW ? "fanOut" : "fresherHomes" };
   }
@@ -270,6 +288,7 @@ export function buildRoadToDeal(i: {
   asks: readonly AskRow[];
   viewingDates: readonly Date[];
   deals: readonly DealRowLite[];
+  connects?: readonly ConnectRow[];
   openDeals: number;
   arrivals: readonly ArrivalRow[];
   callChats: number;
@@ -281,7 +300,7 @@ export function buildRoadToDeal(i: {
   sharePct: number;
   paidGoal?: number;
 }): RoadToDeal {
-  const raw = { posts: i.posts, asks: i.asks, viewingDates: i.viewingDates, deals: i.deals };
+  const raw = { posts: i.posts, asks: i.asks, viewingDates: i.viewingDates, deals: i.deals, connects: i.connects };
   const w7 = windowStats(raw, i.now, 7);
   const w30 = windowStats(raw, i.now, 30);
   return {

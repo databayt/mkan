@@ -6153,6 +6153,14 @@
   },
   "monetize": {
     "roadToDeal": {
+      "match": {
+        "title": "Le locataire rencontre le courtier",
+        "note": "Gratuit pour les deux. Quand un logement plaît au locataire, chacun reçoit aussitôt le numéro de l'autre.",
+        "people": "Personnes qui ont écrit",
+        "connected": "Numéros échangés",
+        "talked": "Disent s'être parlé",
+        "moved": "Emménagés"
+      },
       "title": "Vers la première affaire",
       "subtitle": "Où nous en sommes avant la première affaire payée, 10 affaires, l'équilibre et le profit, et la correction à faire maintenant.",
       "d7": "7 jours",
@@ -6180,6 +6188,7 @@
         "fresherHomes": "Les courtiers répondent mais les logements sont partis : montrez uniquement les logements enregistrés ces 7 derniers jours.",
         "bookOnYes": "Aucune visite : réservez la visite dès le premier oui du courtier, dans le même message.",
         "askCommission": "Visité mais pas payé : demandez au courtier la part de commission le lendemain de la visite.",
+        "askTalked": "Les numéros sont échangés mais personne ne dit s'être parlé : lisez les réponses du lendemain et appelez les courtiers qui ne décrochent pas.",
         "keepGoing": "Les affaires sont payées : gardez le même parcours et ajoutez des logements."
       },
       "ladder": {

@@ -18,7 +18,7 @@ const DAY = 86_400_000;
 export async function loadRoadToDeal(now = Date.now()): Promise<RoadToDeal | null> {
   const since = new Date(now - 30 * DAY);
   try {
-    const [posts, asks, visits, deals, openDeals, paidTotal, arrivals, calls, rent, funnel] = await Promise.all([
+    const [posts, asks, visits, deals, openDeals, paidTotal, arrivals, calls, rent, funnel, connects] = await Promise.all([
       db.tikTokPost.findMany({
         where: { OR: [{ postedAt: { gte: since } }, { status: "FAILED", updatedAt: { gte: since } }] },
         select: { status: true, reason: true, postedAt: true, updatedAt: true },
@@ -47,6 +47,8 @@ export async function loadRoadToDeal(now = Date.now()): Promise<RoadToDeal | nul
           AND l."isPublished" = false AND l."lostAt" IS NULL AND l.source::text IN ('TIKTOK', 'WEB')`,
       // The one-unit ladder; a failed read hides it, not the section.
       loadLadder(db, new Date(now)).catch(() => null),
+      // Numbers exchanged (connect.ts): one row per tenant and home.
+      db.waState.findMany({ where: { key: { startsWith: "connected:" }, updatedAt: { gte: since } }, select: { value: true }, take: 5000 }),
     ]);
     const road = buildRoadToDeal({
       now,
@@ -54,6 +56,11 @@ export async function loadRoadToDeal(now = Date.now()): Promise<RoadToDeal | nul
       asks,
       viewingDates: visits.map((v) => v.createdAt),
       deals,
+      connects: connects.map((c) => {
+        const v = c.value as { at?: string; tenantThumb?: string; brokerThumb?: string } | null;
+        const at = v?.at ? new Date(v.at) : null;
+        return { at: at && !Number.isNaN(at.getTime()) ? at : null, talked: v?.tenantThumb === "up" || v?.brokerThumb === "up" };
+      }),
       openDeals,
       arrivals: arrivals as ArrivalRow[],
       callChats: calls.length,

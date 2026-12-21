@@ -7327,6 +7327,14 @@
       "note": "Icyitegererezo gikosa hafi kimwe cya gatatu, bityo abakodesha babona intera n'umubare w'amazu iyishingiyeho."
     },
     "roadToDeal": {
+      "match": {
+        "title": "Umukiriya ahura na komisiyoneri",
+        "note": "Ni ubuntu ku mpande zombi. Iyo umukiriya akunze inzu, buri wese ahita abona nimero y'undi.",
+        "people": "Abatwandikiye",
+        "connected": "Nimero zahanywe",
+        "talked": "Bavuze ko bavuganye",
+        "moved": "Bimukiyemo"
+      },
       "title": "Road to the first deal",
       "subtitle": "How far we are from the first paid deal, 10 deals, break-even and profit, and the one fix now.",
       "d7": "7 days",
@@ -7354,6 +7362,7 @@
         "fresherHomes": "Brokers answer but the homes are gone: show only homes saved in the last 7 days.",
         "bookOnYes": "No viewings: book the viewing on the broker's first yes, in the same message.",
         "askCommission": "Viewed but not paid: ask the broker for the commission share the day after the viewing.",
+        "askTalked": "Nimero zarahanywe ariko nta wavuze ko bavuganye: soma ibisubizo by'umunsi ukurikira, uhamagare abakomisiyoneri batitaba.",
         "keepGoing": "Deals are paying: keep the same path and add homes."
       },
       "ladder": {
