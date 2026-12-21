@@ -1147,7 +1147,8 @@ describe("processPayment", () => {
     // auto-cancelled half an hour after checkout — while the confirmation page
     // showed them a reference and a ticket link.
     mockAuth.mockResolvedValue(session as never);
-    const departureDate = new Date("2026-12-20T00:00:00.000Z");
+    // Three days out, whatever today is: a fixed date passed on 2026-12-20 and turned CI red.
+    const departureDate = new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000 + 3 * 86_400_000);
     mockDb.transportBooking.findUnique.mockResolvedValue({
       id: 1,
       userId: "user-1",
