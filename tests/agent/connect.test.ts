@@ -1,6 +1,6 @@
 /** The free matchmaker (databayt/mkan#152, #175): a tenant likes a home → both get a number at once → one thumb the day after. Every phone here is made up. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { connectedBrokerMessage, connectedTenantMessage, exchangedBrokerMessage, exchangedTenantMessage, likesShownHome, isRealPhone, readFeeAnswer, readThumb, wantsBroker } from "@/components/agent/connect-pure";
+import { brokerCalled, connectedBrokerMessage, connectedTenantMessage, exchangedBrokerMessage, exchangedTenantMessage, likesShownHome, isRealPhone, readFeeAnswer, readThumb, wantsBroker } from "@/components/agent/connect-pure";
 
 vi.mock("server-only", () => ({}));
 
@@ -142,6 +142,9 @@ describe("a tenant likes a home", () => {
     h.sent.length = 0;
     expect(await swap({ listingId: 6 })).toContain("five brokers");
     expect(h.sent).toHaveLength(0);
+  });
+  it("a broker is called by a whole name, never by a number", () => {
+    expect(["Lyne Real Estate", "0788 123 425", "+250788123425", "🏠 Eric", "Home 24", "  ", null].map(brokerCalled)).toEqual(["Lyne Real Estate", null, null, "Eric", "Home 24", null, null]);
   });
   it("a plain yes under a price question is not a like", () => {
     expect([likesShownHome("Want to see it?"), likesShownHome("400k a month. Too much?"), likesShownHome("Is the price OK for you?"), likesShownHome(null)]).toEqual([true, false, false, true]);

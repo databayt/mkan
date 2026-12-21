@@ -139,6 +139,13 @@ export function readThumb(text: string): "up" | "down" | null {
 /** At most this many brokers for one tenant in a day: enough for any real search, too few to collect numbers. */
 export const EXCHANGES_PER_DAY = 5;
 
+/** The broker's name as a person would say it: whole ("Lyne Real Estate"), no emoji, never a number filed as a name. Null = the number alone. */
+export function brokerCalled(name: string | null | undefined): string | null {
+  const n = (name ?? "").replace(/[^\p{L}\p{M}\p{N}\s.&'-]/gu, " ").replace(/\s+/g, " ").trim();
+  if ((n.match(/\d/g) ?? []).length >= 5 || (n.match(/\p{L}/gu) ?? []).length < 2) return null;
+  return n.length <= 40 ? n : n.slice(0, 40).replace(/\s+\S*$/, "");
+}
+
 export interface ExchangeWords {
   title: string;
   broker: string | null;

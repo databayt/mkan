@@ -13,7 +13,7 @@ import { appendTaskEvent, applyAnswer, brokerVerdicts, markIntroduced, wasIntrod
 import { gateForTask } from "./broker-sends";
 import { greetName, needLines, tenantStatedBudget } from "./broker-message";
 import { parseBrokerReply } from "./broker-reply";
-import { checkInBroker, checkInTenant, checkInThanks, connectedBrokerMessage, connectedTenantMessage, connectExplainMessage, connectGoneText, connectNoText, connectWhichText, exchangedBrokerMessage, exchangedFreeText, exchangedTenantMessage, exchangeLimitText, EXCHANGES_PER_DAY, feeQuestion, isRealPhone, readFeeAnswer, readThumb, relayBrokerMessage, relayTenantMessage } from "./connect-pure";
+import { brokerCalled, checkInBroker, checkInTenant, checkInThanks, connectedBrokerMessage, connectedTenantMessage, connectExplainMessage, connectGoneText, connectNoText, connectWhichText, exchangedBrokerMessage, exchangedFreeText, exchangedTenantMessage, exchangeLimitText, EXCHANGES_PER_DAY, feeQuestion, isRealPhone, readFeeAnswer, readThumb, relayBrokerMessage, relayTenantMessage } from "./connect-pure";
 import { visitFeeSaid } from "./deal";
 import { readTermsReply } from "./intro-pure";
 import { toLang, type Lang } from "./language";
@@ -58,7 +58,7 @@ async function brokerOf(listingId: number) {
   const phone = b?.whatsapp ?? b?.phones[0] ?? null;
   return b && !b.optOut && phone ? { ...b, phone: plus(phone) } : null;
 }
-const nameOf = (b: { contactName: string | null; name: string }) => (b.contactName?.trim() || b.name).split(/\s+/).slice(0, 2).join(" ");
+const nameOf = (b: { contactName: string | null; name: string }) => brokerCalled(b.contactName) ?? brokerCalled(b.name);
 
 type Plan = { v: ExchangeInput; now: Date; title: string; broker: NonNullable<Awaited<ReturnType<typeof brokerOf>>>; confirmed: boolean; done: Connected | null };
 export interface ExchangeInput {

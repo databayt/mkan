@@ -683,6 +683,9 @@ async function updateTool(t: Turn, input: Record<string, unknown>) {
 /** What the tools did, said plainly, when the model failed after they ran: never silence, never a second broker ask. */
 function degraded(t: Turn, lang: WaLang): { text: string; homes: boolean } {
   const parts: string[] = [];
+  // A home went out: the line that goes with it, not "I've asked the broker about <title>" (12-21 replay).
+  const shown = t.justShown?.[0];
+  if (shown && !t.bookedText && !t.offered) return { text: homeSentence(shown, lang, t.phone, t.shownIds.size > 1 ? "another" : "first"), homes: true };
   const c = t.checks[0];
   if (c) parts.push(checkText(lang, c.outcome === "busy" ? "retry" : c.outcome, c.title));
   // A time the tenant named was taken (book_viewing ran): the line's own answer to it, never silence or an error.
@@ -990,7 +993,8 @@ export async function driveTurn(input: DriveInput): Promise<DriveResult> {
     // No list block any more: the home's video or photos go first and the model's own line follows (its facts from show_homes).
     let reply = composeReply(text, null, raw);
     if (plan && plan !== "limit" && input.refHome && !t.exchanged && !t.checks.some((c) => c.id === likedId && c.outcome === "taken")) t.exchanged = await commitExchange(plan).then((text) => ({ id: likedId!, text })).catch(() => null);
-    if (t.exchanged) reply = `${reply}\n\n${t.exchanged.text}`;
+    // The model ran out of time: the exchange speaks alone, never beside "I've asked the broker".
+    if (t.exchanged) reply = spent === "degraded" ? t.exchanged.text : `${reply}\n\n${t.exchanged.text}`;
     if (t.picked && !t.bookedText && !t.exchanged) {
       if (t.offered?.id === t.picked) await markPickAsk(t.phone, taskId, t.picked).catch(() => {});
       else if (!t.offered) {
