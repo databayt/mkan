@@ -246,6 +246,10 @@ export const renderTurn = (chat: ChatLine[], state: DriverState, message: string
 const ARABIC_RE = /[؀-ۿ]/;
 const LINK_RE = /https?:\/\/|www\.|wa\.me|@[a-z0-9_.]{3,}|\b\+?\d[\d\s-]{8,}\d\b/i;
 const CLAIMS_AVAILABLE_RE = /\b(?:is|it'?s|are|they'?re|still)\s+(?:still\s+|now\s+)?(?:available|free|vacant|open)\b|\bavailable\s+(?:now|for you)\b|\b(?:est|sont)\s+(?:toujours\s+)?(?:disponible|libre)s?\b|(?:متاح|متوفر|متوفّر)(?:ة)?\b|\birahari\b|\bnibyiza ko irahari\b/i;
+/** "Ask if it's still free", "I'll check whether it is available", "niba igihari": a question about it, not a claim (12-21: every follow-up after an exchange was refused). */
+const ASKS_FREE_RE = /\b(?:if|whether|to (?:check|confirm|ask) (?:that|if)|niba|si|s'(?=il|elle)|kama)\b[^.?!؟\n]{0,60}|(?:إن كان|إذا كان|هل)[^.?!؟\n]{0,60}/gi;
+/** Whether the words claim a home is free. */
+export const claimsFree = (text: string): boolean => CLAIMS_AVAILABLE_RE.test(text.replace(ASKS_FREE_RE, " "));
 const CLAIMS_HUMAN_RE = /\b(?:i am|i'm|je suis)\s+(?:a\s+)?(?:real\s+)?(?:person|human|osman|humain)\b|\bnot a bot\b|\bi(?:'m| am) a real\b/i;
 /** Mkan describing itself ("I'm Mkan's assistant", "I'm an AI"): only an answer to a tenant who asked what they are talking to. */
 const SELF_ID_RE = /\b(?:i(?:'m| am)|this is|you(?:'re| are) (?:talking|chatting|speaking) (?:to|with))\s+(?:an?\s+|the\s+|mkan['’]s\s+)?(?:virtual\s+|automated\s+|digital\s+|ai\s+)*(?:assistant|ai|a\.i\.|bot|chatbot|robot|program|language model)\b|\bmkan['’]s (?:virtual |digital |ai )?assistant\b|\bas an ai\b|\bje suis (?:l['’]|un |une )?(?:assistant|assistante|ia|bot|robot|chatbot)\b|(?:أنا|انا)\s+(?:بوت|روبوت|مساعد)|\bndi (?:bot|robo|ai)\b/i;
@@ -342,7 +346,7 @@ export function guardDriverText(raw: string, ctx: GuardContext): Guarded {
     if (!ctx.allowed.has(v) && !(thousand && ctx.allowed.has(thousand))) return { ok: false, reason: `the number ${m[0].trim()} came from no tool and not from the tenant; remove it or use a tool that returns it` };
   }
   if (LINK_RE.test(plain)) return { ok: false, reason: "no links, handles or phone numbers: the list from show_homes carries Mkan's own links" };
-  if (!ctx.anyConfirmed && CLAIMS_AVAILABLE_RE.test(plain)) return { ok: false, reason: "no tool says a home is confirmed free: say you are checking with the broker, never that it is available" };
+  if (!ctx.anyConfirmed && claimsFree(plain)) return { ok: false, reason: "no tool says a home is confirmed free: say you are checking with the broker, never that it is available" };
   if (CANT_CONNECT_RE.test(body)) return { ok: false, reason: "never say you cannot connect them; meet the need and offer a viewing" };
   if (PERSON_PROMISE_RE.test(body)) return { ok: false, reason: "never promise that a person will reply, call or get back; you answer here. 'Someone from Mkan meets you at the house' is fine" };
   if (TRAVEL_RE.test(plain)) return { ok: false, reason: "never say how far it is, how long it takes, what a ride costs, or to take a moto or follow a pin: you cannot see where the house is. Say what you know and, with a booked viewing, that the broker gives the exact place" };

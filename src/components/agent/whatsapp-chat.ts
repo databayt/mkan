@@ -618,7 +618,7 @@ async function answerWithTurn(a: {
   digits: string;
   d: WaDict;
   lang: WaLang;
-  refHome?: { id: number } | null;
+  refHome?: { id: number; taken?: boolean } | null;
   rest?: string;
 }): Promise<WaResult> {
   const turn = startTurn(a.taskId);
@@ -639,6 +639,11 @@ async function answerWithTurn(a: {
     if (sheet) return { reply: sheet, taskId: a.taskId };
   }
   const reply = formatWhatsApp(view, a.d, a.lang, chatLink(a.taskId, a.lang), rwandaAppUrl());
+  // The home a code named is a like (#175): the same exchange the driver does, for a turn the driver could not run.
+  if (refHome && !refHome.taken) {
+    const swapped = await exchangeNumbers({ taskId: a.taskId, listingId: refHome.id, tenant: `+${a.digits}`, lang: a.lang }).catch(() => null);
+    if (swapped) return { reply: swapped, taskId: a.taskId, done, media: homeMedia(view, a.lang, rwandaAppUrl()).slice(0, 1) };
+  }
   // "Check K1234 for me" is a pick too (run.ts): the same time question rides on its answer.
   const last = view.messages.findLast((m) => m.role === "agent") as { checked?: string; pin?: { id: number } } | undefined;
   const when = last?.pin && pickWaits(last.checked) ? await askTimeAtPick(`+${a.digits}`, a.taskId, last.pin.id, a.lang).catch(() => null) : null;

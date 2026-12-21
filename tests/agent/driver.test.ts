@@ -300,6 +300,11 @@ describe("spend", () => {
   });
 });
 
+describe("a question about being free is not a claim", () => {
+  it.each(["Ask them if it's still free.", "I can check whether it is available.", "Mubaze niba irahari.", "Demandez si c'est libre, si elle est disponible."])("%s", (t) => expect(pure.claimsFree(t)).toBe(false));
+  it.each(["It's still free!", "The home is available now.", "If you like it, great. It is available.", "Inzu irahari."])("a claim: %s", (t) => expect(pure.claimsFree(t)).toBe(true));
+});
+
 describe("the tools the model gets", () => {
   it("are the ones of the plan, each with a closed schema", () => {
     expect(pure.DRIVER_TOOLS.map((t) => t.name)).toEqual(["update_brief", "search_homes", "show_homes", "answer_from_listing", "price_check", "check_availability", "offer_viewing_slots", "book_viewing", "tell_broker"]);
