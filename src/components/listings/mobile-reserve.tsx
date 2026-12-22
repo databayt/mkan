@@ -112,7 +112,7 @@ const MobileReserve = ({ className = "" }: { className?: string }) => {
     range?.from && range?.to ? formatStayDates(range.from, range.to, isAr) : "";
 
   return (
-    <div className={`md:hidden fixed bottom-0 inset-x-0 z-50 ${className}`}>
+    <div data-book-bar className={`md:hidden fixed bottom-0 inset-x-0 z-50 ${className}`}>
       {/* Toast layer — floats centered above the bar. */}
       <div
         className="pointer-events-none absolute inset-x-0 bottom-full mb-3 flex justify-center px-6"
