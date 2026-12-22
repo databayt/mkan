@@ -7422,5 +7422,79 @@
     "notTranslated": "Iyi paji ntirahindurwa mu Kinyarwanda — urabona verisiyo y'Icyongereza.",
     "externalDocs": "Inyandiko",
     "apiReference": "Igitabo cya API"
+  },
+  "hostLanding": {
+    "getStarted": "Tangira",
+    "home": "Ahabanza ha Mkan",
+    "title": "Shyira inzu yawe kuri Mkan",
+    "lead": "Sobanura inzu, ushyireho amafoto n'igiciro.",
+    "whatsappText": "Muraho Mkan, mfite inzu nkodesha. (I have a home to rent out)",
+    "estimate": {
+      "before": "Inzu nk'iyawe zisaba",
+      "after": "ku kwezi i Kigali",
+      "oneBedroom": "Icyumba 1",
+      "bedrooms": "Ibyumba {count}",
+      "kigali": "Kigali yose",
+      "homes": "Inzu {count}",
+      "range": "Kimwe cya kabiri gisaba hagati ya {low} na {high}. Ni ubukode bwatangajwe, si isezerano.",
+      "slider": "Umubare w'ibyumba",
+      "area": "Agace",
+      "cityOnly": "Inzu zingana gutya ni nke muri {area}, ni yo mpamvu iki giciro ari icya Kigali yose."
+    },
+    "talk": {
+      "title": "Urashaka gukodesha inzu yawe?",
+      "body": "Baza Mkan kuri WhatsApp.",
+      "button": "Tuvugane"
+    },
+    "reasons": {
+      "title": "Kuki washyira inzu kuri Mkan",
+      "easy": {
+        "title": "Biroroshye",
+        "body": "Sobanura inzu, ushyireho amafoto n'igiciro, intambwe ku yindi.",
+        "bodyWhatsapp": "Ohereza agace, ubukode n'amafoto make kuri WhatsApp."
+      },
+      "control": {
+        "title": "Ni wowe uhitamo",
+        "body": "Ni wowe ushyiraho igiciro, kandi ushobora kugihindura nyuma, kimwe n'amafoto n'ibisobanuro."
+      },
+      "found": {
+        "title": "Abakodesha bakubona",
+        "body": "Bashakisha bakurikije agace, igiciro n'ibyumba, cyangwa bakabwira Mkan icyo bakeneye."
+      }
+    },
+    "looks": {
+      "title": "Inzu yawe igaragara neza kuri Mkan",
+      "page": {
+        "title": "Urupapuro rwayo bwite",
+        "body": "Amafoto, ibyumba, igiciro n'agace ku rupapuro rumwe ushobora gusangiza."
+      },
+      "search": {
+        "title": "Mu ishakiro no ku ikarita",
+        "body": "Inzu yawe igaragara iyo umuntu ashakishije mu gace irimo."
+      }
+    },
+    "faq": {
+      "title": "Ibisubizo by'ibibazo byawe",
+      "start": {
+        "q": "Nashyira nte inzu yanjye kuri Mkan?",
+        "a": "Fungura konti ukurikize intambwe: ubwoko bw'inzu, aho iri, amafoto, umutwe n'igiciro. Igaragara umaze kuyitangaza.",
+        "aWhatsapp": "Andikira Mkan kuri WhatsApp uvuge agace, umubare w'ibyumba, ubukode bw'ukwezi, wohereze n'amafoto make."
+      },
+      "edit": {
+        "q": "Nshobora guhindura itangazo nyuma?",
+        "a": "Yego. Ku rupapuro rw'abakodesha ushobora guhindura amafoto, ibisobanuro, igiciro n'igihe inzu iboneka."
+      },
+      "already": {
+        "q": "Inzu yanjye isanzwe kuri Mkan. Yahageze ite?",
+        "a": "Itsinda rya Mkan ryongeraho inzu zimwe risanze zamamajwe kuri interineti. Niba iyawe ari imwe muri zo, ushobora kuyegukana ukoresheje ihuza itsinda rikoherereza, hanyuma ukayicungira."
+      },
+      "rents": {
+        "q": "Ubukode buri kuri uru rupapuro buva he?",
+        "a": "Buva ku nzu zikodeshwa ku kwezi ziri kuri Mkan i Kigali ubu. Twerekana ubukode bwo hagati busabwa muri buri gace no kuri buri ngano, ari uko nibura hari inzu eshanu. Ingwate na komisiyo ntibirimo."
+      },
+      "moreTitle": "Uracyafite ibibazo?",
+      "moreBody": "Soma igitabo cy'abakodesha.",
+      "moreButton": "Igitabo cy'abakodesha"
+    }
   }
 }

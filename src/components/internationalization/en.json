@@ -7422,5 +7422,79 @@
     "notTranslated": "This page is not translated yet — showing the English version.",
     "externalDocs": "Docs",
     "apiReference": "API Reference"
+  },
+  "hostLanding": {
+    "getStarted": "Get started",
+    "home": "Mkan home",
+    "title": "List your home on Mkan",
+    "lead": "Describe the place, add photos and set your price.",
+    "whatsappText": "Hello Mkan, I have a home to rent out.",
+    "estimate": {
+      "before": "Homes like yours ask",
+      "after": "a month in Kigali",
+      "oneBedroom": "1 bedroom",
+      "bedrooms": "{count} bedrooms",
+      "kigali": "All Kigali",
+      "homes": "{count} homes",
+      "range": "Half ask between {low} and {high}. Listed rents, not a promise.",
+      "slider": "Number of bedrooms",
+      "area": "Area",
+      "cityOnly": "Too few homes this size in {area}, so this is the figure for all Kigali."
+    },
+    "talk": {
+      "title": "Curious about hosting?",
+      "body": "Ask Mkan on WhatsApp.",
+      "button": "Let's talk"
+    },
+    "reasons": {
+      "title": "Why list on Mkan",
+      "easy": {
+        "title": "It's easy",
+        "body": "Describe the place, add photos and set your price, one step at a time.",
+        "bodyWhatsapp": "Send the area, the rent and a few photos on WhatsApp."
+      },
+      "control": {
+        "title": "You decide",
+        "body": "You set the price, and you can change it, the photos and the description later."
+      },
+      "found": {
+        "title": "Renters find you",
+        "body": "They search by area, price and rooms, or tell Mkan what they need."
+      }
+    },
+    "looks": {
+      "title": "Your place looks great on Mkan",
+      "page": {
+        "title": "A page of its own",
+        "body": "Photos, rooms, price and area on one page you can share."
+      },
+      "search": {
+        "title": "In search and on the map",
+        "body": "Your home shows up when someone looks in its area."
+      }
+    },
+    "faq": {
+      "title": "Your questions, answered",
+      "start": {
+        "q": "How do I list my home?",
+        "a": "Create an account and follow the steps: the type of home, where it is, photos, a title and the price. It goes live when you publish it.",
+        "aWhatsapp": "Message Mkan on WhatsApp with the area, the number of bedrooms, the monthly rent and some photos."
+      },
+      "edit": {
+        "q": "Can I change my listing later?",
+        "a": "Yes. From your hosting page you can edit the photos, description, price and availability."
+      },
+      "already": {
+        "q": "My home is already on Mkan. How did it get there?",
+        "a": "The Mkan team adds some homes after finding them advertised online. If yours is one of them, you can claim it with the link the team sends you, and then run it yourself."
+      },
+      "rents": {
+        "q": "Where do the rents on this page come from?",
+        "a": "From the monthly homes listed on Mkan in Kigali right now. We show the middle asking rent for each area and size, and only where at least five homes are listed. Deposit and commission are not included."
+      },
+      "moreTitle": "Still have questions?",
+      "moreBody": "Read the guide for hosts.",
+      "moreButton": "Host guide"
+    }
   }
 }

@@ -7422,5 +7422,79 @@
     "notTranslated": "Cette page n'est pas encore traduite : la version anglaise s'affiche.",
     "externalDocs": "Docs",
     "apiReference": "Référence de l'API"
+  },
+  "hostLanding": {
+    "getStarted": "Commencer",
+    "home": "Accueil Mkan",
+    "title": "Publiez votre logement sur Mkan",
+    "lead": "Décrivez le logement, ajoutez des photos et fixez votre prix.",
+    "whatsappText": "Bonjour Mkan, j'ai une maison à louer. (I have a home to rent out)",
+    "estimate": {
+      "before": "Logements similaires :",
+      "after": "par mois à Kigali",
+      "oneBedroom": "1 chambre",
+      "bedrooms": "{count} chambres",
+      "kigali": "Tout Kigali",
+      "homes": "{count} logements",
+      "range": "La moitié demande entre {low} et {high}. Des loyers affichés, pas une promesse.",
+      "slider": "Nombre de chambres",
+      "area": "Quartier",
+      "cityOnly": "Trop peu de logements de cette taille à {area} : ce chiffre est celui de tout Kigali."
+    },
+    "talk": {
+      "title": "Envie de louer votre logement ?",
+      "body": "Posez vos questions à Mkan sur WhatsApp.",
+      "button": "Discutons"
+    },
+    "reasons": {
+      "title": "Pourquoi publier sur Mkan",
+      "easy": {
+        "title": "C'est simple",
+        "body": "Décrivez le logement, ajoutez des photos et fixez votre prix, étape par étape.",
+        "bodyWhatsapp": "Envoyez le quartier, le loyer et quelques photos sur WhatsApp."
+      },
+      "control": {
+        "title": "Vous décidez",
+        "body": "Vous fixez le prix, et vous pouvez le modifier plus tard, comme les photos et la description."
+      },
+      "found": {
+        "title": "On vous trouve",
+        "body": "Les locataires cherchent par quartier, prix et nombre de pièces, ou disent à Mkan ce qu'il leur faut."
+      }
+    },
+    "looks": {
+      "title": "Votre logement en valeur sur Mkan",
+      "page": {
+        "title": "Sa propre page",
+        "body": "Photos, pièces, prix et quartier sur une page à partager."
+      },
+      "search": {
+        "title": "Dans la recherche et sur la carte",
+        "body": "Votre logement apparaît quand on cherche dans son quartier."
+      }
+    },
+    "faq": {
+      "title": "Vos questions, nos réponses",
+      "start": {
+        "q": "Comment publier mon logement ?",
+        "a": "Créez un compte et suivez les étapes : le type de logement, son adresse, les photos, un titre et le prix. Il est en ligne dès que vous le publiez.",
+        "aWhatsapp": "Écrivez à Mkan sur WhatsApp avec le quartier, le nombre de chambres, le loyer mensuel et quelques photos."
+      },
+      "edit": {
+        "q": "Puis-je modifier mon annonce plus tard ?",
+        "a": "Oui. Depuis votre espace hôte, vous pouvez modifier les photos, la description, le prix et les disponibilités."
+      },
+      "already": {
+        "q": "Mon logement est déjà sur Mkan. Pourquoi ?",
+        "a": "L'équipe Mkan ajoute certains logements trouvés dans des annonces en ligne. Si c'est le cas du vôtre, le lien envoyé par l'équipe vous permet de le récupérer, puis de le gérer vous-même."
+      },
+      "rents": {
+        "q": "D'où viennent les loyers de cette page ?",
+        "a": "Des logements au mois publiés en ce moment sur Mkan à Kigali. Nous montrons le loyer demandé médian par quartier et par taille, seulement à partir de cinq logements. Caution et commission ne sont pas comprises."
+      },
+      "moreTitle": "D'autres questions ?",
+      "moreBody": "Lisez le guide des hôtes.",
+      "moreButton": "Guide des hôtes"
+    }
   }
 }

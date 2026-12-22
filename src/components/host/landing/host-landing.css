@@ -1,0 +1,115 @@
+/* "Become a host" on the measurements of airbnb.com/host/homes (2026-12-22): phone below 768px.
+   Plain classes, unlayered, so they win over typography.css. */
+.hl { background: #ffffff; color: #222222; }
+.hl h1, .hl h2, .hl h3, .hl p { margin: 0; letter-spacing: normal; }
+
+.hl-bar { position: sticky; top: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; height: 80px; padding-inline: 24px; background: #ffffff; }
+.hl-cta { display: block; height: 48px; padding-inline: 28px; border-radius: 40px; text-align: center; font-size: 16px; line-height: 48px; font-weight: 500; color: #ffffff; background-image: linear-gradient(to right, #e61e4d, #d70466); }
+[dir="rtl"] .hl-cta { background-image: linear-gradient(to left, #e61e4d, #d70466); }
+.hl .hl-bar-cta { display: none; }
+.hl-foot { position: fixed; inset-inline: 0; bottom: 0; z-index: 40; padding: 16px 24px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid #dddddd; background: rgb(255 255 255 / 0.85); backdrop-filter: blur(20px); }
+.hl-dark { display: inline-block; height: 48px; padding-inline: 24px; border-radius: 9999px; text-align: center; font-size: 16px; line-height: 48px; font-weight: 500; white-space: nowrap; color: #ffffff; background: #222222; }
+
+.hl-hero { padding: 12px 24px 0; text-align: center; }
+.hl .hl-h1 { font-size: 40px; line-height: 44px; font-weight: 700; text-wrap: balance; }
+.hl-h1 > span { display: block; }
+.hl:not([dir="rtl"] *) :is(.hl-h1, .hl-h2) { letter-spacing: -0.03em; }
+.hl .hl-lead { margin-top: 16px; font-size: 18px; line-height: 24px; color: #6a6a6a; }
+.hl .hl-basis { margin-top: 24px; font-size: 16px; line-height: 18px; font-weight: 500; color: #222222; }
+.hl .hl-note { margin-top: 8px; font-size: 14px; line-height: 18px; color: #6c6c6c; }
+
+.hl-slider { --fill: to right; appearance: none; display: block; width: 100%; max-width: 305px; height: 32px; margin: 34px auto 0; background: linear-gradient(var(--fill), #e61e4d var(--at), #dddddd var(--at)) center / 100% 4px no-repeat; cursor: pointer; }
+[dir="rtl"] .hl-slider { --fill: to left; }
+.hl-slider::-webkit-slider-thumb { appearance: none; width: 32px; height: 32px; border: 0; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.24); }
+.hl-slider::-moz-range-thumb { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.04), 0 2px 8px rgb(0 0 0 / 0.24); }
+.hl-slider:focus-visible { outline: 2px solid #222222; outline-offset: 4px; border-radius: 8px; }
+
+.hl-place { position: relative; display: flex; align-items: center; gap: 16px; height: 62px; margin-top: 35px; padding-inline: 20px; border: 1px solid #dddddd; border-radius: 40px; background: #ffffff; text-align: start; font-size: 14px; line-height: 18px; }
+.hl-place:focus-within { border-color: #222222; box-shadow: 0 0 0 1px #222222; }
+.hl-place > svg { flex: none; color: #e61e4d; }
+.hl-place-text { display: flex; flex-direction: column; min-width: 0; }
+.hl-place-text b { font-weight: 500; }
+.hl-place-text span { color: #6c6c6c; }
+/* The real control, over the whole pill. */
+.hl-place select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+
+.hl-hero-side { position: relative; height: 230px; margin-top: 24px; overflow: hidden; border-radius: 16px; background: #e4e3df; box-shadow: 0 8px 28px rgb(0 0 0 / 0.12); }
+.hl-pin { height: 28px; padding-inline: 8px; border-radius: 28px; background: #ffffff; color: #222222; font-size: 14px; line-height: 28px; font-weight: 700; white-space: nowrap; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08), 0 2px 4px rgb(0 0 0 / 0.18); cursor: pointer; }
+.hl-pin:hover { z-index: 2; }
+.hl-pin[aria-pressed="true"] { z-index: 3; background: #222222; color: #ffffff; }
+
+.hl-talk { display: flex; flex-direction: column; align-items: center; gap: 16px; margin: 72px 24px 0; padding: 32px 24px; border-radius: 16px; background: #f4f2ed; text-align: center; }
+.hl-talk h2 { font-size: 22px; line-height: 26px; font-weight: 600; }
+.hl-talk p { margin-top: 8px; font-size: 14px; line-height: 18px; color: #6c6c6c; }
+
+.hl-section { margin-top: 88px; padding-inline: 24px; }
+.hl .hl-h2 { max-width: 470px; margin-inline: auto; text-align: center; font-size: 32px; line-height: 36px; font-weight: 700; text-wrap: balance; }
+.hl-reasons { margin: 40px 0 0; padding: 0; list-style: none; }
+.hl-reasons li { display: flex; align-items: flex-start; gap: 16px; padding-block: 32px; border-bottom: 1px solid #ebebeb; }
+.hl-reasons li:last-child { border-bottom: 0; }
+.hl-icon { flex: none; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; background: #f7f7f7; }
+.hl-icon svg { width: 32px; height: 32px; }
+.hl-reasons h3 { font-size: 20px; line-height: 26px; font-weight: 700; }
+.hl-reasons p { margin-top: 4px; font-size: 16px; line-height: 22px; color: #6a6a6a; }
+
+.hl-looks { display: grid; gap: 32px; margin-top: 32px; }
+.hl-looks figure { margin: 0; text-align: center; }
+.hl-looks figure > div { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 12px; }
+.hl-looks figcaption { display: grid; max-width: 280px; margin: 16px auto 0; font-size: 16px; line-height: 24px; color: #6a6a6a; }
+.hl-looks b { font-size: 18px; line-height: 28px; font-weight: 500; color: #222222; }
+
+.hl-faq { max-width: 896px; margin-inline: auto; }
+.hl-faq .hl-h2 { margin-bottom: 32px; }
+.hl-faq details { border-bottom: 1px solid #dddddd; }
+.hl-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 24px; font-size: 18px; line-height: 24px; list-style: none; cursor: pointer; }
+.hl-faq summary::-webkit-details-marker { display: none; }
+.hl-faq summary svg { flex: none; width: 20px; height: 20px; transition: transform 0.2s; }
+.hl-faq details[open] summary svg { transform: rotate(180deg); }
+.hl-faq details p { padding-bottom: 24px; max-width: 720px; font-size: 16px; line-height: 24px; color: #6a6a6a; }
+.hl-more { margin-block: 64px; text-align: center; }
+.hl-more h3 { font-size: 20px; line-height: 28px; font-weight: 700; }
+.hl-more p { margin-block: 8px 24px; font-size: 18px; line-height: 22px; color: #6c6c6c; }
+.hl-more .hl-dark { min-width: min(300px, 100%); }
+
+@media (max-width: 767px) {
+  /* Room under the footer for the fixed bar. */
+  .hl { padding-bottom: calc(81px + env(safe-area-inset-bottom)); }
+}
+
+@media (min-width: 768px) {
+  .hl-bar { padding-inline: 48px; border-bottom: 1px solid #ebebeb; }
+  .hl .hl-bar-cta { display: block; }
+  .hl-foot { display: none; }
+  .hl-hero { display: grid; grid-template-columns: minmax(0, 608fr) minmax(0, 631fr); align-items: center; gap: 40px; max-width: 1440px; min-height: 760px; margin-inline: auto; padding: 0 40px; }
+  .hl .hl-h1 { font-size: 40px; line-height: 44px; }
+  .hl-hero-side { height: 600px; margin-top: 0; }
+  .hl .hl-basis { margin-top: 24px; }
+  .hl .hl-note { margin-top: 6px; }
+  .hl-place { width: 100%; max-width: 418px; height: 64px; margin: 40px auto 0; font-size: 16px; line-height: 20px; }
+  .hl-place-text { flex-direction: row; gap: 4px; white-space: nowrap; }
+  .hl-place-text span::before { content: "· "; }
+
+  .hl-talk { flex-direction: row; justify-content: space-between; max-width: 848px; min-height: 148px; margin: 40px auto 0; padding: 32px 40px; text-align: start; }
+  .hl-talk p { margin-top: 4px; font-size: 18px; line-height: 24px; }
+
+  .hl-section { margin-top: 104px; }
+  .hl .hl-h2 { max-width: 610px; font-size: 48px; line-height: 52px; }
+  .hl-reasons { display: grid; grid-template-columns: repeat(3, 280px); justify-content: center; gap: clamp(16px, 5vw, 74px); margin-top: 56px; }
+  .hl-reasons li { flex-direction: column; align-items: center; gap: 32px; padding: 0; border: 0; text-align: center; }
+  .hl-icon { width: 88px; height: 88px; }
+  .hl-icon svg { width: 44px; height: 44px; }
+  .hl-reasons h3 { font-size: 28px; line-height: 32px; }
+  .hl-reasons p { margin-top: 12px; font-size: 18px; line-height: 28px; }
+  .hl-looks { grid-template-columns: repeat(2, minmax(0, 400px)); justify-content: center; gap: 16px; margin-top: 56px; }
+  .hl-faq summary { font-size: 22px; line-height: 32px; }
+}
+
+@media (max-width: 1023px) and (min-width: 768px) {
+  .hl-reasons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1128px) {
+  .hl-bar { padding-inline: 128px 140px; }
+  .hl-hero { padding-inline: 80px; }
+  .hl .hl-h1, .hl .hl-h2 { font-size: 60px; line-height: 64px; }
+}

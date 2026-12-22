@@ -2,9 +2,11 @@ import { Metadata } from "next";
 import { createMetadata } from "@/lib/metadata";
 import { getDictionary } from "@/components/internationalization/dictionaries";
 import type { Locale } from "@/components/internationalization/config";
+import { prerenderSafe } from "@/lib/prerender-safe";
+import { rwandaAreaRents } from "@/lib/pricing/area-rents";
 import BecomeAHostContent from "./content";
 
-// Static prose/marketing shells — prerender both locales, refresh hourly.
+// Prerendered in every language, with the listed rents refreshed hourly.
 // dynamic = "error" turns any accidental dynamic-API use into a build error
 // instead of silently degrading the page back to per-request rendering.
 export const revalidate = 3600;
@@ -27,6 +29,8 @@ export async function generateMetadata({
   });
 }
 
-export default function BecomeAHostPage() {
-  return <BecomeAHostContent />;
+export default async function BecomeAHostPage() {
+  // The page is one file for both country sites; the browser shows the figures on the Rwanda one only.
+  const rents = await prerenderSafe(rwandaAreaRents(), { all: {}, areas: [] });
+  return <BecomeAHostContent rents={rents} />;
 }

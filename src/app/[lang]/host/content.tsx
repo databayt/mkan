@@ -6,17 +6,33 @@ import { useLocale } from '@/components/internationalization/use-locale';
 import { intlLocale } from '@/lib/i18n/formatters';
 import HostDashboard from '@/components/host/host-dashboard';
 import { getHostListings } from '@/components/host/actions';
-import { useAuthRedirect } from '@/hooks/use-auth-redirect';
-import { HostDashboardSkeleton } from '@/components/atom/skeletons';
-import { useDictionary } from '@/components/internationalization/use-dictionary';
+import { getSession, useSession } from 'next-auth/react';
+import type { Session } from 'next-auth';
+import { HostLanding } from '@/components/host/landing/host-landing';
+import type { AreaRents } from '@/lib/pricing/area-rents-pure';
 
 type HostListing = Awaited<ReturnType<typeof getHostListings>>[number];
 
-export default function BecomeAHostContent() {
+/** The public page for a visitor, the host's unfinished listings for someone signed in. */
+export default function BecomeAHostContent({ rents }: { rents: AreaRents }) {
+  const { data, status } = useSession();
+  // Right after a sign-in the provider still says "signed out" (see useAuthRedirect), so ask once more.
+  const [fresh, setFresh] = useState<Session | null>(null);
+  React.useEffect(() => {
+    if (status !== 'unauthenticated') return;
+    let live = true;
+    void getSession().then((s) => live && setFresh(s));
+    return () => {
+      live = false;
+    };
+  }, [status]);
+  const session = data ?? fresh;
+  return session ? <HostHome session={session} /> : <HostLanding rents={rents} />;
+}
+
+function HostHome({ session }: { session: Session }) {
   const router = useRouter();
   const { locale: currentLocale } = useLocale();
-  const { session, status } = useAuthRedirect();
-  const dict = useDictionary();
   const [backendListings, setBackendListings] = useState<HostListing[]>([]);
   const [isCreating, setIsCreating] = useState(false);
 
@@ -87,16 +103,6 @@ export default function BecomeAHostContent() {
   const handleCreateFromExisting = () => {
     // TODO: implement create from existing listing
   };
-
-  // The dashboard's own shape while the session resolves.
-  if (status === 'loading') {
-    return <HostDashboardSkeleton label={dict?.common?.loading ?? "Loading..."} />;
-  }
-
-  // Don't render if not authenticated
-  if (!session) {
-    return null; // Will redirect in useEffect
-  }
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
