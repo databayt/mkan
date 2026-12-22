@@ -105,4 +105,15 @@
     .search-map { top: 192px; height: calc(100vh - 219px); }
     .search-sheet { padding-inline: max(48px, calc((100% - 1824px) / 2)); }
   }
+
+  /* Wishlists: the title at 32px and the results page's cards. */
+  .wish { padding: 32px 24px 64px; color: #222222; }
+  .wish-h1 { margin: 0 0 32px; font-size: 32px; line-height: 36px; font-weight: 600; }
+  .wish-h2 { margin: 0; font-size: 22px; line-height: 26px; font-weight: 500; letter-spacing: 0; }
+  .wish-p { margin-top: 8px; font-size: 14px; line-height: 20px; color: #6c6c6c; }
+  .wish-cta { display: inline-flex; align-items: center; height: 48px; margin-top: 24px; padding-inline: 24px; border-radius: 9999px; background: #222222; color: #ffffff; font-size: 16px; font-weight: 500; }
+  @media (min-width: 768px) {
+    .wish { padding: 48px 40px 64px; }
+    .search-grid.wish-grid { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+  }
 }

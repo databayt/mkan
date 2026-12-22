@@ -22,6 +22,8 @@ interface SearchResultsProps {
   nights?: number
   /** Pre-formatted trip-date label (e.g. "Jul 1 – 6") shown on every card. */
   datesLabel?: string
+  /** The grid's class; the results page's own unless said. */
+  grid?: string
 }
 
 export function SearchResults({
@@ -29,6 +31,7 @@ export function SearchResults({
   favoriteIds = [],
   nights,
   datesLabel,
+  grid = "search-grid",
 }: SearchResultsProps) {
   const router = useRouter()
   const { locale } = useLocale()
@@ -41,6 +44,8 @@ export function SearchResults({
     if (!l.location) return undefined
     const prefix = sp?.entireHome ?? (locale === "ar" ? "شقة بالكامل في" : "Entire home in")
     const place = zonePlace(l.location, locale) || l.location.city || l.location.address
+    // A room in a shared house is not an entire home.
+    if (l.propertyType === "Rooms") return place || undefined
     return place ? `${prefix} ${place}` : undefined
   }
 
@@ -75,7 +80,8 @@ export function SearchResults({
   // Build the gray specs line: "{n} bedroom(s) · {m} bath(s)" (Airbnb).
   const buildSpecs = (l: Listing): string => {
     const parts: string[] = []
-    if (l.bedrooms != null) {
+    // A studio has none, and says so in its title.
+    if (l.bedrooms) {
       const label = l.bedrooms === 1 ? (sp?.bedroom ?? "bedroom") : (sp?.bedrooms ?? "bedrooms")
       parts.push(`${formatNumber(l.bedrooms, locale)} ${label}`)
     }
@@ -87,7 +93,7 @@ export function SearchResults({
   }
 
   return (
-    <div className="search-grid">
+    <div className={grid}>
       {properties.map((l, index) => {
         const cp = cardPrice(l)
         const price = cp?.amount ?? 0

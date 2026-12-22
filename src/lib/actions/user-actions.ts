@@ -1,5 +1,6 @@
 "use server";
 
+import { SEARCH_LISTING_SELECT } from "@/lib/listing-select";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -522,18 +523,7 @@ export async function getTenantFavorites() {
       where: { userId: session.user.id },
       select: {
         favorites: {
-          // Card fields only — the grid renders photo/title/price/city; a
-          // full row would also drag descriptions and policy JSON per favorite.
-          select: {
-            id: true,
-            code: true,
-            sourceListingId: true,
-            title: true,
-            pricePerNight: true,
-            currency: true,
-            photoUrls: true,
-            location: { select: { city: true, country: true } },
-          },
+          select: SEARCH_LISTING_SELECT,
           orderBy: { postedDate: "desc" },
         },
       },
