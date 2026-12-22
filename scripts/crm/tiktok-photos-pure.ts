@@ -129,14 +129,35 @@ export function aloneProblem(text: string): string | null {
   return a.room === true ? null : 'no-room';
 }
 
+/** Degrees the walls may still lean once straightened: Airbnb asks for a neutral position, no lens tilted up or down. */
+export const LEAN_MAX = 2.5;
 /** Why a finished photo is dropped, or null. `distance` is the dHash distance between the footage and the photo. */
-export function dropReason(p: { text: string[]; distance: number; verdict: PairVerdict }): string | null {
+export function dropReason(p: { text: string[]; distance: number; verdict: PairVerdict; lean?: number | null; strict?: boolean }): string | null {
   if (p.text.length) return 'text-on-photo';
   if (p.distance > 14) return 'changed';
   if (!p.verdict.same) return 'not-the-footage';
   if (p.verdict.flaw) return 'flaw';
-  if (p.verdict.quality < 5.5) return 'weak';
+  if (p.lean != null && p.lean > LEAN_MAX) return 'leaning';
+  if (p.verdict.quality < (p.strict ? 6 : 5.5)) return 'weak';
   return null;
+}
+
+export interface Words { text: string; from: number; to: number; frames: number }
+/** The written lines of a video from its frames' text boxes, each once with the frames it was up, longest-held first. */
+export function wordsOf(frames: { text?: string; conf: number }[][]): Words[] {
+  const by = new Map<string, Words>();
+  frames.forEach((boxes, i) => {
+    for (const b of boxes) {
+      const text = (b.text ?? '').trim();
+      const key = text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+      if (b.conf < 0.5 || key.length < 3) continue;
+      const w = by.get(key);
+      if (!w) by.set(key, { text, from: i, to: i, frames: 1 });
+      else if (w.to !== i) Object.assign(w, { to: i, frames: w.frames + 1 });
+    }
+  });
+  // One sighting is a misread letter or a passing sign; a caption stays up.
+  return [...by.values()].filter((w) => w.frames > 1).sort((a, b) => b.frames - a.frames);
 }
 
 /** Readable words on a finished photo. Nothing is allowed: a number on a wall is dropped with the broker's. */

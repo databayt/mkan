@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { byRoom, coverPhoto, hasHomePhotos, roomOf } from '../../src/lib/home-photos';
 import { cardImages } from '../../src/lib/listing-price';
-import { aloneProblem, bothLooks, filedAs, brake, digits, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, type View } from '../../scripts/crm/tiktok-photos-pure';
+import { aloneProblem, bothLooks, filedAs, brake, digits, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, wordsOf, type View } from '../../scripts/crm/tiktok-photos-pure';
 
 const made = (room: string, n = 1) => `https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/photos/202612181500/${room}-${n}.webp`;
 const raw = 'https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/3.jpg';
@@ -123,5 +123,19 @@ describe('what the text may say', () => {
     expect(p('House', 'A garden of 400 square metres.')).toContain('number-400');
     expect(p('House', 'Price is per night.')).toContain('nightly-words');
     expect(p('x'.repeat(51), '')).toContain('title-length');
+  });
+});
+
+describe('the second engine', () => {
+  const ok = { n: 1, same: true, flaw: null, quality: 5.8 };
+  it('refuses walls that still lean and holds a higher bar, and changes nothing for the first engine', () => {
+    expect(dropReason({ text: [], distance: 0, verdict: ok })).toBeNull();
+    expect(dropReason({ text: [], distance: 0, verdict: ok, strict: true })).toBe('weak');
+    expect(dropReason({ text: [], distance: 0, verdict: { ...ok, quality: 8 }, lean: 4, strict: true })).toBe('leaning');
+    expect(dropReason({ text: [], distance: 0, verdict: { ...ok, quality: 8 }, lean: null, strict: true })).toBeNull();
+  });
+  it('keeps each written line once with the frames it was up, and drops a single misread', () => {
+    const b = (text: string, conf = 0.9) => ({ text, conf });
+    expect(wordsOf([[b('2 Rooms 500k'), b('x1z')], [b('2 rooms 500K')], [b('faint', 0.2)], [b('faint', 0.2)]])).toEqual([{ text: '2 Rooms 500k', from: 0, to: 1, frames: 2 }]);
   });
 });

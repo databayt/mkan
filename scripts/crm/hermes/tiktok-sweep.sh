@@ -75,6 +75,8 @@ if [ "$code" -eq 0 ]; then
     /usr/bin/caffeinate -i /usr/bin/timeout "$((${TIKTOK_PHOTOS_MINUTES:-90} + 20))m" \
       pnpm -s tt:photos --apply --limit="${TIKTOK_PHOTOS_LIMIT:-20}" --minutes="${TIKTOK_PHOTOS_MINUTES:-90}" \
       >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log" || true
+  else
+    echo "home photos skipped: on battery, short of memory, or switched off" >>"$LOGDIR/sweep.log"
   fi
   # Then the trust gate again: a home held only by "photo-phone" passes once its video is up. Counts only.
   /usr/bin/timeout 10m pnpm -s listings:gate --source=TIKTOK --apply >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log" || true

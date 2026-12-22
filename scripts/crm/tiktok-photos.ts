@@ -5,6 +5,8 @@
  *   pnpm tt:photos --id=K7510             dry: photos, text and a before/after board in .data/home-photos/<video>/
  *   pnpm tt:photos --limit=5 --apply      the next homes: newest first, hidden ones before public ones
  *   pnpm tt:photos --remove=K7510 --apply put the home back as it was
+ *   pnpm tt:photos --engine=2 --id=K7510 the second engine: upright walls, LightCraft's light, a stricter eye. Dry only
+ *                                         until Abdout has seen it; its files are in .data/home-photos-v2/<video>/
  *   pnpm tt:photos --status [--json]      what is live, what was refused and why, what Claude cost
  *
  * Every pixel is footage (home-photos.py); Real-ESRGAN only sharpens it. Nobody looks before a home goes live
@@ -16,7 +18,7 @@ config({ override: true, quiet: true });
 process.env.PRISMA_QUIET ??= '1';
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import sharp from 'sharp';
@@ -25,24 +27,28 @@ import { dHashFromGrey, hamming } from '../../src/lib/pricing/risk-pure';
 import { AnthropicCap, MONTHLY_CAP_USD, monthSpend, runAnthropic } from './anthropic-reader';
 import { firstLine, ocrBin, ocrBoxes } from './tiktok-ocr';
 import { fetchFailure } from './tiktok-post-pure';
-import { ALONE_PROMPT, PAIR_PROMPT, aloneProblem, bothLooks, digits, filedAs, brake, dropReason, jsonIn, MIN_GOOD, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems } from './tiktok-photos-pure';
+import { rwandaPhonesInText } from './tiktok-pure';
+import { ALONE_PROMPT, PAIR_PROMPT, aloneProblem, bothLooks, digits, filedAs, brake, dropReason, jsonIn, MIN_GOOD, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, wordsOf } from './tiktok-photos-pure';
 import { postToMkan, recordRun } from './notify';
 import { twentyClient } from './twenty-rest';
 
 const argv = (n: string, d = ''): string => process.argv.find((a) => a.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d;
 const flag = (n: string): boolean => process.argv.includes(`--${n}`);
 const APPLY = flag('apply');
-const DATA = join(__dirname, '.data', 'home-photos');
+/** The second engine keeps its own files and state, so the sweep's first engine never picks up its dry runs. */
+const V2 = argv('engine') === '2';
+const DATA = join(__dirname, '.data', V2 ? 'home-photos-v2' : 'home-photos');
 const SRC = join(__dirname, '.data', 'tiktok-post', 'src');
 const LEDGER = join(__dirname, '.data', 'tiktok', 'videos.json');
 const STATE = join(DATA, 'state.json');
-const LOCK = join(DATA, '.lock');
+const LOCK = join(__dirname, '.data', 'home-photos', '.lock');
 const PY = join(__dirname, '.data', 'home-photos-venv', 'bin', 'python');
 const REALESRGAN = (process.env.REALESRGAN ?? '').trim() || join(homedir(), '.local/opt/realesrgan/realesrgan-ncnn-vulkan');
 /** A run stops starting new homes after this long; the next one carries on. */
 const MAX_MIN = Number(argv('minutes', '50'));
 /** Raise it to make every home again with a better engine. */
-const ENGINE = 'footage-v1';
+const ENGINE = V2 ? 'footage-v2' : 'footage-v1';
+const LIGHTCRAFT = (process.env.LIGHTCRAFT_CLI ?? '').trim() || join(homedir(), '.local/share/lightcraft-cli/lightcraft-cli');
 
 type Status = 'live' | 'dry' | 'thin' | 'taken' | 'no-video' | 'error' | 'removed';
 interface Done { status: Status; engine: string; at: string; photos?: number; why?: string; title?: string; tries?: number }
@@ -52,6 +58,14 @@ const writeJson = (p: string, v: unknown): void => {
   mkdirSync(dirname(p), { recursive: true });
   writeFileSync(`${p}.tmp`, JSON.stringify(v, null, 2));
   renameSync(`${p}.tmp`, p);
+};
+/** A Python error's own words are its last line, not "Traceback". */
+const wordsOfError = (e: unknown): string => (/Traceback/.test(String((e as { stderr?: string }).stderr)) ? String((e as { stderr?: string }).stderr).trim().split('\n').pop()!.slice(0, 200) : firstLine(e));
+/** One home needs about 1 GB while it is made, and other jobs on this Mac write too. */
+const FREE_GB = 6;
+const freeGb = (): number => {
+  const d = statfsSync(DATA);
+  return (d.bavail * d.bsize) / 1024 ** 3;
 };
 const idOf = (ref: string): number => Number(ref.replace(/^K/i, ''));
 const undoKey = (id: number): string => `home-photos:v1:${id}`;
@@ -121,6 +135,12 @@ async function develop(dir: string, made: Made[]): Promise<(string | null)[]> {
     out.push(file);
   }
   return out;
+}
+
+/** Upright walls and a photographer's light, in place. How far the walls still lean, by photo; null = nothing upright in it. */
+function polish(files: string[]): Map<string, number | null> {
+  const out = execFileSync('nice', [PY, join(__dirname, 'photo-polish.py'), `--lc=${LIGHTCRAFT}`, ...files], { encoding: 'utf8', timeout: 600_000, stdio: ['ignore', 'pipe', 'pipe'] });
+  return new Map((JSON.parse(out) as { file: string; lean: number | null }[]).map((r) => [r.file, r.lean]));
 }
 
 const hashOf = async (file: string): Promise<string> => dHashFromGrey(await sharp(file).greyscale().resize(9, 8, { fit: 'fill' }).raw().toBuffer());
@@ -244,6 +264,11 @@ async function make(h: Home, id: string): Promise<Result> {
   const ocr = `--ocr=${ocrBin()}`;
   const seen = py<{ error?: string; views: { n: number; t: number; file: string }[]; seconds: number }>('views', video, dir, ocr);
   if (seen.error) return none('no-video', 'a photo post: no moving picture');
+  if (V2) {
+    // What the video says in writing, kept as data: the broker's number, the price and the captions. Never on a photo.
+    const words = wordsOf(readJson<{ text?: string; conf: number }[][]>(join(dir, 'boxes.json'), []));
+    writeJson(join(dir, 'words.json'), { phones: rwandaPhonesInText(words.map((w) => w.text).join('\n')), captions: words });
+  }
   const labels = await label(seen.views);
   if (labels.taken) return none('taken', 'the video says it is taken');
   const shots = pickShots(labels.views);
@@ -255,6 +280,7 @@ async function make(h: Home, id: string): Promise<Result> {
   made.forEach((m) => m.refused && drop(m.refused));
   if (made.filter((m) => m.file).length < MIN_GOOD) return none('thin', 'the words on the video cover too much', dropped);
   const files = await develop(dir, made);
+  const polished = V2 ? polish(files.filter((f): f is string => !!f)) : new Map<string, number | null>();
 
   const alive = files.flatMap((f, i) => (f ? [{ f, i }] : []));
   const boxes = ocrBoxes(alive.map((a) => a.f));
@@ -269,7 +295,7 @@ pairs.push(await sideBySide(made[a.i]!.frame!, a.f, join(dir, `pair-${a.i}.jpg`)
     const shot = shots[a.i]!;
     const distance = hamming(await hashOf(made[a.i]!.file!), await hashOf(a.f));
     const room = filedAs(verdicts[k]!, shot.room);
-    const why = dropReason({ text: readable(boxes[k]!), distance, verdict: verdicts[k]! }) ?? (await alone(a.f));
+    const why = dropReason({ text: readable(boxes[k]!), distance, verdict: verdicts[k]!, ...(V2 ? { lean: polished.get(a.f) ?? null, strict: true } : {}) }) ?? (await alone(a.f));
     if (why) drop(why);
     else good.push({ file: a.f, room, score: verdicts[k]!.quality, t: shot.t, wide: made[a.i]!.shape === 'wide', from: made[a.i]!.from, features: room === shot.room ? shot.features : [] });
   }
@@ -390,6 +416,7 @@ function waits(h: Home, state: State): boolean {
 /** One run at a time, whoever starts it: the sweep or the Kun app. A dead run's lock is taken over. */
 function lock(): boolean {
   mkdirSync(DATA, { recursive: true });
+  mkdirSync(dirname(LOCK), { recursive: true });
   const pid = Number(existsSync(LOCK) ? readFileSync(LOCK, 'utf8') : 0);
   if (pid) {
     try {
@@ -413,6 +440,8 @@ function reviewed(id: string): Result {
 
 async function run(): Promise<void> {
   if (!existsSync(PY)) throw new Error('the photo tools are missing: bash scripts/crm/install-home-photos.sh');
+  if (V2 && APPLY) throw new Error('the second engine is dry only until Abdout has seen its photos (mkan#170)');
+  if (V2 && !existsSync(LIGHTCRAFT)) throw new Error('LightCraft is missing: bash scripts/crm/install-home-photos.sh');
   if (!lock()) return console.log('another run is making photos now');
   const state = readJson<State>(STATE, {});
   const one = argv('id');
@@ -431,6 +460,10 @@ async function run(): Promise<void> {
     if (worked >= limit) break;
     if ((Date.now() - started) / 60_000 > MAX_MIN) {
       stopped = `time is up (${MAX_MIN} min)`;
+      break;
+    }
+    if (freeGb() < FREE_GB) {
+      stopped = `the disk has under ${FREE_GB} GB free`;
       break;
     }
     const ref = `K${h.id}`;
@@ -471,8 +504,8 @@ async function run(): Promise<void> {
       }
       worked++;
       tally.push({ ok: false });
-      note({ status: 'error', why: firstLine(e), tries: (state[h.id]?.tries ?? 0) + 1 });
-      console.error(`${ref}: error: ${firstLine(e)}`);
+      note({ status: 'error', why: wordsOfError(e), tries: (state[h.id]?.tries ?? 0) + 1 });
+      console.error(`${ref}: error: ${wordsOfError(e)}`);
     }
     if (brake(tally)) {
       stopped = 'more than half of the homes failed';

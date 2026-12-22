@@ -55,6 +55,12 @@ def load(video: str):
     return frames
 
 
+def save(path, pic, quality=None):
+    """cv2.imwrite answers False on a full disk and says nothing: here that ends the run."""
+    if not cv2.imwrite(str(path), pic, [cv2.IMWRITE_JPEG_QUALITY, quality] if quality else []):
+        raise OSError(f"could not write {path} (is the disk full?)")
+
+
 def img(frames, i):
     return cv2.imdecode(frames[i][1], cv2.IMREAD_COLOR)
 
@@ -586,7 +592,7 @@ def main():
         made = []
         for k, (t, i, s, clip) in enumerate(rows):
             p = out / f"view-{k + 1:02d}.jpg"
-            cv2.imwrite(str(p), img(frames, i), [cv2.IMWRITE_JPEG_QUALITY, 90])
+            save(p, img(frames, i), 90)
             made.append({"n": k + 1, "t": round(t, 2), "sharp": round(s, 1), "clip": round(clip, 3), "file": str(p)})
         text = sorted({b["text"].strip() for f in boxes for b in f if b.get("conf", 0) >= 0.5 and len(b.get("text", "")) > 2})
         print(json.dumps({"frames": len(frames), "seconds": round(frames[-1][0], 1), "still": round(float(still.mean()), 3), "views": made, "text": text[:80]}))
@@ -619,12 +625,12 @@ def main():
         if photo is not None:
             photo, info["turned"] = finish(photo)
             p = out / f"clean-{k + 1:02d}.png"
-            cv2.imwrite(str(p), photo)
+            save(p, photo)
             info["file"] = str(p)
             # What the photo is judged against: the frame it was made from, which may be a second from the one asked for.
             near = min(range(len(frames)), key=lambda i: abs(frames[i][0] - info["at"]))
             info["frame"] = str(out / f"frame-{k + 1:02d}.jpg")
-            cv2.imwrite(info["frame"], img(frames, near), [cv2.IMWRITE_JPEG_QUALITY, 92])
+            save(info["frame"], img(frames, near), 92)
         return info
 
     # Two at a time: OpenCV works outside Python's lock, and more would crowd the Mac's other jobs.
