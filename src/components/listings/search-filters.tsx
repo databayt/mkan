@@ -116,7 +116,7 @@ const RECOMMENDED: FilterAmenity[] = ["AirConditioning", "Parking", "WiFi", "Kit
 // "Recommended for you" — Airbnb shows Kitchen / Free parking / Wifi. Each maps
 // to a real Mkan amenity so the quick cards actually filter.
 const RECOMMENDED_MOBILE: { img: string; en: string; ar: string; amenity: Amenity }[] = [
-  { img: "/filter/kitchen.png", en: "Kitchen", ar: "مطبخ", amenity: "Dishwasher" },
+  { img: "/filter/kitchen.png", en: "Kitchen", ar: "مطبخ", amenity: "Kitchen" },
   { img: "/filter/free-parking.png", en: "Free parking", ar: "موقف مجاني", amenity: "Parking" },
   { img: "/filter/wifi.png", en: "Wifi", ar: "واي فاي", amenity: "WiFi" },
 ]
@@ -126,11 +126,11 @@ const RECOMMENDED_MOBILE: { img: string; en: string; ar: string; amenity: Amenit
 // stay cosmetic (kept for exact visual parity, authentic glyphs).
 const AMENITY_MOBILE: { icon: FilterIconName; en: string; ar: string; amenity?: Amenity }[] = [
   { icon: "airConditioning", en: "Air conditioning", ar: "تكييف", amenity: "AirConditioning" },
-  { icon: "tv", en: "TV", ar: "تلفاز" },
+  { icon: "tv", en: "TV", ar: "تلفاز", amenity: "TV" },
   { icon: "dryer", en: "Dryer", ar: "مجفف", amenity: "WasherDryer" },
   { icon: "heating", en: "Heating", ar: "تدفئة" },
   { icon: "iron", en: "Iron", ar: "مكواة" },
-  { icon: "hairDryer", en: "Hair dryer", ar: "مجفف شعر" },
+  { icon: "hairDryer", en: "Hair dryer", ar: "مجفف شعر", amenity: "HairDryer" },
 ]
 // "Show more" reveals Mkan's remaining real amenities so working filters stay
 // reachable under the Airbnb-styled first row.
@@ -652,11 +652,8 @@ export function SearchFilters() {
 
         <button
           type="button"
-          className="relative flex shrink-0 items-center justify-center rounded-full bg-background text-sm font-medium text-foreground outline-none transition-colors"
-          // No border ring — Airbnb's mobile /search filter control is the bare
-          // sliders glyph. Narrow width keeps it close to the search pill; height
-          // 48 keeps vertical alignment.
-          style={{ height: 48, width: 32, touchAction: "manipulation" }}
+          className="relative flex size-10 shrink-0 items-center justify-center rounded-full bg-background text-foreground outline-none"
+          style={{ touchAction: "manipulation" }}
           onClick={() => {
             // 0.92 == the mobile search sheet (mobile-listings-header.tsx), so
             // the Filters sheet and the search sheet open to the same height.
@@ -1170,14 +1167,14 @@ export function SearchFilters() {
       <DialogPrimitive.Trigger asChild>
         <button
           type="button"
-          className="relative flex shrink-0 items-center gap-2 rounded-full bg-background px-4 text-sm font-medium text-foreground transition-colors hover:border-foreground"
-          style={{ height: 40, border: `1px solid ${C.border}` }}
+          className="search-chip"
+          data-on={filterCount > 0 || undefined}
           aria-label={t.filters}
         >
           <FilterTriggerIcon />
-          <span className="hidden sm:inline">{t.filters}</span>
+          <span>{t.filters}</span>
           {filterCount > 0 && (
-            <span className="absolute -end-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-semibold text-background">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[11px] font-semibold text-background">
               {formatNumber(filterCount, locale)}
             </span>
           )}

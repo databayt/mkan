@@ -1,0 +1,108 @@
+/* Search results geometry, measured on airbnb.com/s/…/homes (2026-12-22) at 390, 768, 1024 and
+   1440px. Plain classes for the same reason as home.css. */
+@layer components {
+  /* The bar plus the filter row. The box keeps this height; an open big search hangs over the page. */
+  .hdr-box-search { height: calc(var(--bar) + 54px + 2px); }
+  .hdr-row { height: calc(54px * var(--th)); opacity: clamp(0, calc((var(--th) - 0.5) * 2), 1); overflow: hidden; }
+
+  .search-chips { display: flex; align-items: flex-start; gap: 8px; overflow-x: auto; padding: 4px 32px 0; height: 54px; }
+  .search-chips > :first-child { margin-inline-start: auto; }
+  .search-chips > :last-child { margin-inline-end: auto; }
+  .search-chips-line { flex: none; width: 1px; height: 24px; margin: 5px 8px 0; background: #dddddd; }
+  .search-chip {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 34px;
+    padding-inline: 15px;
+    border: 1px solid #dddddd;
+    border-radius: 24px;
+    background: #ffffff;
+    color: #222222;
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
+    transition: border-color 0.15s;
+  }
+  .search-chip:hover { border-color: #222222; }
+  .search-chip[data-on] { border-color: #222222; box-shadow: inset 0 0 0 1px #222222; background: #f7f7f7; }
+
+  /* Phone bar: back, the search in two lines, filters; the chips fold into one line once you scroll. */
+  .search-bar-box { position: sticky; top: 0; z-index: 50; height: 134px; pointer-events: none; }
+  .search-bar { pointer-events: auto; background: #ffffff; box-shadow: 0 0 6px rgb(0 0 0 / 0.16); }
+  .search-bar-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 82px; padding: 0 24px; }
+  .search-bar-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    min-width: 0;
+    height: 58px;
+    padding-inline: 16px;
+    border: 1px solid #dddddd;
+    border-radius: 9999px;
+    background: #ffffff;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.1);
+    font-size: 14px;
+    line-height: 18px;
+    font-weight: 500;
+    color: #222222;
+  }
+  .search-bar-row { height: 52px; overflow: hidden; transition: height 0.2s ease; }
+  .search-bar-row .search-chips { gap: 9px; padding: 8px 16px 0; height: 52px; }
+  .search-bar-row .search-chips > :first-child, .search-bar-row .search-chips > :last-child { margin-inline: 0; }
+  .search-bar-note { display: grid; place-items: center; height: 31px; background: #ebebeb; font-size: 12px; line-height: 16px; font-weight: 500; color: #222222; }
+  .search-bar[data-scrolled] .search-bar-row { height: 31px; }
+
+  /* Results: a sheet over the map on a phone, plain below 1024px, beside the map above it. */
+  .search-map-strip { position: sticky; top: 134px; z-index: 0; height: calc(52svh - 106px); }
+  .search-sheet { position: relative; z-index: 10; margin-top: -28px; padding: 8px 24px 48px; border-radius: 28px 28px 0 0; background: #ffffff; }
+  .search-grab { width: 40px; height: 4px; margin-inline: auto; border-radius: 2px; background: #c1c1c1; }
+  .search-head { display: flex; align-items: center; justify-content: center; height: 64px; }
+  .search-count { font-size: 15px; line-height: 19px; font-weight: 500; color: #222222; }
+  .search-note { display: none; }
+  .search-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .search-side { display: none; }
+
+  .search-card { padding: 8px 8px 20px; border-radius: 28px; background: #ffffff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.02), 0 2px 6px rgb(0 0 0 / 0.04), 0 4px 8px rgb(0 0 0 / 0.1); }
+  .search-card-text { padding: 13px 10px 0; font-size: 15px; line-height: 19px; font-weight: 500; color: #222222; }
+  .search-card-text > * + * { margin-top: 2px; }
+  .search-card-text .search-card-price { margin-top: 8px; }
+  .search-card-sub { padding-bottom: 5px; margin-bottom: -5px; }
+
+  .search-page { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-size: 14px; line-height: 18px; font-weight: 500; color: #222222; }
+  .search-page:hover:not(:disabled) { background: #f7f7f7; }
+  .search-page[aria-current] { background: #222222; color: #ffffff; }
+  .search-page:disabled { color: #c1c1c1; }
+
+  @media (min-width: 768px) {
+    .search-sheet { margin-top: 0; padding: 0 32px 48px; border-radius: 0; }
+    .search-grab { display: none; }
+    .search-head { justify-content: space-between; height: 89px; padding-bottom: 2px; }
+    .search-count { font-size: 20px; line-height: 24px; font-weight: 600; }
+    [dir="ltr"] .search-count { letter-spacing: -0.18px; }
+    .search-note { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 18px; font-weight: 500; color: #222222; }
+    .search-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 24px; }
+    .search-card { padding: 0; border-radius: 0; box-shadow: none; }
+    .search-card-text { padding: 10px 4px 0; }
+  }
+  @media (min-width: 1024px) {
+    /* 440 of 960 at 1024, 638.4 of 1344 at 1440. */
+    .search-split { display: grid; grid-template-columns: minmax(0, 440fr) minmax(0, 488fr); column-gap: 32px; }
+    .search-grid { grid-template-columns: minmax(0, 1fr); }
+    .search-side { display: block; }
+    /* Pinned 40px under the header, 27px off the bottom of the window. */
+    .search-map { position: sticky; top: 176px; height: calc(100vh - 203px); margin-top: 40px; }
+  }
+  @media (min-width: 1128px) {
+    .search-split { grid-template-columns: minmax(0, 47.5fr) minmax(0, 48.93fr); column-gap: 48px; }
+    .search-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1440px) {
+    .search-map { top: 192px; height: calc(100vh - 219px); }
+    .search-sheet { padding-inline: max(48px, calc((100% - 1824px) / 2)); }
+  }
+}

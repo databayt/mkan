@@ -18,6 +18,10 @@ import { coverBlurOf } from "@/lib/image-variants";
 
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 
+// Passed with every camera move the page makes itself (first fit, resize, following the carousel),
+// so only a person's own pan or zoom searches again. A resize fires moveend too.
+const OWN_MOVE = { own: true };
+
 // Port Sudan — fallback view when there are no geolocated listings.
 const FALLBACK_CENTER: [number, number] = [37.2164, 19.6175];
 
@@ -87,10 +91,8 @@ export default function SearchMapMobile({
   const activeIdRef = useRef<string | null>(null);
   activeIdRef.current = activeId;
 
-  // Guards mirroring the desktop map: fit once, never yank the user's viewport;
-  // swallow the moveend from our own programmatic fit so it can't echo a search.
+  // As on the desktop map: fit once, never yank the user's viewport.
   const didInitialFit = useRef(false);
-  const suppressNextMoveEnd = useRef(false);
   const onBoundsChangeRef = useRef(onBoundsChange);
   onBoundsChangeRef.current = onBoundsChange;
 
@@ -109,8 +111,7 @@ export default function SearchMapMobile({
     const map = mapRef.current;
     const l = placedRef.current.find((p) => String(p.id) === id);
     if (opts?.pan && map && l?.location) {
-      suppressNextMoveEnd.current = true;
-      map.easeTo({ center: [l.location.longitude, l.location.latitude], duration: 350 });
+      map.easeTo({ center: [l.location.longitude, l.location.latitude], duration: 350 }, OWN_MOVE);
     }
     if (opts?.scroll) {
       const el = carouselRef.current?.querySelector<HTMLElement>(`[data-card-id="${id}"]`);
@@ -131,6 +132,8 @@ export default function SearchMapMobile({
         : FALLBACK_CENTER,
       zoom: first ? 12 : 11,
       attributionControl: false,
+      // Our ResizeObserver below does it, marked as our own move.
+      trackResize: false,
       // Preview is a passive strip — let vertical swipes scroll the page (so the
       // homes list rises over it) and route taps to onExpand instead of panning.
       interactive: isFull,
@@ -138,15 +141,12 @@ export default function SearchMapMobile({
     map.addControl(new mapboxgl.AttributionControl({ compact: true }));
 
     map.on("load", () => {
-      map.resize();
+      map.resize(OWN_MOVE);
       setMapReady(true);
     });
 
-    map.on("moveend", () => {
-      if (suppressNextMoveEnd.current) {
-        suppressNextMoveEnd.current = false;
-        return;
-      }
+    map.on("moveend", (e) => {
+      if ("own" in e) return;
       const b = map.getBounds();
       if (!b) return;
       onBoundsChangeRef.current?.({
@@ -158,7 +158,7 @@ export default function SearchMapMobile({
     });
 
     mapRef.current = map;
-    const ro = new ResizeObserver(() => map.resize());
+    const ro = new ResizeObserver(() => map.resize(OWN_MOVE));
     ro.observe(mapContainerRef.current);
 
     return () => {
@@ -181,8 +181,7 @@ export default function SearchMapMobile({
 
     if (placed.length === 0) {
       if (!didInitialFit.current) {
-        suppressNextMoveEnd.current = true;
-        map.flyTo({ center: FALLBACK_CENTER, zoom: 11, duration: 0 });
+        map.flyTo({ center: FALLBACK_CENTER, zoom: 11, duration: 0 }, OWN_MOVE);
       }
       return;
     }
@@ -212,12 +211,11 @@ export default function SearchMapMobile({
 
     if (!didInitialFit.current) {
       didInitialFit.current = true;
-      suppressNextMoveEnd.current = true;
       if (placed.length === 1) {
         const only = placed[0]!;
-        map.flyTo({ center: [only.location!.longitude, only.location!.latitude], zoom: 13, duration: 0 });
+        map.flyTo({ center: [only.location!.longitude, only.location!.latitude], zoom: 13, duration: 0 }, OWN_MOVE);
       } else {
-        map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
+        map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 }, OWN_MOVE);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -312,7 +310,8 @@ export default function SearchMapMobile({
             onScroll={onCarouselScroll}
             className="no-scrollbar absolute inset-x-0 z-10 flex gap-3 overflow-x-auto px-4"
             style={{
-              bottom: 84,
+              // Above the List button, which sits on the phone's bottom bar.
+              bottom: "calc(139px + env(safe-area-inset-bottom))",
               scrollSnapType: "x mandatory",
               scrollPaddingInline: 16,
               WebkitOverflowScrolling: "touch",

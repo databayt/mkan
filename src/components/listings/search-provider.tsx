@@ -11,6 +11,7 @@ import React, {
 } from "react"
 import type { PropertyType, Amenity } from "@prisma/client"
 import type { Locale } from "@/components/internationalization/config"
+import { SEARCH_PAGE_SIZE } from "./search-page-size"
 import { searchListings } from "@/lib/actions/search-actions"
 import type { SearchFilters } from "@/lib/schemas/search-schema"
 import type { Listing } from "@/types/listing"
@@ -50,6 +51,9 @@ interface SearchContextValue {
   setSearchAsMove: (v: boolean) => void
   applyFilters: (f: FilterState) => void
   clearFilters: () => void
+  /** Zero-based page of results, SEARCH_PAGE_SIZE homes each. */
+  page: number
+  goToPage: (page: number) => void
   onBoundsChange: (b: MapBounds) => void
   /** Current map viewport (read from a ref) — used by the Filters preview count. */
   getBounds: () => MapBounds | null
@@ -117,6 +121,7 @@ export function SearchProvider({
   const [total, setTotal] = useState(initialTotal)
   const [filters, setFilters] = useState<FilterState>(EMPTY_FILTERS)
   const [loading, setLoading] = useState(false)
+  const [page, setPage] = useState(0)
   const [searchAsMove, setSearchAsMove] = useState(true)
 
   // The global `body { overflow-x: hidden }` turns the body into a scroll
@@ -147,7 +152,7 @@ export function SearchProvider({
   const reqIdRef = useRef(0)
 
   const run = useCallback(
-    async (next: FilterState, bounds: MapBounds | null) => {
+    async (next: FilterState, bounds: MapBounds | null, toPage = 0) => {
       const id = ++reqIdRef.current
       setLoading(true)
       // When the map drives the query, drop the spatial intent the user
@@ -168,13 +173,15 @@ export function SearchProvider({
         petsAllowed: next.petsAllowed || undefined,
         selfCheckIn: next.selfCheckIn || undefined,
         ...(bounds ?? {}),
-        take: 50,
+        take: SEARCH_PAGE_SIZE,
+        skip: toPage * SEARCH_PAGE_SIZE,
       }
       const res = await searchListings(query)
       if (id !== reqIdRef.current) return // superseded
       if (res.success) {
         setListings(res.data as Listing[])
         setTotal(res.total ?? res.data.length)
+        setPage(toPage)
       }
       setLoading(false)
     },
@@ -194,13 +201,18 @@ export function SearchProvider({
     void run(EMPTY_FILTERS, boundsRef.current)
   }, [run])
 
+  const goToPage = useCallback(
+    (p: number) => {
+      void run(filtersRef.current, boundsRef.current, p).then(() => window.scrollTo({ top: 0, behavior: "instant" }))
+    },
+    [run]
+  )
+
   const onBoundsChange = useCallback(
     (b: MapBounds) => {
-      const first = boundsRef.current === null
+      if (!searchAsMoveRef.current) return
       boundsRef.current = b
-      // Skip the very first emit (the map's initial fitBounds) — it would
-      // just re-fetch what the server already rendered.
-      if (!first && searchAsMoveRef.current) void run(filtersRef.current, b)
+      void run(filtersRef.current, b)
     },
     [run]
   )
@@ -218,6 +230,8 @@ export function SearchProvider({
       setSearchAsMove,
       applyFilters,
       clearFilters,
+      page,
+      goToPage,
       onBoundsChange,
       getBounds,
       baseFilters,
@@ -233,6 +247,8 @@ export function SearchProvider({
       searchAsMove,
       applyFilters,
       clearFilters,
+      page,
+      goToPage,
       onBoundsChange,
       getBounds,
       baseFilters,

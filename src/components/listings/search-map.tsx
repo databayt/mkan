@@ -9,6 +9,10 @@ import type { MapBounds } from "./search-provider";
 
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 
+// Passed with every camera move the page makes itself (first fit, resize, following the carousel),
+// so only a person's own pan or zoom searches again. A resize fires moveend too.
+const OWN_MOVE = { own: true };
+
 // Port Sudan — fallback view when there are no geolocated listings.
 const FALLBACK_CENTER: [number, number] = [37.2164, 19.6175];
 
@@ -37,8 +41,6 @@ interface SearchMapProps {
   /** Controlled "search as I move the map" toggle. */
   searchAsMove?: boolean;
   onSearchAsMoveChange?: (v: boolean) => void;
-  /** Pixel offset from the top of the viewport where the sticky map pins. */
-  stickyTop?: number;
 }
 
 export default function SearchMap({
@@ -47,7 +49,6 @@ export default function SearchMap({
   onBoundsChange,
   searchAsMove = true,
   onSearchAsMoveChange,
-  stickyTop = 64,
 }: SearchMapProps) {
   const dict = useDictionary();
   const mapContainerRef = useRef<HTMLDivElement>(null);
@@ -55,12 +56,9 @@ export default function SearchMap({
   const markerRefs = useRef<mapboxgl.Marker[]>([]);
   const [mapReady, setMapReady] = useState(false);
 
-  // Loop guards: `didInitialFit` makes auto-fit happen exactly once (so a
-  // user's panned viewport is never yanked back when new results arrive);
-  // `suppressNextMoveEnd` swallows the moveend from our own programmatic
-  // fit so it can't echo back as a search.
+  // Auto-fit happens exactly once, so a user's panned viewport is never yanked
+  // back when new results arrive.
   const didInitialFit = useRef(false);
-  const suppressNextMoveEnd = useRef(false);
   // Keep the latest onBoundsChange reachable from the once-bound listener.
   const onBoundsChangeRef = useRef(onBoundsChange);
   onBoundsChangeRef.current = onBoundsChange;
@@ -78,22 +76,18 @@ export default function SearchMap({
       center: first ? [first.lng, first.lat] : FALLBACK_CENTER,
       zoom: first ? 12 : 11,
       attributionControl: false,
+      // Our ResizeObserver below does it, marked as our own move.
+      trackResize: false,
     });
     map.addControl(new mapboxgl.AttributionControl({ compact: true }));
 
     map.on("load", () => {
-      map.resize();
+      map.resize(OWN_MOVE);
       setMapReady(true);
     });
 
-    // Emit bounds only after a real user gesture. `e.originalEvent` is set for
-    // drag / scroll-zoom but undefined for our flyTo/fitBounds; the suppress
-    // flag covers button-driven and programmatic moves too.
-    map.on("moveend", () => {
-      if (suppressNextMoveEnd.current) {
-        suppressNextMoveEnd.current = false;
-        return;
-      }
+    map.on("moveend", (e) => {
+      if ("own" in e) return;
       const b = map.getBounds();
       if (!b) return;
       onBoundsChangeRef.current?.({
@@ -106,7 +100,7 @@ export default function SearchMap({
 
     mapRef.current = map;
 
-    const resizeObserver = new ResizeObserver(() => map.resize());
+    const resizeObserver = new ResizeObserver(() => map.resize(OWN_MOVE));
     resizeObserver.observe(mapContainerRef.current);
 
     return () => {
@@ -129,8 +123,7 @@ export default function SearchMap({
 
     if (markers.length === 0) {
       if (!didInitialFit.current) {
-        suppressNextMoveEnd.current = true;
-        map.flyTo({ center: FALLBACK_CENTER, zoom: 11, duration: 0 });
+        map.flyTo({ center: FALLBACK_CENTER, zoom: 11, duration: 0 }, OWN_MOVE);
       }
       return;
     }
@@ -156,12 +149,11 @@ export default function SearchMap({
 
     if (!didInitialFit.current) {
       didInitialFit.current = true;
-      suppressNextMoveEnd.current = true;
       if (markers.length === 1) {
         const only = markers[0]!;
-        map.flyTo({ center: [only.lng, only.lat], zoom: 13, duration: 0 });
+        map.flyTo({ center: [only.lng, only.lat], zoom: 13, duration: 0 }, OWN_MOVE);
       } else {
-        map.fitBounds(bounds, { padding: 56, maxZoom: 14, duration: 0 });
+        map.fitBounds(bounds, { padding: 56, maxZoom: 14, duration: 0 }, OWN_MOVE);
       }
     }
   }, [markers, mapReady]);
@@ -178,10 +170,9 @@ export default function SearchMap({
   return (
     <div className="h-full w-full">
       <div
-        className="sticky w-full bg-background"
-        style={{ top: stickyTop, height: `calc(100vh - ${stickyTop}px)` }}
+        className="search-map w-full"
       >
-        <div className="relative h-full w-full rounded-2xl overflow-hidden">
+        <div className="relative h-full w-full overflow-hidden rounded-[20px]">
           {/* Real Mapbox map. Explicit h/w — Mapbox forces position:relative. */}
           <div ref={mapContainerRef} className="h-full w-full" />
 

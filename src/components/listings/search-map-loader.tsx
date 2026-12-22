@@ -12,8 +12,7 @@ const SearchMapClient = dynamic(() => import("./search-map"), {
   loading: () => (
     <div className="h-full w-full">
       <div
-        className="sticky w-full bg-background"
-        style={{ top: 128, height: "calc(100vh - 128px)" }}
+        className="search-map w-full"
       >
         <div className="h-full w-full bg-gray-200 rounded-2xl animate-pulse" />
       </div>

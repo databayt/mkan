@@ -104,6 +104,11 @@ export function SearchCard({
     onFavoriteToggle?.(id, !liked)
   }
 
+  // The results page draws the card on its own measured grid (styles/search.css).
+  const results = imageVariant === "search"
+  const subStyle = { fontSize: 15, lineHeight: "19px", color: results ? "#6c6c6c" : GRAY }
+  const subClass = results ? "search-card-sub truncate" : "truncate"
+
   // Price line: trip total when dates are set, otherwise per-night.
   // Monthly homes never show a trip total or "night": rent per month, or a dash.
   const monthly = per === "month"
@@ -128,7 +133,7 @@ export function SearchCard({
       : null
 
   return (
-    <div className="group cursor-pointer" onClick={() => onCardClick?.(linkId ?? id)}>
+    <div className={`group cursor-pointer ${results ? "search-card" : ""}`} onClick={() => onCardClick?.(linkId ?? id)}>
       {/* Image — 4:3, swipeable strip with the exact Airbnb dots. */}
       <ImageCarousel
         images={images}
@@ -171,7 +176,7 @@ export function SearchCard({
       </ImageCarousel>
 
       {/* Text block. Top margin pulls row 1 tight to the image (Airbnb: -3px). */}
-      <div className="mt-2">
+      <div className={results ? "search-card-text" : "mt-2"}>
         {/* Row 1 — title + rating */}
         <div className="flex items-start justify-between gap-2">
           <h3
@@ -207,27 +212,27 @@ export function SearchCard({
 
         {/* Row 2 — subtitle */}
         {subtitle && (
-          <p className="truncate" style={{ fontSize: 15, lineHeight: "19px", color: GRAY }}>
+          <p className={subClass} style={subStyle}>
             {subtitle}
           </p>
         )}
 
         {/* Row 3 — specs */}
         {specs && (
-          <p className="truncate" style={{ fontSize: 15, lineHeight: "19px", color: GRAY }}>
+          <p className={subClass} style={subStyle}>
             {specs}
           </p>
         )}
 
         {/* Row 4 — dates (only when a date range is active) */}
         {dates && (
-          <p className="truncate" style={{ fontSize: 15, lineHeight: "19px", color: GRAY }}>
+          <p className={subClass} style={subStyle}>
             {dates}
           </p>
         )}
 
         {/* Row 5 — price (optional struck-through original, then the discounted/underlined price) */}
-        <p className="mt-1" style={{ fontSize: 15, lineHeight: "19px", color: DARK }}>
+        <p className={results ? "search-card-price" : "mt-1"} style={{ fontSize: 15, lineHeight: "19px", color: DARK }}>
           {originalNumber && (
             <>
               <span style={{ color: GRAY, textDecorationLine: "line-through" }}>

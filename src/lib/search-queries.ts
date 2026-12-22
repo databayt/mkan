@@ -742,7 +742,8 @@ const cachedListingSearch = unstable_cache(
     return db.listing.findMany({
       where,
       select: SEARCH_LISTING_SELECT,
-      orderBy: { postedDate: "desc" },
+      // The id breaks ties, so a page never repeats or skips a home.
+      orderBy: [{ postedDate: "desc" }, { id: "desc" }],
       take,
       skip,
     });

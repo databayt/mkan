@@ -2,30 +2,18 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
-import { usePathname } from 'next/navigation';
-import { Menu } from 'lucide-react';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
 import { useLocale } from '@/components/internationalization/use-locale';
 import { useDictionary } from '@/components/internationalization/use-dictionary';
-import SmallSearch from '@/components/template/search/small-search';
+import ListingsHeader from '@/components/listings/listings-header';
+import { FilterChips, SearchFilterBar } from '@/components/listings/search-filter-bar';
 import { SearchFilters } from '@/components/listings/search-filters';
+import { useSearch } from '@/components/listings/search-provider';
 import VerticalSearch from '@/components/template/search/vertical-search';
-import BigSearch from '@/components/template/search/big-search';
-import { type SearchSegment } from '@/hooks/useSearchHeaderStore';
+import { formatNumber } from '@/lib/i18n/formatters';
+import type { Country } from '@/lib/country';
 
-const BAR_H = 64;
-const CTA_ID = "search-page-cta";
-const SPRING = {
-  type: "spring" as const,
-  stiffness: 280,
-  damping: 34,
-  mass: 1,
-} as const;
-// Crossfade tweens for the pill ⇄ big-bar swap — same values as the /listings
-// header so the two expansions feel identical.
-const FADE_IN = { duration: 0.22, ease: [0.32, 0.72, 0, 1] as const };
-const FADE_OUT = { duration: 0.14, ease: [0.32, 0.72, 0, 1] as const };
+const BAR_H = 82;
 // Mobile sheet choreography — gentle spring on the way down, feather-landing
 // ease curve on the way up, with the panel dissolving into the header bar as
 // it lands so the unmount never pops. Mirrored in search-filters.tsx so the
@@ -38,39 +26,35 @@ const SHEET_OPEN = {
 } as const;
 const SHEET_CLOSE = { duration: 0.38, ease: [0.32, 0.72, 0, 1] as const };
 
-const SearchHeader = () => {
-  const pathname = usePathname();
+interface SearchHeaderProps {
+  /** The search on screen; an empty part falls back to "Anywhere", "Any week", "Add guests". */
+  values: { location?: string; dates?: string; guests?: string };
+  country: Country;
+}
+
+/** From 768px the site header with the filter row under it; on a phone Airbnb's own results bar. */
+const SearchHeader = ({ values, country }: SearchHeaderProps) => {
   const { locale } = useLocale();
   const dict = useDictionary();
-  const isAr = locale === 'ar';
+  const { total } = useSearch();
+  const sp = dict.rental?.searchPage as Record<string, string> | undefined;
 
   const [isOpen, setIsOpen] = useState(false);
   const [sheetH, setSheetH] = useState(0);
-  // Desktop (md+) expansion — the /listings-style BigSearch bar in a second
-  // header row, deep-linked to the facet the user clicked. Mobile keeps the
-  // sheet; the md guard in handleExpand means the two never coexist.
-  const [deskOpen, setDeskOpen] = useState(false);
-  const [deskSegment, setDeskSegment] = useState<SearchSegment | null>(null);
+  const [scrolled, setScrolled] = useState(false);
 
   const openSheet = useCallback(() => {
     setSheetH(Math.round(window.innerHeight * 0.92));
     setIsOpen(true);
   }, []);
-
   const closeSheet = useCallback(() => setIsOpen(false), []);
-  const collapseDesk = useCallback(() => setDeskOpen(false), []);
 
-  const handleExpand = useCallback(
-    (segment?: SearchSegment) => {
-      if (window.innerWidth < 768) {
-        openSheet();
-        return;
-      }
-      setDeskSegment(segment ?? "location");
-      setDeskOpen(true);
-    },
-    [openSheet]
-  );
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 80);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -85,168 +69,42 @@ const SearchHeader = () => {
     };
   }, [isOpen]);
 
-  // Desktop expansion: lock body scroll while the scrim is up, reserving the
-  // scrollbar gutter so the centered container doesn't shift, and close on
-  // Escape — same behavior as the /listings header overlay.
-  useEffect(() => {
-    if (!deskOpen) return;
-    const scrollbarWidth =
-      window.innerWidth - document.documentElement.clientWidth;
-    document.body.style.overflow = "hidden";
-    if (scrollbarWidth > 0) {
-      document.body.style.paddingInlineEnd = `${scrollbarWidth}px`;
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDeskOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.body.style.overflow = "";
-      document.body.style.paddingInlineEnd = "";
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [deskOpen]);
-
-  const navigationItems = [
-    { name: 'Homes', href: '#' },
-    { name: 'Experiences', href: '#' },
-    { name: 'Services', href: '#' },
-  ];
-
-  const isActiveRoute = (href: string) => {
-    return pathname === href;
-  };
-
   return (
     <LayoutGroup>
-      {/* Desktop scrim — sits under the header (z-40 < z-50); click collapses
-          the BigSearch row. md+ only: the mobile sheet brings its own scrim. */}
-      <AnimatePresence>
-        {deskOpen && (
-          <motion.div
-            className="fixed inset-0 bg-black/40 z-40 hidden md:block"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
-            onClick={collapseDesk}
-            aria-hidden="true"
-          />
-        )}
-      </AnimatePresence>
+      <div className="sticky top-0 z-50 hidden md:block">
+        <ListingsHeader search={{ values, row: <SearchFilterBar country={country} /> }} />
+      </div>
 
-      <header
-        className={`bg-white sticky top-0 z-50 transition-shadow duration-300 ${
-          deskOpen ? "shadow-xl" : "md:border-b"
-        }`}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-22">
-          <div className="relative flex items-center justify-between h-16">
-            {/* Left side - Logo (hidden on mobile so the search pill gets the full
-                width, matching airbnb.com's mobile search bar) */}
-            <div className="hidden sm:flex items-center">
-              <Link href="/" className="cursor-pointer hover:text-gray-700" scroll={false}>
-                <div className="flex items-center gap-2">
-                  <Image
-                    src="/logo.svg"
-                    alt={dict?.navigation?.logoAlt ?? "Mkan Logo"}
-                    width={20}
-                    height={20}
-                    className="w-5 h-5"
-                  />
-                  <div className="text-xl font-bold text-gray-900">
-                    {/* i18n-exempt — brand wordmark */}
-                    Mk<span className="font-light hover:text-gray-700 text-gray-600">an</span>
-                  </div>
-                </div>
-              </Link>
-            </div>
-
-            {/* Center - Small Search & Filters. While the desktop BigSearch
-                row is open the pill BLOOMS out (scales past 1 and lifts as it
-                fades — opening *into* the bar below, mirroring /listings);
-                kept mounted so quick open/close never remounts it. */}
-            <motion.div
-              className="flex items-center justify-center flex-1 sm:mx-8 gap-0.5 sm:gap-2 min-w-0"
-              initial={false}
-              animate={{
-                opacity: deskOpen ? 0 : 1,
-                scale: deskOpen ? 1.06 : 1,
-                y: deskOpen ? -4 : 0,
-              }}
-              transition={{
-                y: SPRING,
-                scale: SPRING,
-                opacity: deskOpen ? FADE_OUT : { ...FADE_IN, delay: 0.05 },
-              }}
-              style={{
-                pointerEvents: deskOpen ? "none" : "auto",
-                willChange: "transform, opacity",
-              }}
-              aria-hidden={deskOpen}
-            >
-              <SmallSearch onExpand={handleExpand} ctaLayoutId={CTA_ID} compact />
-              <SearchFilters />
-            </motion.div>
-
-            {/* Right side - User Controls (hidden on mobile — see logo note) */}
-            <div className="hidden sm:flex items-center space-x-3">
-              <div className="w-8 h-8 bg-gray-900 rounded-full flex items-center justify-center">
-                <span className="text-white font-medium text-sm">A</span>
-              </div>
-              
-              <button className="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center hover:bg-gray-300 transition-colors">
-                <Menu size={16} className="text-gray-600" />
-              </button>
-            </div>
+      {/* The box keeps the full height, so the page never jumps when the chips fold away. */}
+      <div className="search-bar-box md:hidden">
+        <header className="search-bar" data-scrolled={scrolled || undefined}>
+          <div className="search-bar-top">
+            <Link href={`/${locale}`} aria-label={sp?.back ?? "Back"} className="grid size-10 shrink-0 place-items-center rounded-full text-[#222222]">
+              <svg viewBox="0 0 32 32" width={16} height={16} fill="none" stroke="currentColor" strokeWidth={3} aria-hidden className="rtl:rotate-180">
+                <path d="M4 16h26M15 28 3.7 16.7a1 1 0 0 1 0-1.4L15 4" />
+              </svg>
+            </Link>
+            <button type="button" onClick={openSheet} className="search-bar-pill" aria-label={dict?.search?.openSearch ?? "Open search"}>
+              <span className="max-w-full truncate">{values.location ?? dict?.search?.anywhere ?? "Anywhere"}</span>
+              <span className="max-w-full truncate" style={{ fontSize: 12, color: "#6c6c6c" }}>
+                {values.dates ?? dict?.search?.anyWeek ?? "Any week"} · {values.guests ?? dict?.search?.addGuests ?? "Add guests"}
+              </span>
+            </button>
+            <SearchFilters />
           </div>
-        </div>
-
-        {/* Second row — the /listings-style BigSearch bar (md+ only; mobile
-            uses the sheet below). Height springs auto↔0 so the page content
-            doesn't jump; overflow stays visible while open so the deep-linked
-            dropdown (anchored top-full inside BigSearch) renders in lockstep
-            with the expansion — the scrim already covers the page. */}
-        <motion.div
-          className="hidden md:block"
-          initial={false}
-          animate={{ height: deskOpen ? "auto" : 0 }}
-          transition={{ height: SPRING }}
-          style={{
-            overflow: deskOpen ? "visible" : "hidden",
-            willChange: "height",
-          }}
-          aria-hidden={!deskOpen}
-        >
-          {/* Inner layer carries the visual morph: on collapse the bar scales
-              down and lifts (transform-origin top center) while fading, so it
-              reads as being drawn up into the pill above. */}
-          <motion.div
-            initial={false}
-            animate={{
-              opacity: deskOpen ? 1 : 0,
-              scale: deskOpen ? 1 : 0.96,
-              y: deskOpen ? 0 : -12,
-            }}
-            transition={{
-              scale: SPRING,
-              y: SPRING,
-              opacity: deskOpen ? { ...FADE_IN, delay: 0.04 } : FADE_OUT,
-            }}
-            style={{
-              transformOrigin: "top center",
-              willChange: "transform, opacity",
-            }}
-            className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-22 pt-2 pb-6"
-          >
-            <BigSearch
-              onClose={collapseDesk}
-              isActive={deskOpen}
-              openTo={deskSegment}
-            />
-          </motion.div>
-        </motion.div>
-      </header>
+          <div className="search-bar-row">
+            {scrolled ? (
+              <div className="search-bar-note">
+                {formatNumber(total, locale)} {total === 1 ? sp?.home ?? "home" : sp?.homes ?? "homes"}
+              </div>
+            ) : (
+              <div className="search-chips no-scrollbar">
+                <FilterChips country={country} />
+              </div>
+            )}
+          </div>
+        </header>
+      </div>
 
       {/* ── Sheet — the command expands top-down into one continuous panel ── */}
       <AnimatePresence>
@@ -292,10 +150,7 @@ const SearchHeader = () => {
               aria-modal="true"
             >
               {/* Mobile home-page search flow, opened straight on the Where step.
-                  Its floating Search button is the shared-layout twin of the
-                  collapsed pill's red circle (CTA_ID). Content fades in a beat
-                  behind the expanding panel (opacity only — a transform here
-                  would skew the CTA's shared-layout morph path). */}
+                  Content fades in a beat behind the expanding panel. */}
               <motion.div
                 className="h-full"
                 initial={{ opacity: 0 }}
@@ -306,7 +161,6 @@ const SearchHeader = () => {
                   variant="sheet"
                   initialField="location"
                   onSearch={closeSheet}
-                  ctaLayoutId={CTA_ID}
                 />
               </motion.div>
 
@@ -316,7 +170,7 @@ const SearchHeader = () => {
               <button
                 type="button"
                 onClick={closeSheet}
-                aria-label={isAr ? "إغلاق" : "Close"}
+                aria-label={dict?.common?.a11y?.close ?? "Close"}
                 className="absolute bottom-0 left-1/2 z-40 flex h-12 w-20 -translate-x-1/2 items-end justify-center pb-3"
               >
                 <span className="h-1 w-9 rounded-full bg-gray-300" />

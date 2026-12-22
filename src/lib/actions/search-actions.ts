@@ -20,9 +20,7 @@ import { getDictionary } from "@/components/internationalization/dictionaries";
 import { i18n, type Locale } from "@/components/internationalization/config";
 import { cleanSearch } from "@/components/site/home/last-search";
 import { toCard, type HomeCardData } from "@/lib/home-rows";
-import { KIGALI_ZONE_BY_SLUG, zoneLabel, zoneNamed } from "@/lib/geo/kigali-zones";
-import { getPortSudanZone, matchPortSudanZoneByText } from "@/lib/geo/portsudan-zones";
-import type { Country } from "@/lib/country";
+import { placeLabel } from "@/lib/geo/place-label";
 import type { Listing } from "@/types/listing";
 import {
   getHomeListingsFor,
@@ -65,16 +63,6 @@ export async function searchListings(
   lang?: Lang
 ): Promise<SearchResult<Prisma.ListingGetPayload<{ select: typeof SEARCH_LISTING_SELECT }>[]>> {
   return searchListingsFor(await requestCountry(), filters, lang);
-}
-
-/** The searched place in the visitor's language: a Kigali zone or a Port Sudan zone by name, else the text as typed. */
-function placeLabel(text: string, country: Country, lang: Locale): string {
-  if (country === "RW") {
-    const zone = KIGALI_ZONE_BY_SLUG.get(text.toLowerCase().trim()) ?? zoneNamed(text);
-    return zoneLabel(zone?.slug, lang) ?? text;
-  }
-  const zone = getPortSudanZone(text) ?? matchPortSudanZoneByText(text);
-  return zone ? (lang === "ar" ? zone.nameAr : zone.nameEn) : text;
 }
 
 /** The most cards "Continue your search" shows. */

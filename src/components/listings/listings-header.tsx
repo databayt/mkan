@@ -160,11 +160,17 @@ interface ListingsHeaderProps {
    * down to the pill as the user scrolls.
    */
   disableScrollExpand?: boolean;
+  /**
+   * The results page: the compact pill on the wide grid, filled with the search on
+   * screen, and a row (the filters) under the bar that folds away while the big search is open.
+   */
+  search?: { values: { location?: string; dates?: string; guests?: string }; row: React.ReactNode };
 }
 
-const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) => {
-  // Home and /listings share the wide bar; detail pages keep the contained one.
-  const wide = !disableScrollExpand;
+const ListingsHeader = ({ disableScrollExpand: compactOnly = false, search }: ListingsHeaderProps) => {
+  const disableScrollExpand = compactOnly || !!search;
+  // Home, /listings and /search share the wide bar; detail pages keep the contained one.
+  const wide = !disableScrollExpand || !!search;
   const { data: session, status } = useSession();
   const { locale } = useLocale();
   const dict = useDictionary();
@@ -353,7 +359,7 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
       </AnimatePresence>
 
       {/* The box keeps the bar's full height, so the page never jumps while the bar shrinks. */}
-      <div className={wide ? "hdr-box" : "hdr-box hdr-box-compact"}>
+      <div className={search ? "hdr-box hdr-box-search" : wide ? "hdr-box" : "hdr-box hdr-box-compact"}>
       <motion.header
         className={`hdr bg-white ${isOverlayActive ? "shadow-xl" : ""}`}
         data-moving={moving || undefined}
@@ -605,6 +611,7 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
         </div>
 
         <div className="hdr-spacer" />
+        {search && <div className="hdr-row" inert={isExpanded}>{search.row}</div>}
         <div aria-hidden className="hdr-shell">
           <span className="hdr-shell-cta">
             <Search className="size-4" strokeWidth={2.5} />
@@ -616,7 +623,7 @@ const ListingsHeader = ({ disableScrollExpand = false }: ListingsHeaderProps) =>
           </div>
         </div>
         <div ref={smallRef} className="hdr-small" inert={isExpanded}>
-          <SmallSearch onExpand={handleSmallSearchClick} withIcon={wide} />
+          <SmallSearch onExpand={handleSmallSearchClick} withIcon={wide} searchValues={search?.values} dated={!!search} />
         </div>
       </motion.header>
       </div>

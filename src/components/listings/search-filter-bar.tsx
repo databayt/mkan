@@ -1,82 +1,81 @@
 "use client"
 
-import React from "react"
-import type { Amenity } from "@prisma/client"
+import type { Amenity, PropertyType } from "@prisma/client"
 import { SearchFilters } from "./search-filters"
-import { useSearch } from "./search-provider"
+import { useSearch, type FilterState } from "./search-provider"
 import { useDictionary } from "@/components/internationalization/dictionary-context"
+import { useLocale } from "@/components/internationalization/use-locale"
+import { formatNumber } from "@/lib/i18n/formatters"
+import type { Country } from "@/lib/country"
 
-// Airbnb's search results page carries a sticky filter/category bar between the
-// nav and the results: a "Filters" button, a divider, then a horizontally
-// scrollable row of amenity quick-pills. Each pill toggles a real amenity
-// filter through the SearchProvider (so the results + map update live).
-const QUICK_AMENITIES: Amenity[] = [
-  "WiFi",
-  "AirConditioning",
-  "Parking",
-  "Pool",
-  "Gym",
-  "PetsAllowed",
-  "WasherDryer",
-]
+type Chip = { type: PropertyType; label: string } | { beds: number } | { amenity: Amenity }
 
-export function SearchFilterBar() {
+// Only what enough homes are tagged with, counted on 2026-12-22, so a tap never empties the page.
+// Rwanda (1,123 homes): type and bedrooms are known for 97%, parking is stated on 189; Wifi is on 18.
+const CHIPS: Record<Country, Chip[]> = {
+  RW: [
+    { type: "Apartment", label: "apartments" },
+    { type: "Villa", label: "villas" },
+    { type: "Rooms", label: "rooms" },
+    { beds: 1 },
+    { beds: 2 },
+    { beds: 3 },
+    { beds: 4 },
+    { amenity: "Parking" },
+  ],
+  SD: [{ amenity: "WiFi" }, { amenity: "AirConditioning" }, { amenity: "Kitchen" }, { amenity: "TV" }, { beds: 2 }, { beds: 3 }],
+}
+
+function isOn(c: Chip, f: FilterState): boolean {
+  if ("type" in c) return f.propertyTypes.includes(c.type)
+  if ("beds" in c) return f.beds === c.beds
+  return f.amenities.includes(c.amenity)
+}
+
+const flip = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x])
+
+/** The quick filters. Each is one of the Filters dialog's own values, so the two always agree. */
+export function FilterChips({ country }: { country: Country }) {
   const { filters, applyFilters } = useSearch()
+  const { locale } = useLocale()
   const dict = useDictionary()
-  const amenityLabels = (dict.rental?.property?.amenities ?? {}) as Record<string, string>
+  const sp = dict.rental?.searchPage as Record<string, string> | undefined
+  const amenities = (dict.rental?.property?.amenities ?? {}) as Record<string, string>
 
-  const toggle = (a: Amenity) => {
-    const active = filters.amenities.includes(a)
+  const labelOf = (c: Chip) =>
+    "type" in c
+      ? sp?.[c.label] ?? c.type
+      : "beds" in c
+        ? (sp?.bedroomsPlus ?? "{count}+").replace("{count}", formatNumber(c.beds, locale))
+        : amenities[c.amenity] ?? c.amenity
+
+  const tap = (c: Chip) =>
     applyFilters({
       ...filters,
-      amenities: active
-        ? filters.amenities.filter((x) => x !== a)
-        : [...filters.amenities, a],
+      ...("type" in c
+        ? { propertyTypes: flip(filters.propertyTypes, c.type) }
+        : "beds" in c
+          ? { beds: filters.beds === c.beds ? undefined : c.beds }
+          : { amenities: flip(filters.amenities, c.amenity) }),
     })
-  }
 
+  return CHIPS[country].map((c) => {
+    const on = isOn(c, filters)
+    return (
+      <button key={JSON.stringify(c)} type="button" aria-pressed={on} onClick={() => tap(c)} className="search-chip" data-on={on || undefined}>
+        {labelOf(c)}
+      </button>
+    )
+  })
+}
+
+/** Under the bar from 768px: the Filters button, a line, the quick filters; scrolls sideways when they do not fit. */
+export function SearchFilterBar({ country }: { country: Country }) {
   return (
-    // Sticky directly under the header. The desktop header is 72px tall at its
-    // collapsed state (96px on xl), so the filter bar pins just below it and
-    // never hides under the header's collapse/expand.
-    <div
-      className="sticky top-[72px] z-40 bg-background md:top-16 xl:top-24"
-      style={{ borderBottom: "1px solid #ebebeb" }}
-    >
-      <div
-        className="mx-auto flex items-center justify-center gap-3 px-6"
-        style={{ height: 64 }}
-      >
-        {/* Filters dialog trigger (the existing Filters modal lives here now). */}
-        <SearchFilters />
-
-        {/* Divider between Filters and the quick-pills. */}
-        <div className="h-6 w-px shrink-0" style={{ backgroundColor: "#dddddd" }} />
-
-        {/* Amenity quick-pills — horizontally scrollable, scrollbar hidden. */}
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto">
-          {QUICK_AMENITIES.map((a) => {
-            const active = filters.amenities.includes(a)
-            return (
-              <button
-                key={a}
-                type="button"
-                onClick={() => toggle(a)}
-                className="shrink-0 whitespace-nowrap rounded-full border px-4 text-sm transition-colors"
-                style={{
-                  height: 40,
-                  borderColor: active ? "#222222" : "#dddddd",
-                  backgroundColor: active ? "rgba(34,34,34,0.04)" : "#ffffff",
-                  color: "#222222",
-                  fontWeight: active ? 600 : 400,
-                }}
-              >
-                {amenityLabels[a] ?? a}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+    <div className="search-chips no-scrollbar">
+      <SearchFilters />
+      <span className="search-chips-line" aria-hidden />
+      <FilterChips country={country} />
     </div>
   )
 }

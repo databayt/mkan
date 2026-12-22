@@ -30,6 +30,8 @@ interface SmallSearchProps {
   compact?: boolean;
   /** The home and /listings header: the active tab's icon leads the pill, as on airbnb.com. */
   withIcon?: boolean;
+  /** The results page asks for a week, as on airbnb.com; the home page for any time. */
+  dated?: boolean;
 }
 
 type Seg = "where" | "when" | "who";
@@ -40,6 +42,7 @@ export default function SmallSearch({
   ctaLayoutId,
   compact = false,
   withIcon = false,
+  dated = false,
 }: SmallSearchProps) {
   const activeTab = useActiveTab();
   const dict = useDictionary();
@@ -87,7 +90,7 @@ export default function SmallSearch({
           expand("location");
         }}
       >
-        <span className="block whitespace-nowrap text-[14px] leading-[18px] font-[500] text-[#222222]">
+        <span className="block truncate text-[14px] leading-[18px] font-[500] text-[#222222]" style={{ maxWidth: 220 }}>
           {searchValues?.location || (dict.search?.anywhere ?? "Anywhere")}
         </span>
       </button>
@@ -111,7 +114,7 @@ export default function SmallSearch({
         }}
       >
         <span className="block whitespace-nowrap text-[14px] leading-[18px] font-[500] text-[#222222]">
-          {searchValues?.dates || (withIcon ? dict.search?.anytime ?? "Anytime" : dict.search?.anyWeek ?? "Any week")}
+          {searchValues?.dates || (withIcon && !dated ? dict.search?.anytime ?? "Anytime" : dict.search?.anyWeek ?? "Any week")}
         </span>
       </button>
 

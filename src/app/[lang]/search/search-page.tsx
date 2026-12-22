@@ -2,14 +2,18 @@ import type { Locale } from "@/components/internationalization/config";
 import { Metadata } from "next";
 import SearchHeader from "@/components/listings/search-header"
 import { SearchProvider } from "@/components/listings/search-provider"
+import { SEARCH_PAGE_SIZE } from "@/components/listings/search-page-size"
 import { SearchResultsArea } from "@/components/listings/search-results-area"
 import HotelCreditDialog from "@/components/template/search/hotel-credit-dialog"
+import { HomeBottomNav } from "@/components/site/home/home-bottom-nav"
 import Footer from "@/components/site/footer"
 import { PHASE1 } from "@/config/phase-flags"
 import { createMetadata } from "@/lib/metadata";
 import { getDictionary } from "@/components/internationalization/dictionaries";
 import { searchListingsFor } from "@/lib/search-queries";
 import type { Country } from "@/lib/country";
+import { placeLabel } from "@/lib/geo/place-label";
+import { formatNumber } from "@/lib/i18n/formatters";
 import { type SearchFilters } from "@/lib/schemas/search-schema";
 import { parseCoords } from "@/lib/distance";
 import { Listing } from "@/types/listing"
@@ -79,7 +83,7 @@ async function getInitialListings(
     checkOut: searchParams?.checkOut,
     guests: toInt(searchParams?.guests, 16),
     ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
-    take: 24,
+    take: SEARCH_PAGE_SIZE,
     skip: 0,
   };
   const result = await searchListingsFor(country, filters, lang);
@@ -118,6 +122,16 @@ export async function SearchPageBody({
   );
 
   const coords = parseCoords(resolvedSearchParams?.lat, resolvedSearchParams?.lng);
+
+  // What the header's pill says: this search, or "Anywhere · Any week · Add guests".
+  const sp = (await getDictionary(lang)).rental?.searchPage as Record<string, string> | undefined;
+  const place = resolvedSearchParams?.location ? placeLabel(resolvedSearchParams.location, country, lang) : "";
+  const guests = toInt(resolvedSearchParams?.guests, 16);
+  const values = {
+    location: place ? (sp?.homesIn ?? "{place}").replace("{place}", place) : undefined,
+    dates: datesLabel,
+    guests: guests ? (guests === 1 ? sp?.guestOne : (sp?.guestCount ?? "{count}").replace("{count}", formatNumber(guests, lang))) : undefined,
+  };
 
   // Carried in baseFilters so the Filters dialog and "search as I move the map"
   // re-queries stay inside the Nearby radius instead of silently widening back
@@ -167,15 +181,14 @@ export async function SearchPageBody({
         nights={nights}
         datesLabel={datesLabel}
       >
-        {/* Header (sticky) — its SmallSearch is untouched; a Filters pill sits
-            beside it and opens the Filters dialog. */}
-        <SearchHeader />
+        <SearchHeader values={values} country={country} />
 
         {/* The listings column scrolls (window scroll); the map inside stays
             pinned. The footer below is full-width, like the reference. */}
-        <SearchResultsArea />
+        <SearchResultsArea country={country} />
 
         <Footer />
+        <HomeBottomNav />
 
         {/* Airbnb-style hotel-credit promo — auto-surfaces once per browser. */}
         {PHASE1.showHotelCreditDialog && <HotelCreditDialog />}
