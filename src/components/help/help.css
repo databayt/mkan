@@ -1,0 +1,94 @@
+/* The help centre on Airbnb's measurements (2026-12-22): a 1064px column, phone below 768px.
+   Plain classes, unlayered, so they win over typography.css. */
+.help { background: #ffffff; color: #222222; }
+.help-wrap { width: 100%; max-width: 1112px; margin-inline: auto; padding-inline: 24px; }
+
+.help-bar { display: flex; align-items: center; justify-content: space-between; height: 64px; padding-inline: 24px; }
+.help-brand { display: flex; align-items: center; gap: 8px; color: #222222; font-size: 17px; line-height: 20px; font-weight: 600; }
+.help-brand > span:first-child { display: flex; justify-content: center; width: 32px; }
+.help-controls { display: none; align-items: center; gap: 24px; }
+.help-menu { display: flex; align-items: center; gap: 11px; width: 72px; height: 40px; padding-inline: 8px 4px; border: 1px solid #ebebeb; border-radius: 40px; background: #ffffff; cursor: pointer; }
+
+.help-title { margin: 0; text-align: center; font-size: 32px; line-height: 36px; font-weight: 500; letter-spacing: normal; }
+.help-search { position: relative; margin: 20px auto 0; max-width: 400px; }
+.help-search input { width: 100%; height: 50px; padding-inline: 48px; text-align: center; border: 1px solid #dddddd; border-radius: 24px; background: #f7f7f7; font-size: 16px; line-height: 20px; font-weight: 500; color: #222222; }
+.help-search input::placeholder { color: #222222; }
+.help-search input::-webkit-search-cancel-button { cursor: pointer; }
+.help-search button { position: absolute; inset-inline-start: 16px; top: 13px; display: grid; place-items: center; width: 24px; height: 24px; color: #ff385c; cursor: pointer; }
+
+.help-tabs { display: flex; gap: 32px; margin-top: 91px; overflow-x: auto; border-bottom: 1px solid #dddddd; }
+.help-tabs button { flex: none; padding-bottom: 9px; border-bottom: 2px solid transparent; font-size: 14px; line-height: 18px; font-weight: 500; color: #6c6c6c; cursor: pointer; }
+.help-tabs button[aria-selected="true"] { border-bottom-color: #222222; color: #222222; }
+
+.help-band { margin-top: 40px; }
+.help-band-text { display: none; }
+.help-band a { display: block; height: 48px; border-radius: 8px; text-align: center; font-size: 16px; line-height: 48px; font-weight: 500; color: #ffffff; background-image: linear-gradient(to right, #d63a50, #c52a66); }
+[dir="rtl"] .help-band a { background-image: linear-gradient(to left, #d63a50, #c52a66); }
+
+.help-section { margin-top: 48px; }
+.help-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.help-h2 { margin: 0; font-size: 26px; line-height: 30px; font-weight: 500; letter-spacing: normal; }
+.help-h2-small { margin: 0; font-size: 22px; line-height: 26px; font-weight: 500; letter-spacing: normal; }
+
+/* Guides: chevron rows on phones, photo cards from 768px. */
+.help-browse { display: none; }
+.help-guides { margin-top: 32px; }
+.help-guide { display: flex; align-items: center; gap: 16px; min-height: 74px; box-shadow: 0 1px 0 #dddddd; font-size: 18px; line-height: 26px; color: #222222; }
+.help-guide-photo { display: none; }
+.help-guide-title { flex: 1; }
+.help-guide-last { box-shadow: none; }
+
+.help-articles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px 16px; margin-top: 32px; }
+.help-article { min-height: 149px; padding-block: 24px; border-bottom: 1px solid #dddddd; }
+.help-article a { display: inline-block; font-size: 18px; line-height: 24px; font-weight: 500; color: #222222; text-decoration: underline; }
+.help-article p { margin: 4px 0 0; font-size: 16px; line-height: 24px; color: #6c6c6c; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+.help-explore { margin-top: 80px; padding-bottom: 80px; }
+.help-explore-title { margin: 0; font-size: 22px; line-height: 26px; font-weight: 500; letter-spacing: normal; }
+.help-explore-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 48px 32px; margin-top: 24px; }
+.help-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
+.help-card { display: flex; min-height: 100px; overflow: hidden; border-radius: 12px; background: #222222; color: #ffffff; }
+.help-card-photo { position: relative; flex: none; width: 96px; }
+.help-card-body { padding: 20px 16px 16px 0; padding-inline: 0 16px; margin-inline-start: 16px; }
+.help-card-body strong { display: block; font-size: 16px; line-height: 20px; font-weight: 500; }
+.help-card-body span { display: block; font-size: 14px; line-height: 18px; }
+.help-contact { max-width: 300px; font-size: 16px; line-height: 20px; }
+.help-contact p { margin: 8px 0 0; font-size: 16px; line-height: 20px; }
+.help-contact-button { display: block; margin-top: 16px; height: 48px; border-radius: 12px; background: #f2f2f2; text-align: center; line-height: 48px; font-weight: 500; color: #222222; }
+.help-feedback { margin-top: 16px !important; }
+.help-feedback button { font-weight: 500; text-decoration: underline; cursor: pointer; }
+
+@media (min-width: 768px) {
+  .help-bar { height: 92px; padding-inline: 40px; }
+  .help-controls { display: flex; }
+  .help-title { margin-top: 0; font-size: 40px; line-height: 56px; }
+  .help-search input { height: 70px; padding-inline: 32px 72px; text-align: start; border-radius: 100px; }
+  .help-search input::placeholder { color: #222222; }
+  .help-search button { inset-inline: auto 8px; top: 11px; width: 48px; height: 48px; border-radius: 32px; color: #ffffff; background: #d63a50; }
+  .help-tabs { margin-top: 91px; }
+  .help-band { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 46px; min-height: 94px; padding: 16px; border: 1px solid #dddddd; border-radius: 12px; }
+  .help-band-text { display: block; }
+  .help-band-text h2 { margin: 0; font-size: 26px; line-height: 37px; font-weight: 500; letter-spacing: normal; }
+  .help-band-text p { margin: 0; font-size: 16px; line-height: 23px; }
+  .help-band a { flex: none; width: 400px; max-width: 50%; }
+  .help-browse { display: flex; align-items: center; gap: 4px; font-size: 14px; line-height: 18px; font-weight: 500; color: #222222; }
+  .help-guides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .help-guide { display: block; min-height: 0; box-shadow: none; font-weight: 500; font-size: 18px; line-height: 24px; }
+  .help-guide-photo { display: block; position: relative; aspect-ratio: 254 / 256; margin-bottom: 16px; overflow: hidden; border-radius: 12px; }
+  .help-guide-title { display: block; }
+  .help-guide svg, .help-guide-last { display: none; }
+  .help-articles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .help-explore { margin-top: 32px; }
+  .help-explore-title { font-size: 32px; line-height: 36px; }
+  .help-explore-grid { margin-top: 32px; }
+  .help-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .help-card { display: block; }
+  .help-card-photo { width: auto; aspect-ratio: 358 / 220; }
+  .help-card-body { margin: 0; padding: 16px 16px 17px; }
+}
+
+@media (min-width: 1128px) {
+  .help-bar { padding-inline: 80px; }
+  .help-articles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .help-explore-grid { grid-template-columns: 732px 300px; }
+}

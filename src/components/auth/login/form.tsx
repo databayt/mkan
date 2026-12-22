@@ -5,7 +5,6 @@ import { useForm } from "react-hook-form";
 import { useState, useTransition } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import { LoginSchema } from "../validation";
 import { login } from "./action";
 import { FormError } from "../error/form-error";
@@ -34,11 +33,8 @@ export const LoginForm = ({
     emailOrUsername: auth.emailOrUsername ?? "Email or username",
     password: auth.password ?? "Password",
     twoFactorCode: auth.twoFactorCode ?? "Two Factor Code",
-    forgotPrefix: auth.login?.forgotPrefix ?? "Did you ",
-    forgotPassword: auth.forgotPassword ?? "Forget your password",
-    noAccountPrefix: auth.login?.noAccountPrefix ?? "? or ",
-    noAccount: auth.dontHaveAccount ?? "Don't have an account",
-    noAccountSuffix: auth.login?.noAccountSuffix ?? "?",
+    forgotPassword: auth.forgotPassword ?? "Forgot password?",
+    noAccount: auth.dontHaveAccount ?? "Create an account",
     continue: auth.continueButton ?? "Continue",
     confirm: auth.confirm ?? "Confirm",
     or: auth.or ?? "or",
@@ -81,86 +77,59 @@ export const LoginForm = ({
   };
 
   return (
-    <div className="w-full max-w-[420px] mx-auto px-6 py-8 space-y-4">
-      {/* Welcome Text */}
-      <h3 className="text-[22px] font-medium leading-tight tracking-wide">
-        {t.welcome}
-      </h3>
+    <div>
+      <h1 className="auth-title">{t.welcome}</h1>
 
-      {/* Form Section */}
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="auth-form">
         {showTwoFactor ? (
-          <div className="border border-gray-300 rounded-lg overflow-hidden">
-            <div className="relative w-full">
-              <input
-                {...form.register("code")}
-                type="text"
-                disabled={isPending}
-                placeholder={t.twoFactorCode}
-                className="w-full px-3 py-3 text-base bg-transparent outline-none focus:border focus:border-black focus:rounded-lg focus:z-10 relative"
-              />
-            </div>
+          <div className="auth-fields">
+            <input
+              {...form.register("code")}
+              type="text"
+              disabled={isPending}
+              aria-label={t.twoFactorCode}
+              placeholder={t.twoFactorCode}
+              className="auth-field"
+            />
           </div>
         ) : (
-          <div className="border border-gray-300 rounded-lg overflow-hidden">
+          <div className="auth-fields">
             {/* Identifier (email or username) */}
-            <div className="relative w-full">
-              <input
-                {...form.register("identifier")}
-                type="text"
-                autoComplete="username"
-                disabled={isPending}
-                className="w-full px-3 py-2.5 text-base bg-transparent outline-none border-b border-gray-300 focus:border focus:border-black focus:rounded-lg focus:z-10 relative"
-                placeholder={t.emailOrUsername}
-              />
-            </div>
-
-            {/* Password Input */}
-            <div className="relative w-full group">
-              <input
-                {...form.register("password")}
-                type="password"
-                disabled={isPending}
-                className="w-full px-3 py-2.5 text-base bg-transparent outline-none focus:border focus:border-black focus:rounded-lg focus:z-10 relative"
-                placeholder={t.password}
-              />
-            </div>
+            <input
+              {...form.register("identifier")}
+              type="text"
+              autoComplete="username"
+              disabled={isPending}
+              aria-label={t.emailOrUsername}
+              className="auth-field"
+              placeholder={t.emailOrUsername}
+            />
+            <input
+              {...form.register("password")}
+              type="password"
+              autoComplete="current-password"
+              disabled={isPending}
+              aria-label={t.password}
+              className="auth-field"
+              placeholder={t.password}
+            />
           </div>
         )}
 
-        {/* Help Text */}
-        <p className="text-xs text-gray-500 leading-relaxed">
-          {t.forgotPrefix}
-          <Link href="/reset" className="underline cursor-pointer text-gray-500 hover:text-gray-900 transition-colors">
-            {t.forgotPassword}
-          </Link>
-          {t.noAccountPrefix}
-          <Link href="/join" className="underline cursor-pointer text-gray-500 hover:text-gray-900 transition-colors">
-            {t.noAccount}
-          </Link>
-          {t.noAccountSuffix}
-        </p>
+        <div className="auth-links">
+          <Link href="/reset">{t.forgotPassword}</Link>
+          <Link href="/join">{t.noAccount}</Link>
+        </div>
 
         <FormError message={error || urlError} />
         <FormSuccess message={success} />
 
-        {/* Continue Button */}
-        <Button
-          disabled={isPending}
-          type="submit"
-          className="w-full h-12 bg-[#FF385C] hover:bg-[#E31C5F] text-white font-medium text-base rounded-lg"
-        >
+        <button type="submit" disabled={isPending} className="auth-cta">
           {showTwoFactor ? t.confirm : t.continue}
-        </Button>
+        </button>
 
-        {/* Divider */}
-        <div className="flex items-center gap-4">
-          <div className="flex-1 border-t border-gray-300"></div>
-          <span className="text-sm text-gray-900 font-normal tracking-wider">{t.or}</span>
-          <div className="flex-1 border-t border-gray-300"></div>
-        </div>
+        <div className="auth-or">{t.or}</div>
 
-        {/* Social Login */}
         <Social callbackUrl={callbackUrl} />
       </form>
     </div>

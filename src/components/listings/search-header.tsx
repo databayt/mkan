@@ -85,9 +85,9 @@ const SearchHeader = ({ values, country }: SearchHeaderProps) => {
               </svg>
             </Link>
             <button type="button" onClick={openSheet} className="search-bar-pill" aria-label={dict?.search?.openSearch ?? "Open search"}>
-              <span className="max-w-full truncate">{values.location ?? dict?.search?.anywhere ?? "Anywhere"}</span>
+              <span className="max-w-full truncate">{values.location ?? dict?.search?.anywhere}</span>
               <span className="max-w-full truncate" style={{ fontSize: 12, color: "#6c6c6c" }}>
-                {values.dates ?? dict?.search?.anyWeek ?? "Any week"} · {values.guests ?? dict?.search?.addGuests ?? "Add guests"}
+                {values.dates ?? dict?.search?.anyWeek} · {values.guests ?? dict?.search?.addGuests}
               </span>
             </button>
             <SearchFilters />

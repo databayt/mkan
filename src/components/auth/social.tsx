@@ -16,23 +16,23 @@ export const Social = ({ callbackUrl }: { callbackUrl?: string }) => {
   }
 
   return (
-    <div className="space-y-4 w-full">
+    <div className="auth-social">
       <Button
         variant="outline"
-        className="w-full h-11 justify-start gap-3 text-base font-medium text-gray-900 border-gray-300 hover:border-gray-900 rounded-lg"
-        onClick={() => onClick("facebook")}
+        aria-label={t?.continueWithGoogle ?? "Continue with Google"}
+        title={t?.continueWithGoogle ?? "Continue with Google"}
+        onClick={() => onClick("google")}
       >
-        <FacebookIcon />
-        {t?.continueWithFacebook ?? "Continue with Facebook"}
+        <GoogleIcon />
       </Button>
 
       <Button
         variant="outline"
-        className="w-full h-11 justify-start gap-3 text-base font-medium text-gray-900 border-gray-300 hover:border-gray-900 rounded-lg"
-        onClick={() => onClick("google")}
+        aria-label={t?.continueWithFacebook ?? "Continue with Facebook"}
+        title={t?.continueWithFacebook ?? "Continue with Facebook"}
+        onClick={() => onClick("facebook")}
       >
-        <GoogleIcon />
-        {t?.continueWithGoogle ?? "Continue with Google"}
+        <FacebookIcon />
       </Button>
     </div>
   );

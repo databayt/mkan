@@ -1,16 +1,14 @@
 import { Skeleton } from "@/components/ui/skeleton";
 
-// (auth)/layout.tsx already centers children in a max-w-[27rem] column —
-// ghost just the auth card.
+// The frame (header, card, mark) is in the layout — ghost just what is inside the card.
 export default function AuthLoading() {
   return (
-    <div className="w-full space-y-4 py-10">
-      <Skeleton className="mx-auto h-8 w-40" />
-      <Skeleton className="mx-auto h-4 w-56" />
-      <Skeleton className="mt-6 h-12 w-full rounded-lg" />
-      <Skeleton className="h-12 w-full rounded-lg" />
-      <Skeleton className="h-11 w-full rounded-full" />
-      <Skeleton className="mx-auto h-4 w-48" />
+    <div>
+      <Skeleton className="mx-auto h-8 w-48" />
+      <div className="auth-form">
+        <Skeleton className="w-full rounded-xl" style={{ height: 120 }} />
+        <Skeleton className="h-12 w-full rounded-xl" />
+      </div>
     </div>
   );
 }

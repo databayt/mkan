@@ -280,7 +280,7 @@
     "resetPassword": "Réinitialiser le mot de passe",
     "createAccount": "Créer un compte",
     "alreadyHaveAccount": "Vous avez déjà un compte ?",
-    "dontHaveAccount": "Vous n’avez pas de compte ?",
+    "dontHaveAccount": "Créer un compte",
     "enterEmail": "Saisissez votre e-mail",
     "enterPassword": "Saisissez votre mot de passe",
     "welcomeBack": "Bon retour",
@@ -294,11 +294,6 @@
     "name": "Nom",
     "namePlaceholder": "Nom complet",
     "somethingWentWrong": "Une erreur s’est produite",
-    "login": {
-      "forgotPrefix": "Vous avez ",
-      "noAccountPrefix": " ? ou ",
-      "noAccountSuffix": " ?"
-    },
     "reset": {
       "heading": "Réinitialisez votre mot de passe"
     },
@@ -5083,50 +5078,80 @@
     }
   },
   "help": {
-    "common": {
-      "learnMore": "En savoir plus"
-    },
     "header": {
       "title": "Centre d'aide",
-      "logoAlt": "Logo Mkan",
-      "menu": "Menu"
+      "menu": "Menu",
+      "languages": "Langues et devise"
     },
     "heading": {
-      "greeting": "Bonjour About, comment pouvons-nous vous aider ?"
+      "greeting": "Bonjour, comment pouvons-nous vous aider ?",
+      "greetingName": "Bonjour {name}, comment pouvons-nous vous aider ?",
+      "search": "Rechercher"
     },
     "tabs": {
       "guest": "Voyageur",
-      "homeHost": "Hôte de logement",
-      "experienceHost": "Hôte d'expérience",
-      "serviceHost": "Hôte de service",
-      "travelAdmin": "Administrateur voyages"
+      "homeHost": "Hôte de logement"
+    },
+    "band": {
+      "title": "Nous sommes là pour vous",
+      "body": "Connectez-vous pour obtenir de l'aide sur vos voyages, vos annonces et votre compte.",
+      "button": "Connexion ou inscription"
+    },
+    "signedIn": {
+      "tripsTitle": "Vos voyages",
+      "tripsBody": "Vos voyages figurent sur votre page Voyages.",
+      "goToTrips": "Voir mes voyages",
+      "listingsTitle": "Vos annonces",
+      "listingsBody": "Modifiez les photos, le prix et les disponibilités depuis l'espace hôte.",
+      "goToListings": "Voir mes annonces"
     },
     "article": {
       "title": "Articles les plus consultés",
+      "noResults": "Aucun article ne correspond à votre recherche.",
       "items": {
-        "cancelReservation": {
-          "title": "Annuler la réservation d'un logement en tant que voyageur",
-          "description": "Vos plans ont changé et vous devez annuler votre réservation de logement. ..."
+        "findHome": {
+          "title": "Trouver un logement",
+          "description": "Utilisez les filtres pour choisir le lieu, les dates, les voyageurs et le prix."
         },
-        "changeDateTime": {
-          "title": "Modifier la date ou l'heure de la réservation d'un service ou d'une expérience",
-          "description": "Si vous avez réservé un service ou une expérience, mais que la date ou l'heure ne vous convient plus..."
+        "contactHost": {
+          "title": "Contacter un hôte",
+          "description": "Ouvrez une annonce pour voir ses photos et équipements, puis contactez l'hôte depuis cette page."
         },
-        "hostCancels": {
-          "title": "Si votre hôte annule la réservation de votre logement",
-          "description": "C'est rare, mais il arrive qu'un hôte doive annuler une réservation. Nous..."
+        "tellMkan": {
+          "title": "Décrivez le logement voulu",
+          "description": "Dites ce qu'il vous faut avec vos mots et Mkan propose des logements adaptés."
         },
-        "paymentMethodsAccepted": {
-          "title": "Modes de paiement acceptés",
-          "description": "Mkan accepte plusieurs modes de paiement. Toutefois, les options dispon..."
+        "yourTrips": {
+          "title": "Vos voyages",
+          "description": "Consultez vos voyages sur la page Voyages."
         },
-        "addRemovePayment": {
-          "title": "Ajouter ou supprimer un mode de paiement",
-          "description": "Si un mode de paiement enregistré sur votre compte est incorrect (ex. : une carte expi..."
+        "terms": {
+          "title": "Conditions d'utilisation",
+          "description": "Les règles qui s'appliquent quand vous utilisez Mkan."
         },
-        "whenYoullPay": {
-          "title": "Quand vous paierez votre réservation",
-          "description": "Vous voulez savoir quand vous serez débité pour une réservation ? Cela dépend du type..."
+        "accessibility": {
+          "title": "Accessibilité",
+          "description": "Notre engagement pour que Mkan soit utilisable par tous."
+        },
+        "howListed": {
+          "title": "Comment votre logement arrive sur Mkan",
+          "description": "Certains logements sont ajoutés par l'équipe Mkan, d'autres par leurs propriétaires."
+        },
+        "listHome": {
+          "title": "Proposer votre logement",
+          "description": "Créez une annonce : décrivez le lieu, ajoutez des photos et fixez le prix."
+        },
+        "editListing": {
+          "title": "Modifier votre annonce",
+          "description": "Changez photos, description, prix et disponibilités depuis l'espace hôte."
+        },
+        "calendar": {
+          "title": "Gérer votre calendrier",
+          "description": "Tenez à jour les dates où votre logement est disponible."
+        },
+        "messages": {
+          "title": "Messages des voyageurs",
+          "description": "Lisez et répondez aux personnes qui vous écrivent au sujet de votre logement."
         }
       }
     },
@@ -5134,130 +5159,30 @@
       "title": "Guides pour bien démarrer",
       "browseAll": "Parcourir tous les sujets",
       "items": {
-        "gettingStarted": "Premiers pas sur Mkan",
+        "gettingStarted": "Bien démarrer sur Mkan",
         "findingStay": "Trouver le séjour qui vous convient",
-        "airCover": "AirCover pour les voyageurs",
-        "settingUpAccount": "Configurer votre compte Mkan"
+        "askMkan": "Dites à Mkan ce qu'il vous faut",
+        "settingUpAccount": "Créer votre compte Mkan",
+        "listHome": "Proposer votre logement",
+        "hosting": "Héberger sur Mkan"
       }
     },
     "exploreMore": {
       "title": "Aller plus loin",
-      "communityPolicies": {
-        "title": "Nos règles de communauté",
-        "description": "Comment nous construisons un climat de confiance.",
-        "imageAlt": "Équipe qui collabore et discute dans un bureau"
+      "terms": {
+        "title": "Conditions d'utilisation",
+        "description": "Les règles d'utilisation de Mkan."
       },
-      "safetyTips": {
-        "title": "Conseils et consignes de sécurité",
-        "description": "Des ressources pour aider les voyageurs à rester en sécurité.",
-        "imageAlt": "Père et fils se préparant pour une activité de plein air avec des gilets de sauvetage"
+      "privacy": {
+        "title": "Votre confidentialité",
+        "description": "Ce que nous collectons et comment nous l'utilisons."
       },
       "contact": {
         "title": "Besoin de nous contacter ?",
-        "description": "Nous commencerons par quelques questions pour vous orienter au bon endroit.",
+        "description": "Écrivez à Mkan sur WhatsApp et nous vous aiderons.",
         "button": "Nous contacter",
         "feedbackPrefix": "Vous pouvez aussi",
         "feedbackLink": "nous faire part de vos remarques."
-      }
-    },
-    "guest": {
-      "title": "Recommandé pour vous",
-      "actionRequired": "ACTION REQUISE",
-      "quickLink": "LIEN RAPIDE",
-      "verification": {
-        "title": "Votre identité n'est pas entièrement vérifiée",
-        "description": "La vérification d'identité nous aide à confirmer que vous êtes bien vous. C'est l'un des moyens de garder Mkan sûr.",
-        "checkStatus": "Consulter l'état de la vérification d'identité",
-        "learnMore": "En savoir plus"
-      },
-      "reservationDetails": {
-        "title": "Retrouver les détails d'une réservation",
-        "description": "L'onglet Séjours contient tous les détails, les reçus et les coordonnées de l'hôte pour chacune de vos réservations.",
-        "goToTrips": "Aller à Séjours"
-      }
-    },
-    "homeHost": {
-      "title": "Aide pour les hôtes de logement",
-      "items": {
-        "listing": {
-          "title": "Publier votre logement",
-          "body": "Créez une annonce en 17 étapes : décrivez le logement, ajoutez des photos, fixez le prix."
-        },
-        "calendar": {
-          "title": "Gérer votre calendrier",
-          "body": "Bloquez des dates, acceptez des réservations, synchronisez les disponibilités entre vos annonces."
-        },
-        "gettingPaid": {
-          "title": "Être payé",
-          "body": "Stripe, Bankak, Cashi, mobile money, virement bancaire ou espèces à l'arrivée."
-        },
-        "reviews": {
-          "title": "Avis et Superhôte",
-          "body": "Obtenez le badge Superhôte en gardant une note de 4,8 ou plus et un taux de réponse de 90 % ou plus."
-        }
-      }
-    },
-    "experienceHost": {
-      "title": "Aide pour les hôtes d'expérience",
-      "items": {
-        "designing": {
-          "title": "Concevoir une expérience",
-          "body": "Choisissez un lieu et un thème clair que les voyageurs peuvent imaginer à partir d'une photo."
-        },
-        "groupSizes": {
-          "title": "Taille des groupes",
-          "body": "La plupart des expériences accueillent de 4 à 12 voyageurs. Les petits groupes sont plus personnels ; les grands demandent plus d'organisation."
-        },
-        "photo": {
-          "title": "Conseils pour les photos",
-          "body": "Des photos lumineuses et nettes, prises sur place, valent mieux que des photos mises en scène. Montrez l'activité réelle."
-        },
-        "safety": {
-          "title": "Sécurité et assurance",
-          "body": "Nous offrons une protection hôte jusqu'à 1 M$. Assurez-vous d'avoir les autorisations locales requises."
-        }
-      }
-    },
-    "serviceHost": {
-      "title": "Aide pour les hôtes de service",
-      "items": {
-        "defining": {
-          "title": "Définir votre service",
-          "body": "Plomberie, ménage, photographie : soyez précis sur ce qui est inclus et ce qui ne l'est pas."
-        },
-        "scheduling": {
-          "title": "Planning",
-          "body": "Indiquez vos disponibilités hebdomadaires. Les réservations le jour même sont facultatives."
-        },
-        "quotes": {
-          "title": "Devis et facturation",
-          "body": "Envoyez des devis, acceptez le paiement via l'une des passerelles de Mkan et émettez des reçus automatiquement."
-        },
-        "verification": {
-          "title": "Vérification",
-          "body": "Les hôtes de service passent un contrôle d'antécédents et de licence avant de publier."
-        }
-      }
-    },
-    "travelAdmin": {
-      "title": "Aide pour les administrateurs voyages",
-      "items": {
-        "setup": {
-          "title": "Créer un compte administrateur voyages",
-          "body": "Gérez les voyages de votre équipe. Un portefeuille central, des reçus individuels."
-        },
-        "invitingEmployees": {
-          "title": "Inviter des employés",
-          "body": "Envoyez des invitations par e-mail. Chaque employé réserve de son côté ; vous approuvez ou pré-approuvez."
-        },
-        "expenseReports": {
-          "title": "Notes de frais et reçus",
-          "body": "Exportez des PDF par mois ou par employé. Chaque réservation inclut une facture adaptée à la fiscalité."
-        },
-        "insurance": {
-          "title": "Assurance voyage",
-          "body": "Une couverture optionnelle protège l'annulation, les bagages et les frais médicaux lors des voyages d'affaires."
-        }
       }
     }
   },

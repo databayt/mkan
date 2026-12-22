@@ -276,11 +276,11 @@
     "emailOrUsername": "Email or username",
     "password": "Password",
     "confirmPassword": "Confirm Password",
-    "forgotPassword": "Forgot Password?",
+    "forgotPassword": "Forgot password?",
     "resetPassword": "Reset Password",
     "createAccount": "Create Account",
     "alreadyHaveAccount": "Already have an account?",
-    "dontHaveAccount": "Don't have an account?",
+    "dontHaveAccount": "Create an account",
     "enterEmail": "Enter your email",
     "enterPassword": "Enter your password",
     "welcomeBack": "Welcome back",
@@ -294,11 +294,6 @@
     "name": "Name",
     "namePlaceholder": "Full name",
     "somethingWentWrong": "Something went wrong",
-    "login": {
-      "forgotPrefix": "Did you ",
-      "noAccountPrefix": "? or ",
-      "noAccountSuffix": "?"
-    },
     "reset": {
       "heading": "Reset your password"
     },
@@ -5083,50 +5078,80 @@
     }
   },
   "help": {
-    "common": {
-      "learnMore": "Learn more"
-    },
     "header": {
       "title": "Help Center",
-      "logoAlt": "Mkan Logo",
-      "menu": "Menu"
+      "menu": "Menu",
+      "languages": "Languages & currency"
     },
     "heading": {
-      "greeting": "Hi About, how can we help?"
+      "greeting": "Hi, how can we help?",
+      "greetingName": "Hi {name}, how can we help?",
+      "search": "Search"
     },
     "tabs": {
       "guest": "Guest",
-      "homeHost": "Home host",
-      "experienceHost": "Experience host",
-      "serviceHost": "Service host",
-      "travelAdmin": "Travel admin"
+      "homeHost": "Home host"
+    },
+    "band": {
+      "title": "We're here for you",
+      "body": "Log in to get help with your trips, listings and account.",
+      "button": "Log in or sign up"
+    },
+    "signedIn": {
+      "tripsTitle": "Your trips",
+      "tripsBody": "Your trips are listed on your Trips page.",
+      "goToTrips": "Go to Trips",
+      "listingsTitle": "Your listings",
+      "listingsBody": "Edit photos, price and availability from hosting.",
+      "goToListings": "Go to listings"
     },
     "article": {
       "title": "Top articles",
+      "noResults": "No articles match your search.",
       "items": {
-        "cancelReservation": {
-          "title": "Cancel your home reservation as a guest",
-          "description": "Your plans have changed and now you need to cancel your home reservation. ..."
+        "findHome": {
+          "title": "Find a home",
+          "description": "Use the filters to set the place, dates, guests and price."
         },
-        "changeDateTime": {
-          "title": "Change the date or time of your service or experience reservation",
-          "description": "If you booked a service or experience, but the date or time no longer works for you..."
+        "contactHost": {
+          "title": "Reach a host",
+          "description": "Open a listing to see its photos and amenities, then reach the host from that page."
         },
-        "hostCancels": {
-          "title": "If your host cancels your home reservation",
-          "description": "While it's rare, sometimes a host may need to cancel a reservation. We..."
+        "tellMkan": {
+          "title": "Describe the home you want",
+          "description": "Say what you need in your own words and Mkan suggests matching homes."
         },
-        "paymentMethodsAccepted": {
-          "title": "Payment methods accepted",
-          "description": "Mkan accepts a variety of payment methods. However, your available optio..."
+        "yourTrips": {
+          "title": "Your trips",
+          "description": "See your trips on your Trips page."
         },
-        "addRemovePayment": {
-          "title": "Add or remove a payment method",
-          "description": "If an existing payment method on your account is incorrect (ex: an expired cred..."
+        "terms": {
+          "title": "Terms of use",
+          "description": "The rules that apply when you use Mkan."
         },
-        "whenYoullPay": {
-          "title": "When you'll pay for your reservation",
-          "description": "Want to know when you'll be charged for a reservation? It all depends on the type..."
+        "accessibility": {
+          "title": "Accessibility",
+          "description": "Our commitment to making Mkan usable by everyone."
+        },
+        "howListed": {
+          "title": "How your home reaches Mkan",
+          "description": "Some homes are added by the Mkan team, others by their owners."
+        },
+        "listHome": {
+          "title": "List your home",
+          "description": "Create a listing: describe the place, add photos and set the price."
+        },
+        "editListing": {
+          "title": "Edit your listing",
+          "description": "Change photos, description, price and availability from hosting."
+        },
+        "calendar": {
+          "title": "Manage your calendar",
+          "description": "Keep the dates your home is available up to date."
+        },
+        "messages": {
+          "title": "Messages from guests",
+          "description": "Read and answer the people asking about your home."
         }
       }
     },
@@ -5136,128 +5161,28 @@
       "items": {
         "gettingStarted": "Getting started on Mkan",
         "findingStay": "Finding a stay that's right for you",
-        "airCover": "AirCover for guests",
-        "settingUpAccount": "Setting up your Mkan account"
+        "askMkan": "Tell Mkan what you need",
+        "settingUpAccount": "Setting up your Mkan account",
+        "listHome": "List your home",
+        "hosting": "Hosting on Mkan"
       }
     },
     "exploreMore": {
       "title": "Explore more",
-      "communityPolicies": {
-        "title": "Our community policies",
-        "description": "How we build a foundation of trust.",
-        "imageAlt": "Team collaboration and discussion in office setting"
+      "terms": {
+        "title": "Terms of service",
+        "description": "The rules for using Mkan."
       },
-      "safetyTips": {
-        "title": "Safety tips and guidelines",
-        "description": "Resources to help travelers stay safe.",
-        "imageAlt": "Father and son preparing for outdoor activity with life vests"
+      "privacy": {
+        "title": "Your privacy",
+        "description": "What we collect and how we use it."
       },
       "contact": {
         "title": "Need to get in touch?",
-        "description": "We'll start with some questions and get you to the right place.",
+        "description": "Message Mkan on WhatsApp and we'll help you.",
         "button": "Contact us",
         "feedbackPrefix": "You can also",
         "feedbackLink": "give us feedback."
-      }
-    },
-    "guest": {
-      "title": "Recommended for you",
-      "actionRequired": "ACTION REQUIRED",
-      "quickLink": "QUICK LINK",
-      "verification": {
-        "title": "Your identity is not fully verified",
-        "description": "Identity verification helps us check that you're really you. It's one of the ways we keep Mkan secure.",
-        "checkStatus": "Check identity verification status",
-        "learnMore": "Learn more"
-      },
-      "reservationDetails": {
-        "title": "Finding reservation details",
-        "description": "Your Trips tab has full details, receipts, and Host contact info for each of your reservations.",
-        "goToTrips": "Go to Trips"
-      }
-    },
-    "homeHost": {
-      "title": "Home host help",
-      "items": {
-        "listing": {
-          "title": "Listing your space",
-          "body": "Create a listing in 17 steps — describe the place, add photos, set the price."
-        },
-        "calendar": {
-          "title": "Managing your calendar",
-          "body": "Block dates, accept bookings, sync availability across listings."
-        },
-        "gettingPaid": {
-          "title": "Getting paid",
-          "body": "Stripe, Bankak, Cashi, mobile money, bank transfer, or cash at check-in."
-        },
-        "reviews": {
-          "title": "Reviews & superhost",
-          "body": "Earn the superhost badge by maintaining a 4.8+ rating and 90%+ response rate."
-        }
-      }
-    },
-    "experienceHost": {
-      "title": "Experience host help",
-      "items": {
-        "designing": {
-          "title": "Designing an experience",
-          "body": "Pick a venue and a clear theme guests can picture from a photo."
-        },
-        "groupSizes": {
-          "title": "Group sizes",
-          "body": "Most experiences run with 4-12 guests. Smaller groups feel personal; larger groups need more structure."
-        },
-        "photo": {
-          "title": "Photo guidelines",
-          "body": "Bright, in-focus photos taken at the venue beat staged shots. Show the actual activity."
-        },
-        "safety": {
-          "title": "Safety & insurance",
-          "body": "We provide host protection up to $1M. Make sure you have local permits where required."
-        }
-      }
-    },
-    "serviceHost": {
-      "title": "Service host help",
-      "items": {
-        "defining": {
-          "title": "Defining your service",
-          "body": "Plumbing, cleaning, photography — be specific about scope and what's not included."
-        },
-        "scheduling": {
-          "title": "Scheduling",
-          "body": "Set your weekly availability. Same-day bookings are optional."
-        },
-        "quotes": {
-          "title": "Quotes & invoicing",
-          "body": "Send quotes, accept payment via any of mkan's gateways, and issue receipts automatically."
-        },
-        "verification": {
-          "title": "Verification",
-          "body": "Service hosts pass a background and license check before publishing."
-        }
-      }
-    },
-    "travelAdmin": {
-      "title": "Travel admin help",
-      "items": {
-        "setup": {
-          "title": "Setting up a travel admin account",
-          "body": "Manage trips for your team. One central wallet, individual receipts."
-        },
-        "invitingEmployees": {
-          "title": "Inviting employees",
-          "body": "Send invites by email. Each employee books on their own; you approve or pre-approve."
-        },
-        "expenseReports": {
-          "title": "Expense reports & receipts",
-          "body": "Export PDFs by month or by employee. Each booking includes a tax-friendly invoice."
-        },
-        "insurance": {
-          "title": "Travel insurance",
-          "body": "Optional layer covers cancellation, baggage, and medical for business trips."
-        }
       }
     }
   },

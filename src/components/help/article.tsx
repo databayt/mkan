@@ -1,54 +1,63 @@
 "use client";
 
-import Link from "next/link"
+import Link from "next/link";
+
 import { useDictionary } from "@/components/internationalization/dictionary-context";
+import { useLocale } from "@/components/internationalization/use-locale";
+import type { HelpTab } from "./tabs";
 
-export default function Article() {
+// Every article points at the page that does the thing it names.
+const ARTICLES = {
+  guest: [
+    { key: "findHome", href: "/search" },
+    { key: "contactHost", href: "/docs/guests" },
+    { key: "tellMkan", href: "/find" },
+    { key: "yourTrips", href: "/tenants/trips" },
+    { key: "terms", href: "/terms" },
+    { key: "accessibility", href: "/accessibility" },
+  ],
+  host: [
+    { key: "howListed", href: "/docs/hosts" },
+    { key: "listHome", href: "/host" },
+    { key: "editListing", href: "/hosting/listings" },
+    { key: "calendar", href: "/hosting/calendar" },
+    { key: "messages", href: "/hosting/messages" },
+  ],
+} as const;
+
+export default function Article({ tab, query }: { tab: HelpTab; query: string }) {
   const dict = useDictionary();
+  const { locale } = useLocale();
   const t = dict?.help?.article;
-  const items = t?.items;
+  const items = (t?.items ?? {}) as Record<string, { title: string; description: string }>;
+  const needle = query.trim().toLocaleLowerCase(locale);
 
-  const articles = [
-    {
-      title: items?.cancelReservation?.title ?? "Cancel your home reservation as a guest",
-      description: items?.cancelReservation?.description ?? "Your plans have changed and now you need to cancel your home reservation. ...",
-    },
-    {
-      title: items?.changeDateTime?.title ?? "Change the date or time of your service or experience reservation",
-      description: items?.changeDateTime?.description ?? "If you booked a service or experience, but the date or time no longer works for you...",
-    },
-    {
-      title: items?.hostCancels?.title ?? "If your host cancels your home reservation",
-      description: items?.hostCancels?.description ?? "While it's rare, sometimes a host may need to cancel a reservation. We...",
-    },
-    {
-      title: items?.paymentMethodsAccepted?.title ?? "Payment methods accepted",
-      description: items?.paymentMethodsAccepted?.description ?? "Mkan accepts a variety of payment methods. However, your available optio...",
-    },
-    {
-      title: items?.addRemovePayment?.title ?? "Add or remove a payment method",
-      description: items?.addRemovePayment?.description ?? "If an existing payment method on your account is incorrect (ex: an expired cred...",
-    },
-    {
-      title: items?.whenYoullPay?.title ?? "When you'll pay for your reservation",
-      description: items?.whenYoullPay?.description ?? "Want to know when you'll be charged for a reservation? It all depends on the type...",
-    },
-  ]
+  // A search looks through both roles' articles, whichever tab is open.
+  const pool = needle ? [...ARTICLES.guest, ...ARTICLES.host] : ARTICLES[tab];
+  const shown = pool.filter((a) => {
+    const copy = items[a.key];
+    return copy && `${copy.title} ${copy.description}`.toLocaleLowerCase(locale).includes(needle);
+  });
 
   return (
-    <div className="py-8">
-      <h1 className="text-3xl font-semibold text-gray-900 mb-8">{t?.title ?? "Top articles"}</h1>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-        {articles.map((article, index) => (
-          <div key={index} className="space-y-3 pb-6 border-b border-gray-200">
-            <Link href="#" className="text-lg font-medium text-gray-900 hover:text-gray-700 underline block">
-              {article.title}
-            </Link>
-            <p className="text-gray-600 leading-relaxed line-clamp-2">{article.description}</p>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
+    <section id="help-articles" className="help-section">
+      <h2 className="help-h2-small">{t?.title ?? "Top articles"}</h2>
+      {shown.length === 0 ? (
+        <p role="status" style={{ marginTop: 24, color: "#6c6c6c" }}>
+          {t?.noResults ?? "No articles match your search."}
+        </p>
+      ) : (
+        <div className="help-articles">
+          {shown.map((a) => (
+            <div key={a.key} className="help-article">
+              <Link href={`/${locale}${a.href}`} prefetch={false}>
+                {items[a.key]?.title}
+              </Link>
+              <p>{items[a.key]?.description}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
 }

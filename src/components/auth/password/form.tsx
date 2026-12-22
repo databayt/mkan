@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 
-import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import {
   Form,
@@ -16,12 +15,6 @@ import {
   FormItem,
   FormMessage,
 } from "@/components/ui/form";
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@/components/ui/card";
 import { NewPasswordSchema } from "../validation";
 import { newPassword } from "./action";
 import { FormError } from "../error/form-error";
@@ -66,54 +59,45 @@ export const NewPasswordForm = ({
   };
 
   return (
-    <div className={cn("flex flex-col gap-6 min-w-[200px] md:min-w-[350px]", className)} {...props}>
-      <Card className="border-none shadow-none">
-        <CardHeader className="text-center">
-          <h1 className="text-xl font-semibold">{t?.heading ?? "Enter a new password"}</h1>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-6">
-              <div className="grid gap-6">
-                <FormField
-                  control={form.control}
-                  name="password"
-                  render={({ field }) => (
-                    <FormItem className="grid gap-2">
-                      <FormControl>
-                        <Input
-                          {...field}
-                          disabled={isPending}
-                          placeholder={t?.newPassword ?? "New Password"}
-                          type="password"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+    <div className={className} {...props}>
+      <h1 className="auth-title">{t?.heading ?? "Enter a new password"}</h1>
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="auth-form">
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <div className="auth-fields">
+                  <FormControl>
+                    <Input
+                      {...field}
+                      disabled={isPending}
+                      autoComplete="new-password"
+                      aria-label={t?.newPassword ?? "New Password"}
+                      placeholder={t?.newPassword ?? "New Password"}
+                      type="password"
+                      className="auth-field"
+                    />
+                  </FormControl>
+                </div>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
 
-                <FormError message={error} />
-                <FormSuccess message={success} />
+          <FormError message={error} />
+          <FormSuccess message={success} />
 
-                <Button
-                  disabled={isPending}
-                  type="submit"
-                  className="w-full h-11 text-base"
-                >
-                  {dict?.auth?.resetPassword ?? "Reset password"}
-                </Button>
-              </div>
+          <button type="submit" disabled={isPending} className="auth-cta">
+            {dict?.auth?.resetPassword ?? "Reset password"}
+          </button>
 
-              <div className="text-center text-sm">
-                <Link href={`/${lang}/login`} className="hover:underline underline-offset-4">
-                  {dict?.auth?.backToLogin ?? "Back to login"}
-                </Link>
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
+          <Link href={`/${lang}/login`} className="auth-link">
+            {dict?.auth?.backToLogin ?? "Back to login"}
+          </Link>
+        </form>
+      </Form>
     </div>
   );
 };

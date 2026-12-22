@@ -280,7 +280,7 @@
     "resetPassword": "Subiza ijambobanga",
     "createAccount": "Fungura konti",
     "alreadyHaveAccount": "Usanzwe ufite konti?",
-    "dontHaveAccount": "Nta konti ufite?",
+    "dontHaveAccount": "Fungura konti",
     "enterEmail": "Andika imeri yawe",
     "enterPassword": "Andika ijambobanga ryawe",
     "welcomeBack": "Urakaza neza nanone",
@@ -294,11 +294,6 @@
     "name": "Izina",
     "namePlaceholder": "Amazina yombi",
     "somethingWentWrong": "Hari ikitagenze neza",
-    "login": {
-      "forgotPrefix": "Wibagiwe ",
-      "noAccountPrefix": "? cyangwa ",
-      "noAccountSuffix": "?"
-    },
     "reset": {
       "heading": "Subiza ijambobanga ryawe"
     },
@@ -5083,50 +5078,80 @@
     }
   },
   "help": {
-    "common": {
-      "learnMore": "Menya byinshi"
-    },
     "header": {
       "title": "Ikigo cy'ubufasha",
-      "logoAlt": "Ikirango cya Mkan",
-      "menu": "Menyu"
+      "menu": "Menyu",
+      "languages": "Indimi n'ifaranga"
     },
     "heading": {
-      "greeting": "Muraho About, tubafasha dute?"
+      "greeting": "Muraho, tubafasha dute?",
+      "greetingName": "Muraho {name}, tubafasha dute?",
+      "search": "Shakisha"
     },
     "tabs": {
       "guest": "Umushyitsi",
-      "homeHost": "Nyiri inzu",
-      "experienceHost": "Utegura ibikorwa",
-      "serviceHost": "Utanga serivisi",
-      "travelAdmin": "Ushinzwe ingendo"
+      "homeHost": "Nyiri inzu"
+    },
+    "band": {
+      "title": "Turi hano ku bwawe",
+      "body": "Injira ubone ubufasha ku ngendo zawe, ibyo washyizeho na konti yawe.",
+      "button": "Injira cyangwa wiyandikishe"
+    },
+    "signedIn": {
+      "tripsTitle": "Ingendo zawe",
+      "tripsBody": "Ingendo zawe ziri ku rupapuro rw'ingendo.",
+      "goToTrips": "Jya ku ngendo",
+      "listingsTitle": "Ibyo washyizeho",
+      "listingsBody": "Hindura amafoto, igiciro n'amatariki aboneka aho ucumbikira.",
+      "goToListings": "Jya ku byo washyizeho"
     },
     "article": {
       "title": "Inyandiko zisomwa cyane",
+      "noResults": "Nta nyandiko ihuye n'ibyo ushakisha.",
       "items": {
-        "cancelReservation": {
-          "title": "Hagarika icyo watumije cy'inzu nk'umushyitsi",
-          "description": "Gahunda zawe zarahindutse none ukeneye guhagarika icyo watumije cy'inzu. ..."
+        "findHome": {
+          "title": "Shaka inzu",
+          "description": "Koresha akayunguruzo uhitemo ahantu, amatariki, abashyitsi n'igiciro."
         },
-        "changeDateTime": {
-          "title": "Hindura itariki cyangwa isaha ya serivisi cyangwa igikorwa watumije",
-          "description": "Niba waratumije serivisi cyangwa igikorwa, ariko itariki cyangwa isaha bitakubereye..."
+        "contactHost": {
+          "title": "Vugana n'ucumbikira",
+          "description": "Fungura itangazo urebe amafoto n'ibikoresho, hanyuma umuvugishe uhereye kuri urwo rupapuro."
         },
-        "hostCancels": {
-          "title": "Iyo nyiri inzu ahagaritse icyo watumije",
-          "description": "Nubwo bitajya biba kenshi, rimwe na rimwe nyiri inzu ashobora gukenera guhagarika ibyatumijwe. Tu..."
+        "tellMkan": {
+          "title": "Sobanura inzu ushaka",
+          "description": "Vuga icyo ukeneye mu magambo yawe, Mkan ikwereke inzu zihuye na cyo."
         },
-        "paymentMethodsAccepted": {
-          "title": "Uburyo bwo kwishyura bwemewe",
-          "description": "Mkan yemera uburyo butandukanye bwo kwishyura. Icyakora, ubwo ushobora gukoresha bu..."
+        "yourTrips": {
+          "title": "Ingendo zawe",
+          "description": "Reba ingendo zawe ku rupapuro rw'ingendo."
         },
-        "addRemovePayment": {
-          "title": "Ongeraho cyangwa ukureho uburyo bwo kwishyura",
-          "description": "Niba uburyo bwo kwishyura buri kuri konti yawe butari bwo (urugero: ikarita yarangiye..."
+        "terms": {
+          "title": "Amategeko y'imikoreshereze",
+          "description": "Amategeko akurikizwa iyo ukoresha Mkan."
         },
-        "whenYoullPay": {
-          "title": "Igihe uzishyura icyo watumije",
-          "description": "Urashaka kumenya igihe uzakurwaho amafaranga? Biterwa n'ubwoko bw'..."
+        "accessibility": {
+          "title": "Uburyo bworohera bose",
+          "description": "Ibyo twiyemeje kugira ngo Mkan ikoreshwe na buri wese."
+        },
+        "howListed": {
+          "title": "Uko inzu yawe igera kuri Mkan",
+          "description": "Zimwe zishyirwaho n'itsinda rya Mkan, izindi na ba nyirazo."
+        },
+        "listHome": {
+          "title": "Shyiraho inzu yawe",
+          "description": "Kora itangazo: sobanura inzu, ongeraho amafoto ushyireho n'igiciro."
+        },
+        "editListing": {
+          "title": "Hindura itangazo ryawe",
+          "description": "Hindura amafoto, ibisobanuro, igiciro n'amatariki aboneka."
+        },
+        "calendar": {
+          "title": "Cunga ingengabihe",
+          "description": "Komeza uvugurure amatariki inzu yawe ibonekaho."
+        },
+        "messages": {
+          "title": "Ubutumwa bw'abashyitsi",
+          "description": "Soma kandi usubize abakubaza ku nzu yawe."
         }
       }
     },
@@ -5134,130 +5159,30 @@
       "title": "Amabwiriza yo gutangira",
       "browseAll": "Reba ibindi byose",
       "items": {
-        "gettingStarted": "Gutangira gukoresha Mkan",
-        "findingStay": "Kubona icumbi rikubereye",
-        "airCover": "AirCover y'abashyitsi",
-        "settingUpAccount": "Gutegura konti yawe ya Mkan"
+        "gettingStarted": "Gutangira kuri Mkan",
+        "findingStay": "Kubona aho kuba hakubereye",
+        "askMkan": "Bwira Mkan icyo ukeneye",
+        "settingUpAccount": "Gufungura konti yawe ya Mkan",
+        "listHome": "Shyiraho inzu yawe",
+        "hosting": "Gucumbikira kuri Mkan"
       }
     },
     "exploreMore": {
       "title": "Sura ibindi",
-      "communityPolicies": {
-        "title": "Amategeko y'umuryango wacu",
-        "description": "Uko twubaka urufatiro rw'icyizere.",
-        "imageAlt": "Abakozi bafatanya kandi baganira mu biro"
+      "terms": {
+        "title": "Amategeko y'imikoreshereze",
+        "description": "Amategeko yo gukoresha Mkan."
       },
-      "safetyTips": {
-        "title": "Inama n'amabwiriza yo kwirinda",
-        "description": "Ibifasha abagenzi kugira umutekano.",
-        "imageAlt": "Se n'umuhungu we bitegura igikorwa cyo hanze bambaye imyenda irokora"
+      "privacy": {
+        "title": "Ubuzima bwite bwawe",
+        "description": "Ibyo dukusanya n'uko tubikoresha."
       },
       "contact": {
         "title": "Ukeneye kutugeraho?",
-        "description": "Tuzatangira tukubaza ibibazo bike hanyuma tukugeze ahabereye.",
+        "description": "Twandikire kuri WhatsApp tugufashe.",
         "button": "Twandikire",
         "feedbackPrefix": "Ushobora kandi",
         "feedbackLink": "kutugezaho ibitekerezo."
-      }
-    },
-    "guest": {
-      "title": "Bikugenewe",
-      "actionRequired": "BISABA GUKORWA",
-      "quickLink": "URUHARE RWIHUSE",
-      "verification": {
-        "title": "Umwirondoro wawe ntiwemezwa neza",
-        "description": "Kwemeza umwirondoro bidufasha kugenzura ko uri wowe koko. Ni kimwe mu bituma Mkan igira umutekano.",
-        "checkStatus": "Reba uko kwemeza umwirondoro bihagaze",
-        "learnMore": "Menya byinshi"
-      },
-      "reservationDetails": {
-        "title": "Kubona amakuru y'ibyo watumije",
-        "description": "Igice cy'Ingendo kigaragaza amakuru yose, inyemezabwishyu n'uko wavugana na nyiri inzu ku cyo watumije cyose.",
-        "goToTrips": "Jya ku Ngendo"
-      }
-    },
-    "homeHost": {
-      "title": "Ubufasha bwa nyiri inzu",
-      "items": {
-        "listing": {
-          "title": "Gushyira inzu yawe ku rutonde",
-          "body": "Kora urutonde mu ntambwe 17 — sobanura aho hantu, ongeraho amafoto, shyiraho igiciro."
-        },
-        "calendar": {
-          "title": "Gucunga kalendari yawe",
-          "body": "Funga amatariki, emera ibyatumijwe, huza igihe inzu zawe zitarimo abantu."
-        },
-        "gettingPaid": {
-          "title": "Kwishyurwa",
-          "body": "Stripe, Bankak, Cashi, mobile money, kohereza kuri banki, cyangwa amafaranga mu ntoki umushyitsi ahageze."
-        },
-        "reviews": {
-          "title": "Ibitekerezo n'umwanya wa superhost",
-          "body": "Wegukane ikirango cya superhost ufite amanota 4.8+ no gusubiza kuri 90%+."
-        }
-      }
-    },
-    "experienceHost": {
-      "title": "Ubufasha bw'utegura ibikorwa",
-      "items": {
-        "designing": {
-          "title": "Gutegura igikorwa",
-          "body": "Hitamo aho kibera n'insanganyamatsiko isobanutse abashyitsi bashobora kubona mu ifoto."
-        },
-        "groupSizes": {
-          "title": "Ingano y'amatsinda",
-          "body": "Ibikorwa byinshi bikorwa n'abashyitsi 4-12. Amatsinda mato aba afite umwuka wa hafi; manini akenera gutegurwa cyane."
-        },
-        "photo": {
-          "title": "Amabwiriza y'amafoto",
-          "body": "Amafoto afite urumuri kandi asobanutse yafatiwe aho igikorwa kibera aruta ayateguwe. Erekana igikorwa nyacyo."
-        },
-        "safety": {
-          "title": "Umutekano n'ubwishingizi",
-          "body": "Dutanga uburinzi bwa nyiri inzu kugeza kuri $1M. Menya neza ko ufite impushya zo mu gace ahari zikenewe."
-        }
-      }
-    },
-    "serviceHost": {
-      "title": "Ubufasha bw'utanga serivisi",
-      "items": {
-        "defining": {
-          "title": "Gusobanura serivisi yawe",
-          "body": "Gukora amatiyo, isuku, gufotora — sobanura neza ibikubiyemo n'ibitarimo."
-        },
-        "scheduling": {
-          "title": "Gutegura igihe",
-          "body": "Shyiraho igihe uboneka mu cyumweru. Ibyatumijwe uwo munsi ni ubushake."
-        },
-        "quotes": {
-          "title": "Ibiciro n'inyemezabwishyu",
-          "body": "Ohereza ibiciro, emera kwishyurwa binyuze mu buryo bwa mkan bwose, kandi utange inyemezabwishyu byikoze."
-        },
-        "verification": {
-          "title": "Kugenzurwa",
-          "body": "Abatanga serivisi bagenzurwa imyitwarire n'uruhushya mbere yo gutangaza."
-        }
-      }
-    },
-    "travelAdmin": {
-      "title": "Ubufasha bw'ushinzwe ingendo",
-      "items": {
-        "setup": {
-          "title": "Gutegura konti y'ushinzwe ingendo",
-          "body": "Cunga ingendo z'ikipe yawe. Ikotomoni rimwe rusange, inyemezabwishyu za buri muntu."
-        },
-        "invitingEmployees": {
-          "title": "Gutumira abakozi",
-          "body": "Ohereza ubutumire kuri imeri. Buri mukozi yitumirira ubwe; wowe urabyemeza cyangwa ukabyemeza mbere."
-        },
-        "expenseReports": {
-          "title": "Raporo z'amafaranga n'inyemezabwishyu",
-          "body": "Sohora PDF ukurikije ukwezi cyangwa umukozi. Buri cyatumijwe kiba gifite inyemezabwishyu ijyanye n'imisoro."
-        },
-        "insurance": {
-          "title": "Ubwishingizi bw'ingendo",
-          "body": "Urwego rwiyongera rukingira guhagarika urugendo, imizigo n'ubuvuzi mu ngendo z'akazi."
-        }
       }
     }
   },

@@ -1,27 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 import { useLocale } from "@/components/internationalization/use-locale";
 import { GuestGlyph, SearchGlyph, WishlistGlyph } from "@/components/template/header/menu-glyphs";
 
-/** Phone only: the fixed bar under the home page — explore, wishlists, account. */
+/** Phone only: the fixed bar under the home, search and sign-in pages — explore, wishlists, account. */
 export function HomeBottomNav() {
   const { locale } = useLocale();
   const { data: session } = useSession();
   const t = useDictionary().home?.nav;
+  const signingIn = /\/(login|join|reset|new-password|new-verification)$/.test(usePathname() ?? "");
   const items = [
     {
       href: `/${locale}`,
       label: t?.explore ?? "Explore",
-      on: true,
+      on: !signingIn,
       icon: <SearchGlyph size={24} strokeWidth={2.67} />,
     },
     { href: `/${locale}/tenants/favorites`, label: t?.wishlists ?? "Wishlists", on: false, icon: <WishlistGlyph size={24} /> },
     session?.user
       ? { href: `/${locale}/profile/about`, label: t?.profile ?? "Profile", on: false, icon: <GuestGlyph size={24} strokeWidth={2} /> }
-      : { href: `/${locale}/login`, label: t?.login ?? "Log in", on: false, icon: <GuestGlyph size={24} strokeWidth={2} /> },
+      : { href: `/${locale}/login`, label: t?.login ?? "Log in", on: signingIn, icon: <GuestGlyph size={24} strokeWidth={2} /> },
   ];
 
   return (

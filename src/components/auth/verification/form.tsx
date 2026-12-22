@@ -4,12 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { BeatLoader } from "react-spinners";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@/components/ui/card";
 import { FormSuccess } from "../form-success";
 import { FormError } from "../error/form-error";
 import { newVerification } from "./action";
@@ -58,31 +52,19 @@ export const NewVerificationForm = ({
   }, [token, onSubmit]);
 
   return (
-    <div className={cn("flex flex-col gap-6 min-w-[200px] md:min-w-[350px]", className)} {...props}>
-      <Card className="border-none shadow-none">
-        <CardHeader className="text-center">
-          <h1 className="text-xl font-semibold">{t?.heading ?? "Confirming your verification"}</h1>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-6">
-            <div className="flex items-center w-full justify-center">
-              {!success && !error && (
-                <BeatLoader />
-              )}
-              <FormSuccess message={success} />
-              {!success && (
-                <FormError message={error} />
-              )}
-            </div>
+    <div className={className} {...props}>
+      <h1 className="auth-title">{t?.heading ?? "Confirming your verification"}</h1>
+      <div className="auth-form">
+        <div className="flex w-full items-center justify-center">
+          {!success && !error && <BeatLoader />}
+          <FormSuccess message={success} />
+          {!success && <FormError message={error} />}
+        </div>
 
-            <div className="text-center text-sm">
-              <Link href={`/${lang}/login`} className="hover:underline underline-offset-4">
-                {dict?.auth?.backToLogin ?? "Back to login"}
-              </Link>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+        <Link href={`/${lang}/login`} className="auth-link">
+          {dict?.auth?.backToLogin ?? "Back to login"}
+        </Link>
+      </div>
     </div>
   );
 };
