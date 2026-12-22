@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { Search } from "lucide-react";
+import { SearchGlyph } from "@/components/template/header/menu-glyphs";
 import { SEARCH_TABS, useTabLabels } from "@/components/template/search/search-tabs";
 import { TabIcon } from "@/components/template/search/tab-icon";
 import { TAB_PATH, useActiveTab } from "@/hooks/use-active-tab";
@@ -67,8 +67,19 @@ function HomeBar({ onOpen }: { onOpen: () => void }) {
   const labels = useTabLabels();
   const active = useActiveTab();
   const setPending = useSearchHeaderStore((st) => st.setPendingTab);
+  // No line under the bar at the top of the page; a soft shadow once homes slide beneath it.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   return (
-    <header className="sticky top-0 z-50 border-b border-[#f2f2f2] bg-white md:hidden" style={{ height: 136 }}>
+    <header
+      className="sticky top-0 z-50 bg-white transition-shadow duration-200 md:hidden"
+      style={{ height: 136, boxShadow: scrolled ? "0 2px 12px rgb(0 0 0 / 0.08)" : "none" }}
+    >
       <div className="px-6 pt-3">
         <button
           type="button"
@@ -76,7 +87,7 @@ function HomeBar({ onOpen }: { onOpen: () => void }) {
           className="flex w-full items-center justify-center gap-2 rounded-full border border-[#dddddd] bg-white text-[#222222]"
           style={{ height: 56, fontSize: 14, lineHeight: "18px", fontWeight: 500, boxShadow: "0 6px 20px rgb(0 0 0 / 0.1)" }}
         >
-          <Search aria-hidden className="size-3.5" strokeWidth={2.75} />
+          <SearchGlyph size={12} />
           {t?.startSearch ?? "Start your search"}
         </button>
       </div>
@@ -88,9 +99,9 @@ function HomeBar({ onOpen }: { onOpen: () => void }) {
             aria-current={id === active ? "page" : undefined}
             onClick={() => id !== active && setPending(id)}
             className="flex shrink-0 items-center whitespace-nowrap rounded-[40px] border border-white pe-3 ps-2 text-[#222222] transition-transform"
-            style={{ height: 40, fontSize: 14, lineHeight: "18px", ...(id === active ? { ...CHIP_ON, transform: "translateY(2px)" } : CHIP_OFF) }}
+            style={{ height: 40, fontSize: 14, lineHeight: "18px", fontWeight: 400, ...(id === active ? { ...CHIP_ON, transform: "translateY(2px)" } : CHIP_OFF) }}
           >
-            <TabIcon id={id} active={id === active} size={30} turn />
+            <TabIcon id={id} active={id === active} size={28} turn />
             {labels[id]}
           </Link>
         ))}

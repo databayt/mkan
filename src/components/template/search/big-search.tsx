@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { SearchGlyph } from "@/components/template/header/menu-glyphs";
 import { Button } from "@/components/ui/button";
 import { useState, useEffect, useRef, useCallback } from "react";
 import dynamic from "next/dynamic";
@@ -721,7 +721,7 @@ export default function BigSearch({ onClose, isActive = true, openTo = null }: B
                 activeButton ? "search-cta-open" : isMobile ? "w-10" : "w-12"
               }`}
             >
-              <Search className="w-4 h-4" />
+              <SearchGlyph size={16} />
               {activeButton && (
                 <span className="font-medium" style={{ fontSize: 16, lineHeight: "20px" }}>{dict.search?.searchButton ?? "Search"}</span>
               )}

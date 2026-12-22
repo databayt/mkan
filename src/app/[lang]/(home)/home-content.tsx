@@ -16,8 +16,10 @@ interface HomeContentProps {
   tabs: HomePlaceTab[];
   /** Neighbourhoods with a photo of a home there (Rwanda); empty elsewhere. */
   destinations?: HomeDestination[];
-  /** "Today on Mkan" and the two ways to reach us, server-rendered by the page. */
-  strip?: ReactNode;
+  /** "Today on Mkan", server-rendered by the page. */
+  today?: ReactNode;
+  /** The two ways to reach us, under the last row. */
+  ask?: ReactNode;
 }
 
 /**
@@ -25,7 +27,7 @@ interface HomeContentProps {
  * search if there is one, then rows of homes by neighbourhood. Layout follows airbnb.com's home (styles/home.css holds the
  * measurements); the name, logo, homes and words are Mkan's.
  */
-export default function HomeContent({ rows, tabs, destinations = [], strip }: HomeContentProps) {
+export default function HomeContent({ rows, tabs, destinations = [], today, ask }: HomeContentProps) {
   const dict = useDictionary();
   const search = useContinueSearch();
   return (
@@ -44,10 +46,11 @@ export default function HomeContent({ rows, tabs, destinations = [], strip }: Ho
         {rows.slice(0, 2).map((row, i) => (
           <HomeRow key={row.key} row={row} first={i === 0} />
         ))}
-        {strip}
+        {today}
         {rows.slice(2).map((row) => (
           <HomeRow key={row.key} row={row} />
         ))}
+        {ask}
       </main>
 
       {tabs.length > 0 && <HomePlaces tabs={tabs} />}

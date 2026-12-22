@@ -3,20 +3,44 @@
 import Link from "next/link";
 import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
-import { useLocale, useSwitchLocaleHref } from "@/components/internationalization/use-locale";
+import { useLocale } from "@/components/internationalization/use-locale";
 import { localeConfig } from "@/components/internationalization/config";
-import { useOfferedLocales } from "@/hooks/use-country";
+import { useCountry } from "@/hooks/use-country";
 import { CompanyLine } from "@/components/atom/company-line";
 import { GlobeGlyph } from "@/components/template/header/menu-glyphs";
+import LocaleCurrencyDialog from "@/components/template/search/locale-currency-dialog";
 
 const TEXT = { fontSize: 14, lineHeight: "18px" } as const;
+
+/** Only accounts that are ours and live. */
+const SOCIAL = [
+  {
+    label: "Instagram", // i18n-exempt: brand name
+    href: "https://www.instagram.com/mkan.sd",
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true" style={{ display: "block", width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 1.5 }}>
+        <rect x="1" y="1" width="14" height="14" rx="4" />
+        <circle cx="8" cy="8" r="3.25" />
+        <circle cx="12" cy="4" r="0.9" fill="currentColor" stroke="none" />
+      </svg>
+    ),
+  },
+  {
+    label: "TikTok", // i18n-exempt: brand name
+    href: "https://www.tiktok.com/@mkan.rw",
+    icon: (
+      <svg viewBox="0 0 16 16" aria-hidden="true" style={{ display: "block", width: 16, height: 16, fill: "none", stroke: "currentColor", strokeWidth: 2.2 }}>
+        <path d="M9.3 1v9.7a3.2 3.2 0 1 1-3.2-3.2M9.3 1c.2 2.3 1.9 4 4.3 4.2" />
+      </svg>
+    ),
+  },
+] as const;
 
 /** The site footer: three columns on Airbnb's grid (styles/home.css). Every link goes to a page that exists. */
 export default function Footer() {
   const dict = useDictionary();
   const { locale } = useLocale();
-  const locales = useOfferedLocales();
-  const switchHref = useSwitchLocaleHref();
+  const currency = useCountry() === "RW" ? "RWF" : "SDG"; // i18n-exempt: ISO codes
   const f = dict.siteFooter ?? ({} as Record<string, string>);
 
   const columns = [
@@ -68,33 +92,38 @@ export default function Footer() {
         </div>
 
         <div className="mt-12 border-t border-[#dddddd] pt-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-              <span>{f.copyright ?? "© 2026 Mkan"}</span>
-              <span aria-hidden>·</span>
-              <Link href={`/${locale}/privacy`} prefetch={false} className="hover:underline" style={{ fontWeight: 400 }}>{f.privacy ?? "Privacy"}</Link>
-              <span aria-hidden>·</span>
-              <Link href={`/${locale}/terms`} prefetch={false} className="hover:underline" style={{ fontWeight: 400 }}>{f.terms ?? "Terms"}</Link>
-              <span aria-hidden>·</span>
-              <ReportIssue />
+          <div className="flex flex-col gap-[21px] md:flex-row-reverse md:items-center md:justify-between md:gap-4">
+            <div className="flex flex-col gap-[16px] md:flex-row md:items-center md:gap-3">
+              <div className="-ms-2 flex items-center gap-1 md:ms-0">
+                {/* Every language the site offers is in this dialog: on a phone's home page it is the only switch. */}
+                <LocaleCurrencyDialog>
+                  <button type="button" className="flex h-[30px] items-center gap-2 rounded-xl px-2 hover:bg-[#ebebeb]" style={{ ...TEXT, fontWeight: 500 }}>
+                    <GlobeGlyph size={16} />
+                    {localeConfig[locale].nativeName}
+                  </button>
+                </LocaleCurrencyDialog>
+                {/* Prices are always in the country's own money, so this is a fact, not a switch. */}
+                <span className="px-2" style={{ fontWeight: 500 }}>{currency}</span>
+              </div>
+              <div className="flex items-center gap-6">
+                {SOCIAL.map((x) => (
+                  <a key={x.href} href={x.href} target="_blank" rel="noopener noreferrer" aria-label={x.label} className="block hover:opacity-70">
+                    {x.icon}
+                  </a>
+                ))}
+              </div>
             </div>
-            {/* Every language the site offers: on a phone's home page this is the only switch. */}
-            <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <GlobeGlyph size={16} />
-              {locales.map((l) => (
-                <Link
-                  key={l}
-                  href={switchHref(l)}
-                  prefetch={false}
-                  lang={l}
-                  aria-current={l === locale ? "true" : undefined}
-                  className="hover:underline"
-                  style={{ fontWeight: l === locale ? 600 : 400 }}
-                >
-                  {localeConfig[l].nativeName}
-                </Link>
-              ))}
-            </span>
+            <div className="flex flex-col gap-[5px] md:flex-row md:items-center md:gap-2">
+              <span>{f.copyright ?? "© 2026 Mkan"}</span>
+              <span aria-hidden className="hidden md:inline">·</span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
+                <Link href={`/${locale}/privacy`} prefetch={false} className="hover:underline" style={{ fontWeight: 400 }}>{f.privacy ?? "Privacy"}</Link>
+                <span aria-hidden>·</span>
+                <Link href={`/${locale}/terms`} prefetch={false} className="hover:underline" style={{ fontWeight: 400 }}>{f.terms ?? "Terms"}</Link>
+                <span aria-hidden>·</span>
+                <ReportIssue />
+              </div>
+            </div>
           </div>
           <CompanyLine className="mt-4" />
         </div>

@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Search } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 import { type SearchSegment } from "@/hooks/useSearchHeaderStore";
 import { useActiveTab } from "@/hooks/use-active-tab";
+import { SearchGlyph } from "@/components/template/header/menu-glyphs";
 import { TabIcon } from "./tab-icon";
 
 interface SmallSearchProps {
@@ -71,7 +71,8 @@ export default function SmallSearch({
     >
       {withIcon && (
         <span className="search-small-icon -my-2 ms-0.5 grid size-12 shrink-0 place-items-center">
-          <TabIcon id={activeTab} active size={40} />
+          {/* "All" searches homes, so its pill shows the house, as on airbnb.com. */}
+          <TabIcon id={activeTab === "all" ? "homes" : activeTab} active size={40} />
         </span>
       )}
       {/* Anywhere */}
@@ -151,7 +152,7 @@ export default function SmallSearch({
             aria-label={dict?.search?.searchButton ?? "Search"}
             className="ms-1 flex h-8 w-8 items-center justify-center rounded-full bg-[#DA1249] text-white transition-colors hover:bg-[#C20F40]"
           >
-            <Search className="h-[16px] w-[16px]" />
+            <SearchGlyph size={12} />
           </motion.button>
         ) : (
           <Button
@@ -163,7 +164,7 @@ export default function SmallSearch({
             }}
             aria-label={dict?.search?.searchButton ?? "Search"}
           >
-            <Search className="h-[16px] w-[16px]" />
+            <SearchGlyph size={12} />
           </Button>
         )}
       </div>

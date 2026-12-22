@@ -60,6 +60,14 @@ export const MenuGlyph = ({ size = 16 }: { size?: number }) => (
   </StrokeGlyph>
 );
 
+// The search mark, a ring and a handle: 16px in the big bar, 12px in the pill and on the phone, 24px in the bottom bar.
+export const SearchGlyph = ({ size = 16, strokeWidth = 4 }: { size?: number; strokeWidth?: number }) => (
+  <StrokeGlyph size={size} strokeWidth={strokeWidth}>
+    <circle cx="13" cy="13" r="11" />
+    <path d="m21 21 9 9" />
+  </StrokeGlyph>
+);
+
 export const CloseGlyph = ({ size = 12 }: { size?: number }) => (
   <StrokeGlyph size={size} strokeWidth={5.333333333333333}>
     <path d="m6 6 20 20M26 6 6 26" />
@@ -115,8 +123,8 @@ export const GlobeGlyph = ({ size = 20 }: { size?: number }) => (
 );
 
 // The guest's "Log in or sign up" button in the wide header.
-export const GuestGlyph = ({ size = 20 }: { size?: number }) => (
-  <StrokeGlyph size={size} strokeWidth={2.4}>
+export const GuestGlyph = ({ size = 20, strokeWidth = 2.4 }: { size?: number; strokeWidth?: number }) => (
+  <StrokeGlyph size={size} strokeWidth={strokeWidth}>
     <circle cx="16" cy="16" r="14" />
     <path d="m26.46 25.62c-1.58-2.81-4.26-4.9-7.46-5.73v-.72c1.79-1.04 3-2.96 3-5.17 0-3.31-2.69-6-6-6s-6 2.69-6 6c0 2.22 1.21 4.14 3 5.17v.72c-3.16.82-5.83 2.87-7.42 5.64" />
   </StrokeGlyph>

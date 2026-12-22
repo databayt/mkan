@@ -7,7 +7,7 @@ import { rwLive, type Country } from "@/lib/country";
 import HomeContent from "./home-content";
 import { getDictionary } from "@/components/internationalization/dictionaries";
 import { Signal } from "@/components/analytics/signal";
-import { TodayStrip } from "@/components/today/today-strip";
+import { HomeAsk, TodayRow } from "@/components/today/today-strip";
 
 // The home page of one country site (databayt/mkan#158). Sudan's route (`(home)/page.tsx`) and Rwanda's
 // internal route (`country-rw/page.tsx`, which the proxy rewrites www.mkan.rw/<lang> to) both render this
@@ -27,7 +27,7 @@ export async function homeMetadata(lang: Locale, country: Country): Promise<Meta
 export async function HomePageBody({ lang, country }: { lang: Locale; country: Country }) {
   const d = await getDictionary(lang);
   const { rows, tabs, destinations } = await homeRows(lang, country, d);
-  // The strip is Kigali's (its homes and its chat): off the Sudan home once Rwanda has its own site.
+  // Both are Kigali's (its homes and its chat): off the Sudan home once Rwanda has its own site.
   const kigaliStrip = country === "RW" || !rwLive();
 
   return (
@@ -35,8 +35,8 @@ export async function HomePageBody({ lang, country }: { lang: Locale; country: C
       <Signal kind="visit" place="home" />
       <JsonLd data={organizationJsonLd(country)} />
       <JsonLd data={webSiteJsonLd(lang, country)} />
-      {/* "Today on Mkan" (2026-11-15): rendered here, on the server, and handed to the client page as a node. */}
-      <HomeContent rows={rows} tabs={tabs} destinations={destinations} strip={kigaliStrip ? <TodayStrip lang={lang} d={d} /> : null} />
+      {/* "Today on Mkan" and the two buttons: rendered here, on the server, and handed to the client page as nodes. */}
+      <HomeContent rows={rows} tabs={tabs} destinations={destinations} today={kigaliStrip ? <TodayRow lang={lang} d={d} /> : null} ask={kigaliStrip ? <HomeAsk lang={lang} d={d} /> : null} />
     </>
   );
 }
