@@ -280,6 +280,8 @@ async function make(h: Home, id: string): Promise<Result> {
   made.forEach((m) => m.refused && drop(m.refused));
   if (made.filter((m) => m.file).length < MIN_GOOD) return none('thin', 'the words on the video cover too much', dropped);
   const files = await develop(dir, made);
+  // Taken before the straightening: that moves every line a little, which is not the sharpener inventing something.
+  const sharpened = await Promise.all(files.map((f) => (f ? hashOf(f) : null)));
   const polished = V2 ? polish(files.filter((f): f is string => !!f)) : new Map<string, number | null>();
 
   const alive = files.flatMap((f, i) => (f ? [{ f, i }] : []));
@@ -291,15 +293,17 @@ pairs.push(await sideBySide(made[a.i]!.frame!, a.f, join(dir, `pair-${a.i}.jpg`)
   const look = async () => parsePairs(await runAnthropic({ prompt: PAIR_PROMPT(alive.length), images: pairs, maxTokens: 6000 }), alive.length);
   const verdicts = bothLooks(await look(), await look());
   const good: Photo[] = [];
+  const judged: { n: number; distance: number; lean: number | null; why: string | null }[] = [];
   for (const [k, a] of alive.entries()) {
     const shot = shots[a.i]!;
-    const distance = hamming(await hashOf(made[a.i]!.file!), await hashOf(a.f));
+    const distance = hamming(await hashOf(made[a.i]!.file!), sharpened[a.i]!);
     const room = filedAs(verdicts[k]!, shot.room);
     const why = dropReason({ text: readable(boxes[k]!), distance, verdict: verdicts[k]!, ...(V2 ? { lean: polished.get(a.f) ?? null, strict: true } : {}) }) ?? (await alone(a.f));
+    judged.push({ n: a.i + 1, distance, lean: polished.get(a.f) ?? null, why });
     if (why) drop(why);
     else good.push({ file: a.f, room, score: verdicts[k]!.quality, t: shot.t, wide: made[a.i]!.shape === 'wide', from: made[a.i]!.from, features: room === shot.room ? shot.features : [] });
   }
-  writeJson(join(dir, 'checks.json'), { shots, made, verdicts, dropped });
+  writeJson(join(dir, 'checks.json'), { shots, made, verdicts, judged, dropped });
   if (good.length < MIN_GOOD) return none('thin', `${good.length} of ${alive.length} photos passed the checks`, dropped);
   const photos = orderShots(good);
   const ledger = readJson<Record<string, { caption?: string; ocr?: string[]; transcript?: string }>>(LEDGER, {})[id];
