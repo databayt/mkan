@@ -2049,7 +2049,15 @@
         "subtitle": "Conseil : SDG 25 000. Vous pourrez fixer un prix de week-end plus tard.",
         "guestPriceBeforeTaxes": "Prix pour le locataire avant taxes SDG {price}",
         "viewSimilarListings": "Voir des annonces similaires",
-        "learnMoreAboutPricing": "En savoir plus sur la fixation du loyer"
+        "learnMoreAboutPricing": "En savoir plus sur la fixation du loyer",
+        "byMonth": "Au mois",
+        "byNight": "À la nuit",
+        "monthTitle": "Fixez maintenant le loyer mensuel",
+        "monthSubtitle": "Le loyer complet pour un mois. Vous pouvez le modifier à tout moment.",
+        "nightSubtitle": "Vous pouvez le modifier à tout moment.",
+        "tenantSees": "Les locataires verront {price} / mois",
+        "noDiscounts": "Les réductions concernent les logements loués à la nuit. Le vôtre est loué au mois : rien à régler ici.",
+        "letHow": "Comment ce logement est-il loué ?"
       },
       "privacyType": {
         "title": "Quel type de logement les locataires auront-ils ?",
@@ -4021,7 +4029,8 @@
       "saveDraft": "Enregistrer comme brouillon",
       "publishing": "Publication...",
       "publish": "Publier l’annonce",
-      "editLater": "Vous pourrez toujours modifier votre annonce après sa publication"
+      "editLater": "Vous pourrez toujours modifier votre annonce après sa publication",
+      "perMonth": "{price} / mois"
     },
     "common": {
       "next": "Suivant",
@@ -4126,7 +4135,8 @@
       "total": "Total",
       "cleaningFee": "Frais de ménage",
       "weeklyDiscount": "Réduction à la semaine",
-      "monthlyDiscount": "Réduction au mois"
+      "monthlyDiscount": "Réduction au mois",
+      "monthLabel": "Loyer mensuel"
     },
     "houseRules": {
       "heading": "Définissez votre règlement intérieur",
@@ -4565,7 +4575,8 @@
       "save": "Enregistrer",
       "saving": "Enregistrement…",
       "valueNightStay": "Séjour de {min} à {max} nuits",
-      "settings": "Paramètres"
+      "settings": "Paramètres",
+      "valuePerMonth": "{price} par mois"
     },
     "placeholder": {
       "configTitle": "Configuration : {title}",

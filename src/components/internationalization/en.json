@@ -2049,7 +2049,15 @@
         "subtitle": "Tip: SDG 25,000. You may set a weekend price later.",
         "guestPriceBeforeTaxes": "Guest price before taxes SDG {price}",
         "viewSimilarListings": "View similar listings",
-        "learnMoreAboutPricing": "Learn more about pricing"
+        "learnMoreAboutPricing": "Learn more about pricing",
+        "byMonth": "By the month",
+        "byNight": "By the night",
+        "monthTitle": "Now, set the monthly rent",
+        "monthSubtitle": "The full rent for one month. You can change it any time.",
+        "nightSubtitle": "You can change it any time.",
+        "tenantSees": "Tenants will see {price} / month",
+        "noDiscounts": "Discounts are for homes let by the night. Your home is let by the month, so there is nothing to set here.",
+        "letHow": "How is this home let?"
       },
       "privacyType": {
         "title": "What type of place will guests have?",
@@ -4021,7 +4029,8 @@
       "saveDraft": "Save as draft",
       "publishing": "Publishing...",
       "publish": "Publish listing",
-      "editLater": "You can always edit your listing after publishing"
+      "editLater": "You can always edit your listing after publishing",
+      "perMonth": "{price} / month"
     },
     "common": {
       "next": "Next",
@@ -4126,7 +4135,8 @@
       "total": "Total",
       "cleaningFee": "Cleaning fee",
       "weeklyDiscount": "Weekly discount",
-      "monthlyDiscount": "Monthly discount"
+      "monthlyDiscount": "Monthly discount",
+      "monthLabel": "Monthly rent"
     },
     "houseRules": {
       "heading": "Set your house rules",
@@ -4565,7 +4575,8 @@
       "save": "Save",
       "saving": "Saving…",
       "valueNightStay": "{min}–{max} night stay",
-      "settings": "Settings"
+      "settings": "Settings",
+      "valuePerMonth": "{price} per month"
     },
     "placeholder": {
       "configTitle": "{title} Configuration",

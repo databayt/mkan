@@ -139,6 +139,12 @@ beforeEach(() => {
 // ============================================
 
 describe("createBooking", () => {
+  it("never books a home let by the month for a night", async () => {
+    mockAuth.mockResolvedValue(guestSession as never);
+    mockDb.listing.findUnique.mockResolvedValue({ ...publishedListing, rentPeriod: "MONTHLY", pricePerNight: null } as never);
+    await expect(createBooking({ listingId: 1, checkIn, checkOut, guestCount: 2 })).rejects.toThrow("let by the month");
+  });
+
   it("throws when not authenticated", async () => {
     mockAuth.mockResolvedValue(null as never);
 

@@ -29,6 +29,7 @@ import { trackEvent } from "@/lib/analytics/beacon";
 import { zonePlace } from "@/lib/geo/zone";
 import { listingSegment } from "@/lib/listing-code";
 import { coverBlurOf } from "@/lib/image-variants";
+import { cardPrice } from "@/lib/listing-price";
 
 interface ListingDetailsClientProps {
     listing: Listing;
@@ -152,6 +153,9 @@ export default function ListingDetailsClient({ listing, reviewsSlot, meetHostSlo
     };
 
     // Only sections the page renders get a tab in the sticky bar.
+    // A home let by the month shows its rent and a call button, never nightly dates.
+    const monthly = listing.rentPeriod === "MONTHLY";
+    const price = cardPrice(listing);
     const hasAmenities = PHASE1.showListingAmenities && (listing.amenities?.length ?? 0) > 0;
     const hasReviews = (listing.numberOfReviews ?? 0) > 0;
     const tabs = useMemo<StickyTab[]>(
@@ -285,7 +289,7 @@ export default function ListingDetailsClient({ listing, reviewsSlot, meetHostSlo
                 {/* Reservation column */}
                 <div ref={reserveRef} className="room-right" data-reserve-section>
                     <div className="sticky top-28 space-y-4">
-                        {PHASE1.enableOnlineBooking ? (
+                        {PHASE1.enableOnlineBooking && !monthly ? (
                               <>
                                 {/* "Prices include all fees" promo card above the reserve box */}
                                 <div className="flex items-center justify-center gap-2 rounded-xl border border-[#DDDDDD] py-4">
@@ -315,10 +319,10 @@ export default function ListingDetailsClient({ listing, reviewsSlot, meetHostSlo
                                 <div className="rounded-2xl border border-[#DDDDDD] p-6 shadow-[0_6px_16px_rgba(0,0,0,0.12)]">
                                     <div className="mb-4 flex items-baseline gap-1.5">
                                         <span className="text-[22px] font-semibold text-[#222222]">
-                                            {formatCurrency(listing.pricePerNight || 0, locale, listing.currency ?? "SDG")}
+                                            {price ? formatCurrency(price.amount, locale, listing.currency ?? "SDG") : "—"}
                                         </span>
                                         <span className="text-base text-[#222222]">
-                                            {dict?.property?.contactHost?.perNight ?? "per night"}
+                                            {monthly ? (dict?.agent?.badges?.perMonth ?? "a month") : (dict?.property?.contactHost?.perNight ?? "per night")}
                                         </span>
                                     </div>
                                     <a
@@ -342,7 +346,7 @@ export default function ListingDetailsClient({ listing, reviewsSlot, meetHostSlo
 
             {/* Full-width sections below the fold, in Airbnb's order: reviews, location, host,
                 things to know, more stays nearby. Real data flows through the slots. */}
-            {PHASE1.enableOnlineBooking && (
+            {PHASE1.enableOnlineBooking && !monthly && (
                 <AvailabilityCalendar
                     city={listing.location?.city ?? ""}
                     range={range}

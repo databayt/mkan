@@ -89,9 +89,9 @@ export function FinishSetupForm() {
               </div>
               <div className="text-end">
                 <p className="text-lg font-medium">
-                  {fill(t?.perNight ?? '{price} / night', {
-                    price: formatCurrency(listing.pricePerNight || 0, lang, listing.currency),
-                  })}
+                  {listing.rentPeriod === 'MONTHLY'
+                    ? fill(t?.perMonth ?? '{price} / month', { price: formatCurrency(listing.priceMonth || 0, lang, listing.currency) })
+                    : fill(t?.perNight ?? '{price} / night', { price: formatCurrency(listing.pricePerNight || 0, lang, listing.currency) })}
                 </p>
               </div>
             </div>

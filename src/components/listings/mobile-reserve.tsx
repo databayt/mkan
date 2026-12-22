@@ -57,7 +57,7 @@ const MobileReserve = ({ className = "" }: { className?: string }) => {
   const { locale } = useLocale();
   const dict = useDictionary();
   const isAr = locale === "ar";
-  const { listingId, range, state, nights, total, currency, phone, rating, reviewsCount } = useMobileBooking();
+  const { listingId, range, state, nights, total, currency, phone, rating, reviewsCount, monthlyRent } = useMobileBooking();
 
   const t = {
     addDates: isAr ? "أضف التواريخ لعرض الأسعار" : "Add dates for prices",
@@ -156,7 +156,22 @@ const MobileReserve = ({ className = "" }: { className?: string }) => {
         className="border-t border-[#DDDDDD] bg-white px-6 pt-3"
         style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}
       >
-        {state === "noDates" ? (
+        {monthlyRent != null ? (
+          <div className="flex items-center justify-between gap-4">
+            <p className="min-w-0 text-base leading-6 text-[#222222]">
+              <span className="font-bold">{monthlyRent > 0 ? formatCurrency(monthlyRent, locale, currency) : "—"}</span>{" "}
+              {dict?.agent?.badges?.perMonth ?? "a month"}
+            </p>
+            <a
+              href={`tel:${phone}`}
+              className={`${CTA_CLASS} shrink-0`}
+              style={{ background: BRAND_GRADIENT, minWidth: 112 }}
+              onClick={() => trackEvent(listingId, "CONTACT_PHONE_CLICK")}
+            >
+              {t.call}
+            </a>
+          </div>
+        ) : state === "noDates" ? (
           <div>
             <button type="button" onClick={scrollToCalendar} className="block text-start">
               <span className="text-base font-bold leading-5 text-[#222222]">{t.addDates}</span>

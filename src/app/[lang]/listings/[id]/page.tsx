@@ -405,6 +405,7 @@ export default async function ListingPage({ params, searchParams }: ListingPageP
         <MobileBookingProvider
           listingId={listingId}
           pricePerNight={serializedListing.pricePerNight ?? 0}
+          monthlyRent={serializedListing.rentPeriod === "MONTHLY" ? (serializedListing.priceMonth ?? 0) : null}
           currency={serializedListing.currency ?? "SDG"}
           cleaningFee={serializedListing.cleaningFee ?? 0}
           city={serializedListing.location?.city ?? ""}

@@ -28,7 +28,7 @@ export default function PricingPage() {
   const lang = (params?.lang ?? "en") as Locale;
   const { value, setValue, dirty, saving, save, listing } = useEditorField<PriceForm>(
     (l) => ({
-      price: l.pricePerNight ?? 0,
+      price: (l.rentPeriod === "MONTHLY" ? l.priceMonth : l.pricePerNight) ?? 0,
       cleaning: l.cleaningFee ?? 0,
       weekly: l.weeklyDiscount ?? 0,
       monthly: l.monthlyDiscount ?? 0,
@@ -43,8 +43,11 @@ export default function PricingPage() {
   const set = (k: keyof PriceForm) => (v: string) =>
     setValue({ ...value, [k]: Number(v) || 0 });
 
+  const monthly = listing?.rentPeriod === "MONTHLY";
+  const priceLabel = monthly ? (pp?.monthLabel ?? "Monthly rent") : (pp?.label ?? "Per-night price");
+
   const onSave = () =>
-    save({
+    save(monthly ? { priceMonth: value.price } : {
       pricePerNight: value.price,
       cleaningFee: value.cleaning,
       weeklyDiscount: value.weekly,
@@ -52,7 +55,7 @@ export default function PricingPage() {
     });
 
   // Estimated guest price preview (base + cleaning).
-  const guestTotal = value.price + value.cleaning;
+  const guestTotal = value.price + (monthly ? 0 : value.cleaning);
 
   return (
     <EditorSection
@@ -62,7 +65,7 @@ export default function PricingPage() {
       <div className="space-y-6">
         <div>
           <label className="mb-2 block font-medium">
-            {pp?.label ?? "Per-night price"}
+            {priceLabel}
           </label>
           <TextField
             type="number"
@@ -73,7 +76,7 @@ export default function PricingPage() {
           />
         </div>
 
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
+        {!monthly && <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
           <div>
             <label className="mb-2 block font-medium">{pp?.cleaningFee ?? "Cleaning fee"}</label>
             <TextField type="number" value={String(value.cleaning)} onChange={set("cleaning")} prefix={currency} placeholder="0" />
@@ -86,15 +89,15 @@ export default function PricingPage() {
             <label className="mb-2 block font-medium">{pp?.monthlyDiscount ?? "Monthly discount"}</label>
             <TextField type="number" value={String(value.monthly)} onChange={set("monthly")} prefix="%" placeholder="0" />
           </div>
-        </div>
+        </div>}
 
         {/* Guest price preview */}
         <div className="rounded-2xl border border-border p-5">
           <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">{pp?.label ?? "Per-night price"}</span>
+            <span className="text-muted-foreground">{priceLabel}</span>
             <span>{formatCurrency(value.price, lang, listingCurrency)}</span>
           </div>
-          {value.cleaning > 0 ? (
+          {!monthly && value.cleaning > 0 ? (
             <div className="mt-2 flex items-center justify-between text-sm">
               <span className="text-muted-foreground">{pp?.cleaningFee ?? "Cleaning fee"}</span>
               <span>{formatCurrency(value.cleaning, lang, listingCurrency)}</span>

@@ -31,6 +31,8 @@ function mapPrismaListingToClient(src: ListingPayload): Listing {
     title: src.title ?? undefined,
     description: src.description ?? undefined,
     pricePerNight: src.pricePerNight ?? undefined,
+    rentPeriod: src.rentPeriod ?? undefined,
+    priceMonth: src.priceMonth ?? undefined,
     currency: src.currency ?? undefined,
     securityDeposit: src.securityDeposit ?? undefined,
     applicationFee: src.applicationFee ?? undefined,

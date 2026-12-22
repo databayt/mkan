@@ -1,5 +1,6 @@
 "use client"
 
+import { cardPrice } from '@/lib/listing-price'
 import { useState } from 'react'
 import { useListing, useHostNavigation } from '../use-listing'
 import { publishListing } from '../actions'
@@ -57,7 +58,7 @@ export function useFinishSetup() {
   const canPublish = listing && 
     listing.title && 
     listing.description && 
-    listing.pricePerNight && 
+    cardPrice(listing) && 
     listing.propertyType && 
     listing.bedrooms !== undefined && 
     listing.bathrooms !== undefined &&
@@ -69,7 +70,7 @@ export function useFinishSetup() {
   const missingRequirements = []
   if (!listing?.title) missingRequirements.push('Title')
   if (!listing?.description) missingRequirements.push('Description')
-  if (!listing?.pricePerNight) missingRequirements.push('Price per night')
+  if (!listing || !cardPrice(listing)) missingRequirements.push('Price')
   if (!listing?.propertyType) missingRequirements.push('Property type')
   if (listing?.bedrooms === undefined) missingRequirements.push('Bedrooms')
   if (listing?.bathrooms === undefined) missingRequirements.push('Bathrooms')

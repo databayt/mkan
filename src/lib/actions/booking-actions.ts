@@ -137,6 +137,7 @@ export async function createBooking(data: unknown) {
         isPublished: true,
         draft: true,
         pricePerNight: true,
+        rentPeriod: true,
         cleaningFee: true,
         weeklyDiscount: true,
         monthlyDiscount: true,
@@ -151,6 +152,11 @@ export async function createBooking(data: unknown) {
 
     if (!listing.isPublished || listing.draft) {
       throw new Error("Listing is not available for booking");
+    }
+
+    // Let by the month: it has no nightly price, so a night would be booked for nothing.
+    if (listing.rentPeriod === "MONTHLY") {
+      throw new Error("This home is let by the month");
     }
 
     if (guestCount > listing.guestCount) {

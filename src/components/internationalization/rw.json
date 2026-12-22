@@ -2049,7 +2049,15 @@
         "subtitle": "Inama: SDG 25,000. Ushobora gushyiraho igiciro cy'impera z'icyumweru nyuma.",
         "guestPriceBeforeTaxes": "Igiciro cy'umushyitsi mbere y'imisoro SDG {price}",
         "viewSimilarListings": "Reba amatangazo asa",
-        "learnMoreAboutPricing": "Menya byinshi ku biciro"
+        "learnMoreAboutPricing": "Menya byinshi ku biciro",
+        "byMonth": "Ku kwezi",
+        "byNight": "Ku ijoro",
+        "monthTitle": "Noneho, shyiraho ubukode bw'ukwezi",
+        "monthSubtitle": "Ubukode bwose bw'ukwezi kumwe. Ushobora kubuhindura igihe cyose.",
+        "nightSubtitle": "Ushobora kugihindura igihe cyose.",
+        "tenantSees": "Abakodesha bazabona {price} / ukwezi",
+        "noDiscounts": "Igabanywa ni iry'amazu akodeshwa ku ijoro. Inzu yawe ikodeshwa ku kwezi, nta cyo ushyiraho hano.",
+        "letHow": "Iyi nzu ikodeshwa ite?"
       },
       "privacyType": {
         "title": "Abashyitsi bazaba bafite ubuhe bwoko bw'ahantu?",
@@ -4021,7 +4029,8 @@
       "saveDraft": "Bika nk'ritararangira",
       "publishing": "Birimo gutangazwa...",
       "publish": "Tangaza itangazo",
-      "editLater": "Ushobora guhindura itangazo ryawe igihe icyo ari cyo cyose nyuma yo gutangaza"
+      "editLater": "Ushobora guhindura itangazo ryawe igihe icyo ari cyo cyose nyuma yo gutangaza",
+      "perMonth": "{price} / ukwezi"
     },
     "common": {
       "next": "Komeza",
@@ -4126,7 +4135,8 @@
       "total": "Yose hamwe",
       "cleaningFee": "Ikiguzi cy'isuku",
       "weeklyDiscount": "Igabanyirizwa ry'icyumweru",
-      "monthlyDiscount": "Igabanyirizwa ry'ukwezi"
+      "monthlyDiscount": "Igabanyirizwa ry'ukwezi",
+      "monthLabel": "Ubukode bw'ukwezi"
     },
     "houseRules": {
       "heading": "Shyiraho amategeko y'inzu",
@@ -4565,7 +4575,8 @@
       "save": "Bika",
       "saving": "Kubika…",
       "valueNightStay": "Kuguma amajoro {min}–{max}",
-      "settings": "Igenamiterere"
+      "settings": "Igenamiterere",
+      "valuePerMonth": "{price} ku kwezi"
     },
     "placeholder": {
       "configTitle": "Igenamiterere rya {title}",

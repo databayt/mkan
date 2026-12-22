@@ -20,6 +20,9 @@ import { logger } from "@/lib/logger";
 import { zoneKeyFor } from "@/lib/geo/zone";
 import { assertRateLimit } from "@/lib/rate-limit";
 import { ensureListingCode } from "@/lib/listing-code-server";
+import { COUNTRIES } from "@/lib/country";
+import { requestCountry } from "@/lib/country-server";
+import { cardPrice } from "@/lib/listing-price";
 
 const listingIdSchema = z.number().int().positive();
 
@@ -27,6 +30,9 @@ const listingFormDataSchema = z.object({
   title: z.string().max(200).optional(),
   description: z.string().max(10000).optional(),
   pricePerNight: z.number().min(0).optional(),
+  // How the price is quoted: a MONTHLY home carries its rent in priceMonth.
+  rentPeriod: z.enum(["NIGHTLY", "MONTHLY"]).optional(),
+  priceMonth: z.number().min(0).max(1_000_000_000).optional(),
   securityDeposit: z.number().min(0).optional(),
   applicationFee: z.number().min(0).optional(),
   bedrooms: z.number().int().min(0).optional(),
@@ -88,6 +94,8 @@ export type ListingFormData = {
   title?: string;
   description?: string;
   pricePerNight?: number;
+  rentPeriod?: "NIGHTLY" | "MONTHLY";
+  priceMonth?: number;
   securityDeposit?: number;
   applicationFee?: number;
   cleaningFee?: number;
@@ -185,8 +193,15 @@ export async function createListing(data: unknown = {}) {
       locationId = location.id;
     }
 
+    // The site the owner is on decides the money and how homes are usually let there: by the month in
+    // Rwanda, by the night in Sudan. The owner can change the period; the currency is never theirs to set.
+    const country = await requestCountry();
+
     // Create listing
     const listingData: Prisma.ListingCreateInput = {
+      currency: COUNTRIES[country].currency,
+      rentPeriod: validData.rentPeriod ?? (country === "RW" ? "MONTHLY" : "NIGHTLY"),
+      priceMonth: validData.priceMonth,
       title: validData.title,
       description: validData.description,
       pricePerNight: validData.pricePerNight,
@@ -556,6 +571,8 @@ export async function updateListing(id: unknown, data: unknown) {
       ...(d.title !== undefined && { title: d.title }),
       ...(d.description !== undefined && { description: d.description }),
       ...(d.pricePerNight !== undefined && { pricePerNight: d.pricePerNight }),
+      ...(d.rentPeriod !== undefined && { rentPeriod: d.rentPeriod }),
+      ...(d.priceMonth !== undefined && { priceMonth: d.priceMonth }),
       ...(d.securityDeposit !== undefined && { securityDeposit: d.securityDeposit }),
       ...(d.applicationFee !== undefined && { applicationFee: d.applicationFee }),
       ...(d.bedrooms !== undefined && { bedrooms: d.bedrooms }),
@@ -727,10 +744,11 @@ export async function publishListing(id: unknown) {
     }
 
     // Validate listing completeness
-    const requiredFields = ["title", "description", "pricePerNight", "propertyType", "bedrooms", "bathrooms"];
+    const requiredFields = ["title", "description", "propertyType", "bedrooms", "bathrooms"];
     const missingFields = requiredFields.filter(
       (field) => !existingListing[field as keyof typeof existingListing]
     );
+    if (!cardPrice(existingListing)) missingFields.push("price");
 
     if (missingFields.length > 0) {
       throw new Error(`Cannot publish listing. Missing required fields: ${missingFields.join(", ")}`);

@@ -52,6 +52,9 @@ vi.mock("@/lib/logger", () => ({
   },
 }));
 
+const country = vi.hoisted(() => ({ now: "SD" as "SD" | "RW" }));
+vi.mock("@/lib/country-server", () => ({ requestCountry: vi.fn(async () => country.now) }));
+
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
 import {
@@ -577,5 +580,41 @@ describe("searchListings", () => {
     mockDb.listing.findMany.mockRejectedValue(new Error("DB down"));
 
     await expect(searchListings({})).rejects.toThrow("Failed to search");
+  });
+});
+
+describe("rent by the month", () => {
+  const asOwner = () => mockAuth.mockResolvedValue(authenticatedSession as never);
+  const complete = { id: 1, hostId: "user-1", title: "T", description: "D", propertyType: "Apartment", bedrooms: 1, bathrooms: 1, location: { id: 1 } };
+
+  it.each([
+    ["RW", "RWF", "MONTHLY"],
+    ["SD", "SDG", "NIGHTLY"],
+  ] as const)("a home started on the %s site is priced in %s, %s", async (now, currency, rentPeriod) => {
+    country.now = now;
+    asOwner();
+    mockDb.listing.create.mockResolvedValue({ id: 1 } as never);
+    await createListing({ draft: true });
+    expect(mockDb.listing.create.mock.calls[0]![0].data).toMatchObject({ currency, rentPeriod });
+    country.now = "SD";
+  });
+
+  it("saves the monthly rent, and never a currency sent by the browser", async () => {
+    asOwner();
+    mockDb.listing.findUnique.mockResolvedValue({ hostId: "user-1", locationId: null } as never);
+    mockDb.listing.update.mockResolvedValue({ id: 1 } as never);
+    await updateListing(1, { rentPeriod: "MONTHLY", priceMonth: 450000, currency: "USD" });
+    const data = mockDb.listing.update.mock.calls[0]![0].data;
+    expect(data).toMatchObject({ rentPeriod: "MONTHLY", priceMonth: 450000 });
+    expect(data).not.toHaveProperty("currency");
+  });
+
+  it("publishes a monthly home on its rent alone, and refuses one without it", async () => {
+    asOwner();
+    mockDb.listing.findUnique.mockResolvedValue({ ...complete, rentPeriod: "MONTHLY", priceMonth: 450000, pricePerNight: null } as never);
+    mockDb.listing.update.mockResolvedValue({ id: 1 } as never);
+    expect((await publishListing(1)).success).toBe(true);
+    mockDb.listing.findUnique.mockResolvedValue({ ...complete, rentPeriod: "MONTHLY", priceMonth: null, pricePerNight: 9000 } as never);
+    await expect(publishListing(1)).rejects.toThrow("Missing required fields: price");
   });
 });

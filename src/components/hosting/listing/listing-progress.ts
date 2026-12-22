@@ -1,3 +1,4 @@
+import { cardPrice } from "@/lib/listing-price";
 import { Listing } from '@/types/listing';
 
 // Define the step order for the hosting flow
@@ -35,9 +36,9 @@ const stepValidations = {
   'finish-setup': (listing: Listing) => !!listing.description,
   'instant-book': (listing: Listing) => !!listing.description,
   'visibility': (listing: Listing) => !!listing.description,
-  'price': (listing: Listing) => !!listing.pricePerNight,
-  'discount': (listing: Listing) => !!listing.pricePerNight,
-  'legal': (listing: Listing) => !!listing.pricePerNight
+  'price': (listing: Listing) => !!cardPrice(listing),
+  'discount': (listing: Listing) => !!cardPrice(listing),
+  'legal': (listing: Listing) => !!cardPrice(listing)
 };
 
 /**

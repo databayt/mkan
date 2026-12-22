@@ -102,8 +102,9 @@ const DiscountPage = ({ params }: DiscountPageProps) => {
   return (
     <HostStepLayout
       title={dict.hosting.pages.discount.title}
-      subtitle={dict.hosting.pages.discount.subtitle}
+      subtitle={listing?.rentPeriod === 'MONTHLY' ? dict.hosting.pages.price.noDiscounts : dict.hosting.pages.discount.subtitle}
     >
+      {listing?.rentPeriod !== 'MONTHLY' && (
       <div className="space-y-4">
         {discounts.map((discount) => (
           <Card
@@ -149,6 +150,7 @@ const DiscountPage = ({ params }: DiscountPageProps) => {
           </Card>
         ))}
       </div>
+      )}
     </HostStepLayout>
   );
 };

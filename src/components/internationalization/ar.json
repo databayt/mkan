@@ -2049,7 +2049,15 @@
         "subtitle": "نصيحة: ٢٥٬٠٠٠ ج.س. يمكنك تحديد سعر عطلة نهاية الأسبوع لاحقاً.",
         "guestPriceBeforeTaxes": "سعر الضيف قبل الضرائب {price} ج.س",
         "viewSimilarListings": "عرض إعلانات مشابهة",
-        "learnMoreAboutPricing": "تعرف على المزيد عن التسعير"
+        "learnMoreAboutPricing": "تعرف على المزيد عن التسعير",
+        "byMonth": "بالشهر",
+        "byNight": "بالليلة",
+        "monthTitle": "الآن، حدد الإيجار الشهري",
+        "monthSubtitle": "الإيجار الكامل لشهر واحد. يمكنك تغييره في أي وقت.",
+        "nightSubtitle": "يمكنك تغييره في أي وقت.",
+        "tenantSees": "سيرى المستأجر {price} / شهر",
+        "noDiscounts": "الخصومات للمنازل المؤجرة بالليلة. منزلك مؤجر بالشهر، فلا شيء لتحديده هنا.",
+        "letHow": "كيف يؤجَّر هذا المنزل؟"
       },
       "privacyType": {
         "title": "ما نوع المكان الذي سيحصل عليه الضيوف؟",
@@ -4021,7 +4029,8 @@
       "saveDraft": "حفظ كمسودة",
       "publishing": "جارٍ النشر...",
       "publish": "نشر القائمة",
-      "editLater": "يمكنك دائمًا تعديل قائمتك بعد النشر"
+      "editLater": "يمكنك دائمًا تعديل قائمتك بعد النشر",
+      "perMonth": "{price} / شهر"
     },
     "common": {
       "next": "التالي",
@@ -4126,7 +4135,8 @@
       "total": "الإجمالي",
       "cleaningFee": "رسوم التنظيف",
       "weeklyDiscount": "خصم أسبوعي",
-      "monthlyDiscount": "خصم شهري"
+      "monthlyDiscount": "خصم شهري",
+      "monthLabel": "الإيجار الشهري"
     },
     "houseRules": {
       "heading": "حدّد قواعد المنزل",
@@ -4565,7 +4575,8 @@
       "save": "حفظ",
       "saving": "جارٍ الحفظ…",
       "valueNightStay": "{min}–{max} ليلة",
-      "settings": "الإعدادات"
+      "settings": "الإعدادات",
+      "valuePerMonth": "{price} لكل شهر"
     },
     "placeholder": {
       "configTitle": "إعدادات {title}",

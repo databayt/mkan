@@ -39,6 +39,7 @@ interface MobileBookingValue {
   /** Stay total (nights × rate + cleaning fee) — the all-fees-included price. */
   total: number;
   pricePerNight: number;
+  monthlyRent: number | null;
   /** ISO 4217 code of the listing's own currency. */
   currency: string;
   city: string;
@@ -70,6 +71,8 @@ function parseDateParam(value?: string): Date | undefined {
 interface MobileBookingProviderProps {
   listingId: number;
   pricePerNight: number;
+  /** The rent of a home let by the month: it has no nightly dates to pick. */
+  monthlyRent?: number | null;
   currency?: string | null;
   cleaningFee?: number;
   city?: string;
@@ -85,6 +88,7 @@ interface MobileBookingProviderProps {
 export function MobileBookingProvider({
   listingId,
   pricePerNight,
+  monthlyRent = null,
   currency: currencyProp,
   cleaningFee = 0,
   city = "",
@@ -155,20 +159,22 @@ export function MobileBookingProvider({
       nights,
       total: nights * pricePerNight + (nights > 0 ? cleaningFee : 0),
       pricePerNight,
+      monthlyRent,
       currency: currencyProp || "SDG",
       city,
       phone,
       rating,
       reviewsCount,
     };
-  }, [listingId, range, blockedDates, pricePerNight, currencyProp, cleaningFee, city, phone, rating, reviewsCount]);
+  }, [listingId, range, blockedDates, pricePerNight, monthlyRent, currencyProp, cleaningFee, city, phone, rating, reviewsCount]);
 
   return <MobileBookingContext.Provider value={value}>{children}</MobileBookingContext.Provider>;
 }
 
 /** The inline calendar section, bound to the shared range + blocked days. */
 export function MobileBookingCalendar() {
-  const { city, range, setRange, blockedDates } = useMobileBooking();
+  const { city, range, setRange, blockedDates, monthlyRent } = useMobileBooking();
+  if (monthlyRent != null) return null;
   return (
     <div id={MOBILE_CALENDAR_ANCHOR} className="scroll-mt-4">
       <MobileCalendar

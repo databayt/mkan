@@ -1,5 +1,6 @@
 "use client";
 
+import { cardPrice } from "@/lib/listing-price";
 import React from "react";
 import Image from "next/image";
 import { useParams, usePathname, useRouter } from "next/navigation";
@@ -51,10 +52,11 @@ const ListingSidebar = () => {
 
   // ---- value sub-lines derived from the real listing ----
   const notSet = t("notSet", "Not set");
+  const set = listing ? cardPrice(listing) : null;
   const price =
-    listing?.pricePerNight != null
-      ? fill(t("valuePerNight", "{price} per night"), {
-          price: formatCurrency(listing.pricePerNight, lang, listing.currency),
+    listing && set
+      ? fill(set.per === "month" ? t("valuePerMonth", "{price} per month") : t("valuePerNight", "{price} per night"), {
+          price: formatCurrency(set.amount, lang, listing.currency),
         })
       : notSet;
   const guests =

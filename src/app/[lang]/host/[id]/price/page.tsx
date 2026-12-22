@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { ChevronDown } from 'lucide-react';
 import { useHostValidation } from '@/context/onboarding-validation-context';
 import { ListingProvider, useListing } from '@/components/host/use-listing';
+import { cn } from '@/lib/utils';
 import { useDictionary } from '@/components/internationalization/dictionary-context';
 
 interface PricePageProps {
@@ -18,25 +19,30 @@ interface PricePageProps {
 }
 
 // The input keeps a plain latin ISO prefix in both locales; the code is the
-// listing's own currency (a brand-new listing defaults to SDG). This step only
-// edits pricePerNight — it never changes the currency.
+// listing's own currency, set from the site it was started on. This step sets how
+// the home is let (by the month or by the night) and that price, never the currency.
+type Period = 'NIGHTLY' | 'MONTHLY';
 
 const PricePageContent = ({ params }: PricePageProps) => {
   const router = useRouter();
   const pathname = usePathname();
   const dict = useDictionary();
   const [id, setId] = React.useState<string>('');
-  const { enableNext } = useHostValidation();
+  const { enableNext, disableNext } = useHostValidation();
   const { listing, updateListingData, loadListing } = useListing();
   const routeParams = useParams<{ lang?: string }>();
   const lang = (routeParams?.lang ?? 'en') as Locale;
   const listingCurrency = listing?.currency ?? 'SDG';
   const CURRENCY_PREFIX = `${listingCurrency} `;
-  // SDG default in a Port-Sudan-sane range (the old hardcoded "SR158" was the
-  // wrong currency and off by orders of magnitude for SDG nightly rates).
-  const [price, setPrice] = useState<number>(25000);
+  const [period, setPeriod] = useState<Period>('NIGHTLY');
+  const monthly = period === 'MONTHLY';
+  // Starts empty: a number the owner never typed must not become their price.
+  const [price, setPrice] = useState<number>(0);
   const [isFocused, setIsFocused] = useState<boolean>(false);
   const inputRef = React.useRef<HTMLInputElement>(null);
+  const hydrated = React.useRef(false);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = React.useRef<(() => Promise<void>) | null>(null);
 
   React.useEffect(() => {
     params.then((resolvedParams) => {
@@ -51,15 +57,43 @@ const PricePageContent = ({ params }: PricePageProps) => {
 
   // Load existing price from listing
   React.useEffect(() => {
-    if (listing?.pricePerNight) {
-      setPrice(listing.pricePerNight);
-    }
+    if (!listing || hydrated.current) return;
+    hydrated.current = true;
+    const saved: Period = listing.rentPeriod ?? 'NIGHTLY';
+    setPeriod(saved);
+    setPrice((saved === 'MONTHLY' ? listing.priceMonth : listing.pricePerNight) ?? 0);
   }, [listing]);
 
-  // Enable next button since we have a default price
   React.useEffect(() => {
-    enableNext();
-  }, [enableNext]);
+    if (price > 0) enableNext();
+    else disableNext();
+  }, [price, enableNext, disableNext]);
+
+  // One save per pause in typing, so a slow earlier save can never land after the last one.
+  const save = (next: Period, amount: number) => {
+    if (timer.current) clearTimeout(timer.current);
+    pending.current = () => updateListingData(next === 'MONTHLY' ? { rentPeriod: next, priceMonth: amount } : { rentPeriod: next, pricePerNight: amount });
+    timer.current = setTimeout(flush, 500);
+  };
+  const flush = () => {
+    const run = pending.current;
+    pending.current = null;
+    void run?.();
+  };
+  const flushRef = React.useRef(flush);
+  React.useEffect(() => {
+    flushRef.current = flush;
+  });
+  // Leaving the step saves what was typed last.
+  React.useEffect(() => () => flushRef.current(), []);
+
+  const choosePeriod = (next: Period) => {
+    if (next === period) return;
+    const amount = (next === 'MONTHLY' ? listing?.priceMonth : listing?.pricePerNight) ?? 0;
+    setPeriod(next);
+    setPrice(amount);
+    save(next, amount);
+  };
 
   React.useEffect(() => {
     // Auto-focus the input when component mounts
@@ -80,31 +114,39 @@ const PricePageContent = ({ params }: PricePageProps) => {
     }
   }, [price, isFocused]);
 
-  const handlePriceChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Strip everything but digits so edits anywhere in "SDG 25000" parse clean.
     const numValue = parseInt(e.target.value.replace(/[^\d]/g, ''), 10) || 0;
     setPrice(numValue);
-
-    // Update backend data with debouncing
-    try {
-      await updateListingData({
-        pricePerNight: numValue
-      });
-    } catch (error) {
-      console.error('Error updating price:', error);
-    }
+    save(period, numValue);
   };
 
   // Phase 1 is contact-only with no platform fees — the guest sees exactly the
   // nightly price (the old "+22" was a fabricated fee estimate).
   const guestPriceBeforeTaxes = price;
+  const t = dict.hosting.pages.price;
 
   return (
     <HostStepLayout
-      title={dict.hosting.pages.price.title}
-      subtitle={dict.hosting.pages.price.subtitle}
+      title={monthly ? t.monthTitle : t.title}
+      subtitle={monthly ? t.monthSubtitle : t.nightSubtitle}
     >
       <div className="flex flex-col items-center">
+        <div role="radiogroup" aria-label={t.letHow} className="mb-8 inline-flex rounded-full border border-border p-1">
+          {(['MONTHLY', 'NIGHTLY'] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="radio"
+              aria-checked={period === p}
+              onClick={() => choosePeriod(p)}
+              className={cn('h-10 rounded-full px-5 text-sm font-medium transition-colors', period === p ? 'bg-foreground text-background' : 'text-foreground hover:bg-muted')}
+            >
+              {p === 'MONTHLY' ? t.byMonth : t.byNight}
+            </button>
+          ))}
+        </div>
+
         {/* Large price display with edit functionality */}
         <div className="flex items-center justify-center mb-6">
           <div className="relative flex items-center">
@@ -161,7 +203,7 @@ const PricePageContent = ({ params }: PricePageProps) => {
         {/* Guest price info */}
         <div className="mb-4">
           <Button variant="ghost" className="inline-flex items-center space-x-2 text-muted-foreground hover:text-foreground">
-            <span>{dict.hosting.pages.price.guestPriceBeforeTaxes
+            <span>{(monthly ? t.tenantSees : t.guestPriceBeforeTaxes)
               // dictionary strings still bake in "SDG" / "ج.س" around {price}; formatCurrency adds the listing's own
               .replace(/\s*(SDG|ج\.س)\s*/g, ' ')
               .replace('{price}', formatCurrency(guestPriceBeforeTaxes, lang, listingCurrency))

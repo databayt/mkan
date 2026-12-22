@@ -1,5 +1,6 @@
 "use client";
 
+import { cardPrice } from "@/lib/listing-price";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -39,7 +40,7 @@ export function PublishToggleButton({ listing }: PublishToggleButtonProps) {
   const ready = !!(
     listing.title &&
     listing.description &&
-    listing.pricePerNight &&
+    cardPrice(listing) &&
     listing.location
   );
 

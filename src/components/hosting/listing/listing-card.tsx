@@ -1,4 +1,5 @@
 "use client";
+import { cardPrice } from "@/lib/listing-price";
 import { cdn } from "@/lib/cdn";
 
 import React from 'react';
@@ -49,13 +50,14 @@ const ListingCard: React.FC<ListingCardProps> = ({ listing, viewType }) => {
     }
     // Draft: complete enough to publish (photos optional in phase 1) →
     // action required; otherwise still in progress.
-    const hasBasicInfo = listing.title && listing.description && listing.pricePerNight;
+    const hasBasicInfo = listing.title && listing.description && cardPrice(listing);
     if (hasBasicInfo && listing.location) {
       return { key: 'actionRequired', circleColor: 'bg-red-500' };
     }
     return { key: 'inProgress', circleColor: 'bg-orange-500' };
   };
 
+  const price = cardPrice(listing);
   const getListingImage = (listing: Listing): string | null =>
     listing.photoUrls && listing.photoUrls.length > 0 ? (listing.photoUrls[0] ?? null) : null;
 
@@ -153,9 +155,9 @@ const ListingCard: React.FC<ListingCardProps> = ({ listing, viewType }) => {
         {/* The live mobile card stops at title + subtitle; price and the
             publish toggle are desktop-only (mobile manages them in the
             editor / availability prompt). */}
-        {listing.pricePerNight && (
+        {price && (
           <p className="hidden text-xs font-medium text-gray-900 sm:text-sm lg:block">
-            {formatCurrency(listing.pricePerNight, locale, listing.currency ?? undefined)}/{dict.rental?.listing?.perNight ?? "night"}
+            {formatCurrency(price.amount, locale, listing.currency ?? undefined)}/{price.per === "month" ? (dict.rental?.listing?.perMonth ?? "month") : (dict.rental?.listing?.perNight ?? "night")}
           </p>
         )}
 
