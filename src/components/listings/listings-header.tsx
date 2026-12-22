@@ -1,5 +1,6 @@
 "use client";
 import { cdn } from "@/lib/cdn";
+import { PHASE1 } from "@/config/phase-flags";
 
 import React, { useEffect, useCallback, useRef, useState } from "react";
 import Link from "next/link";
@@ -547,28 +548,32 @@ const ListingsHeader = ({ disableScrollExpand: compactOnly = false, search }: Li
 
                   <DropdownMenuSeparator className="h-px" style={MENU_SEP_STYLE} />
 
-                  {/* Refer a Host */}
-                  <DropdownMenuItem asChild>
-                    <Link href={`/${locale}/refer`} className={MENU_ROW}>
-                      <span>{labels.referHost}</span>
-                    </Link>
-                  </DropdownMenuItem>
+                  {PHASE1.showUnbuiltPrograms && (
+                    <>
+                      {/* Refer a Host */}
+                      <DropdownMenuItem asChild>
+                        <Link href={`/${locale}/refer`} className={MENU_ROW}>
+                          <span>{labels.referHost}</span>
+                        </Link>
+                      </DropdownMenuItem>
 
-                  {/* Find a co-host */}
-                  <DropdownMenuItem asChild>
-                    <Link href={`/${locale}/co-hosts`} className={MENU_ROW}>
-                      <span>{labels.findCoHost}</span>
-                    </Link>
-                  </DropdownMenuItem>
+                      {/* Find a co-host */}
+                      <DropdownMenuItem asChild>
+                        <Link href={`/${locale}/co-hosts`} className={MENU_ROW}>
+                          <span>{labels.findCoHost}</span>
+                        </Link>
+                      </DropdownMenuItem>
 
-                  {/* Gift cards */}
-                  <DropdownMenuItem asChild>
-                    <Link href={`/${locale}/giftcards`} className={MENU_ROW}>
-                      <span>{labels.giftCards}</span>
-                    </Link>
-                  </DropdownMenuItem>
+                      {/* Gift cards */}
+                      <DropdownMenuItem asChild>
+                        <Link href={`/${locale}/giftcards`} className={MENU_ROW}>
+                          <span>{labels.giftCards}</span>
+                        </Link>
+                      </DropdownMenuItem>
 
-                  <DropdownMenuSeparator className="h-px" style={MENU_SEP_STYLE} />
+                      <DropdownMenuSeparator className="h-px" style={MENU_SEP_STYLE} />
+                    </>
+                  )}
 
                   {/* Help Center — for signed-in users it lives down here (the
                       personal links took the top slot); guests already saw it at

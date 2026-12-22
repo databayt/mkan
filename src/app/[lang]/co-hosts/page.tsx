@@ -1,4 +1,6 @@
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { PHASE1 } from "@/config/phase-flags";
 import { createMetadata } from "@/lib/metadata";
 import CoHostsContent from "./content";
 
@@ -13,6 +15,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ lang: string }>;
 }): Promise<Metadata> {
+  if (!PHASE1.showUnbuiltPrograms) return {}; // the 404 must not carry this page's title
   const { lang } = await params;
   return createMetadata({
     title: "Find a co-host",
@@ -23,5 +26,6 @@ export async function generateMetadata({
 }
 
 export default function CoHostsPage() {
+  if (!PHASE1.showUnbuiltPrograms) notFound();
   return <CoHostsContent />;
 }

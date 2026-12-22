@@ -1,5 +1,6 @@
 "use client";
 import { cdn } from "@/lib/cdn";
+import { PHASE1 } from "@/config/phase-flags";
 
 import Image from "next/image";
 import Link from "next/link";
@@ -89,9 +90,13 @@ export default function HostingMenuContent({
       { key: "help", icon: HelpCircle, label: t.getHelp ?? "Get help", href: `/${lang}/help` },
     ],
     [
-      { key: "cohost", icon: UserPlus, label: t.findCoHost ?? "Find a co-host", href: `/${lang}/co-hosts` },
+      ...(PHASE1.showUnbuiltPrograms
+        ? [{ key: "cohost", icon: UserPlus, label: t.findCoHost ?? "Find a co-host", href: `/${lang}/co-hosts` }]
+        : []),
       { key: "create", icon: Plus, label: t.createListing ?? "Create a new listing", href: `/${lang}/host` },
-      { key: "refer", icon: Users, label: t.referHost ?? "Refer a host", href: `/${lang}/refer` },
+      ...(PHASE1.showUnbuiltPrograms
+        ? [{ key: "refer", icon: Users, label: t.referHost ?? "Refer a host", href: `/${lang}/refer` }]
+        : []),
     ],
     [
       {

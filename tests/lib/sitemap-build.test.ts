@@ -49,6 +49,11 @@ describe("sitemap per host", () => {
     expect(u.every((x) => x.startsWith("https://www.mkan.rw/"))).toBe(true);
   });
 
+  it("never lists the pages hidden until their programs exist (gift cards, refer, co-hosts)", () => {
+    const hidden = /\/(giftcards|refer|co-hosts)$/;
+    expect([...urls("SD"), ...urls("RW")].filter((x) => hidden.test(x))).toEqual([]);
+  });
+
   it("hreflang lists only the site's own languages", () => {
     const rw = sitemapEntries({ country: "RW", listings: [], offices: [] }).find((e) => e.url === "https://www.mkan.rw/en");
     expect(Object.keys(rw!.alternates!.languages!).sort()).toEqual(["ar", "en", "fr", "rw"]);

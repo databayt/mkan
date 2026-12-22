@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { PHASE1 } from "@/config/phase-flags";
 import { COUNTRIES, offeredLocales, rwLive, type Country } from "@/lib/country";
 import { originFor } from "@/lib/metadata";
 
@@ -34,9 +35,7 @@ const SD_STATIC = [
   "/travel/offices",
   "/travel/search",
   "/help",
-  "/co-hosts",
-  "/refer",
-  "/giftcards",
+  ...(PHASE1.showUnbuiltPrograms ? ["/co-hosts", "/refer", "/giftcards"] : []),
   "/privacy",
   "/terms",
   "/cookies",

@@ -1,4 +1,6 @@
 import { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { PHASE1 } from "@/config/phase-flags";
 import { createMetadata } from "@/lib/metadata";
 import ReferContent from "./content";
 
@@ -13,6 +15,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ lang: string }>;
 }): Promise<Metadata> {
+  if (!PHASE1.showUnbuiltPrograms) return {}; // the 404 must not carry this page's title
   const { lang } = await params;
   return createMetadata({
     title: "Refer a host, earn cash",
@@ -23,5 +26,6 @@ export async function generateMetadata({
 }
 
 export default function ReferPage() {
+  if (!PHASE1.showUnbuiltPrograms) notFound();
   return <ReferContent />;
 }

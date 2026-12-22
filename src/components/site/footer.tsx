@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PHASE1 } from "@/config/phase-flags";
 import { ReportIssue } from "@/components/report-issue/mkan-report-issue";
 import { useDictionary } from "@/components/internationalization/dictionary-context";
 import { useLocale } from "@/components/internationalization/use-locale";
@@ -56,15 +57,19 @@ export default function Footer() {
       title: f.hosting ?? "Hosting",
       links: [
         { label: f.becomeHost ?? "Become a host", href: "/host" },
-        { label: f.coHosts ?? "Find a co-host", href: "/co-hosts" },
-        { label: f.referHost ?? "Refer a host", href: "/refer" },
+        ...(PHASE1.showUnbuiltPrograms
+          ? [
+              { label: f.coHosts ?? "Find a co-host", href: "/co-hosts" },
+              { label: f.referHost ?? "Refer a host", href: "/refer" },
+            ]
+          : []),
       ],
     },
     {
       title: dict.common?.brandName ?? "Mkan",
       links: [
         { label: f.todayHomes ?? "Today on Mkan", href: "/today" },
-        { label: f.giftCards ?? "Gift cards", href: "/giftcards" },
+        ...(PHASE1.showUnbuiltPrograms ? [{ label: f.giftCards ?? "Gift cards", href: "/giftcards" }] : []),
         { label: f.docs ?? "Docs", href: "/docs" },
       ],
     },

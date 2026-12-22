@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { PHASE1 } from "@/config/phase-flags";
 import Link from "next/link";
 import Image from "next/image";
 import { useSession, signOut } from "next-auth/react";
@@ -260,11 +261,13 @@ const MobileNav = ({ isLandingPage = false }: MobileNavProps) => {
                 </div>
               </Link>
 
-              <div className="mt-1">
-                {row("/refer", <ReferGlyph size={24} />, t.referHost)}
-                {row("/co-hosts", <CoHostGlyph size={24} />, t.findCoHost)}
-                {row("/giftcards", <GiftCardGlyph size={24} />, t.giftCards)}
-              </div>
+              {PHASE1.showUnbuiltPrograms && (
+                <div className="mt-1">
+                  {row("/refer", <ReferGlyph size={24} />, t.referHost)}
+                  {row("/co-hosts", <CoHostGlyph size={24} />, t.findCoHost)}
+                  {row("/giftcards", <GiftCardGlyph size={24} />, t.giftCards)}
+                </div>
+              )}
 
               <Divider />
 

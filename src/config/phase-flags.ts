@@ -88,6 +88,13 @@ export const PHASE1 = {
    *  Phase 2: rebuild from real verified TransportOffice logos, or sign partnerships. */
   showTransportOperatorLogos: false,
 
+  // ── Pages for programs that do not exist yet ────────────────────────────
+
+  /** /giftcards, /refer and /co-hosts: the pages answer 404, and their menu rows, footer links and
+   *  sitemap entries are gone. Gift cards cannot be bought, no referral is tracked or paid, and the
+   *  co-host search has nobody to find. Turn on only once all three are real, or split the flag. */
+  showUnbuiltPrograms: false,
+
   // NOTE: reviews are gated on REAL data, not a flag — render the rating/reviews chip only
   // when `numberOfReviews > 0` (never the fabricated "★ 4.8 · 128 reviews").
 } as const;

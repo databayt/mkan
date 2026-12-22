@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { PHASE1 } from "@/config/phase-flags";
 import Link from "next/link";
 import { createPortal } from "react-dom";
 import { signOut } from "next-auth/react";
@@ -120,9 +121,13 @@ export function HostingMenuSheet({
             <Divider />
 
             {textRow("/host", menu?.createListing ?? "Create a new listing")}
-            {textRow("/refer", menu?.referHost ?? "Refer a Host")}
-            {textRow("/co-hosts", menu?.findCoHost ?? "Find a co-host")}
-            {textRow("/giftcards", menu?.giftCards ?? "Gift cards")}
+            {PHASE1.showUnbuiltPrograms && (
+              <>
+                {textRow("/refer", menu?.referHost ?? "Refer a Host")}
+                {textRow("/co-hosts", menu?.findCoHost ?? "Find a co-host")}
+                {textRow("/giftcards", menu?.giftCards ?? "Gift cards")}
+              </>
+            )}
 
             <Divider />
 
