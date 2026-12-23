@@ -104,6 +104,8 @@ export function pickFrames(a: FrameLook, b: FrameLook): { picks: FramePick[]; dr
     // Two looks that name different rooms leave the photo without a claim.
     ok.push({ n: x.n, score, room: x.room === y.room ? x.room : 'detail', same: [x.same, y.same].filter((s): s is number => s != null) });
   });
+  // Words on half of the photos are a mark over the whole video, often a see-through one: the rest carry it too, only fainter.
+  if ((dropped.words ?? 0) >= 4 && dropped.words! * 2 >= a.views.length) return { picks: [], dropped: { ...dropped, words: dropped.words! + ok.length } };
   const picks: FramePick[] = [];
   const used = new Map<Room, number>();
   const twin = (p: (typeof ok)[number], q: { n: number }) => p.same.includes(q.n) || !!ok.find((o) => o.n === q.n)?.same.includes(p.n);

@@ -53,6 +53,12 @@ describe('photos cut from the video', () => {
     expect(picks.map((p) => p.n)).toEqual([4]);
     expect(dropped).toEqual({ person: 1, words: 1, collage: 1 });
   });
+  it('refuses every photo when a mark runs through the whole video', () => {
+    const rows = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => row(n, { words: n <= 4 }));
+    expect(pickFrames(look(rows), look(rows))).toEqual({ picks: [], dropped: { words: 8 } });
+    const few = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => row(n, { words: n <= 3 }));
+    expect(pickFrames(look(few), look(few)).picks.length).toBeGreaterThan(0);
+  });
   it('takes a still off for a person or a contact, and trusts no partial answer', () => {
     expect(parseStills('{"photos":[{"n":1,"person":true,"contact":false},{"n":2,"person":false,"contact":true},{"n":3,"person":false,"contact":false}]}', 3)).toEqual([true, true, false]);
     expect(parseStills('{"photos":[{"n":1,"person":true}]}', 2)).toBeNull();
