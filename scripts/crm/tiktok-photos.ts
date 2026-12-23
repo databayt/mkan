@@ -31,7 +31,7 @@ import { hasHomePhotos, ROOMS, type Room } from '../../src/lib/home-photos';
 import { dHashFromGrey, hamming } from '../../src/lib/pricing/risk-pure';
 import { AnthropicCap, MONTHLY_CAP_USD, monthSpend, runAnthropic } from './anthropic-reader';
 import { firstLine, ocrBin, ocrBoxes } from './tiktok-ocr';
-import { frameViews, type Frames } from './tiktok-frames';
+import { photoEye, frameViews, type Frames } from './tiktok-frames';
 import { fetchFailure } from './tiktok-post-pure';
 import { rwandaPhonesInText } from './tiktok-pure';
 import { ALONE_PROMPT, FRAME_PROMPT, PAIR_PROMPT, parseFrames, pickFrames, type FrameLook, type FramePick, aloneProblem, bothLooks, digits, filedAs, brake, dropReason, jsonIn, MIN_GOOD, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, wordsOf } from './tiktok-photos-pure';
@@ -275,6 +275,9 @@ async function coverOf(h: Home, dir: string, best: string | null, ask: (files: s
   if (!res.ok) throw new Error('the cover could not be read');
   const file = join(dir, 'cover.jpg');
   writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  const [seen] = JSON.parse(execFileSync(photoEye(), [file], { encoding: 'utf8', timeout: 60_000 })) as { faces: [number, number][]; people: [number, number][] }[];
+  // Each is [how sure, share of the picture]. A figure this large is the picture's subject, whatever the reader says.
+  if (seen?.faces.some(([c, area]) => c > 0.5 && area > 0.002) || seen?.people.some(([c, area]) => c > 0.5 && area > 0.03)) return null;
   const [a, b] = await ask([file]);
   const why = [a.views[0]!.why, b.views[0]!.why];
   // Both looks must see it: a wrong word here would take a home's only picture away.
