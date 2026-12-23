@@ -23,7 +23,7 @@ export async function TodayRow({ lang, d }: { lang: Locale; d: Dictionary }) {
   const latest = await loadLatest();
   const t = d.today;
   const perMonth = d.agent?.card?.perMonth ?? "/ month";
-  const homes = (latest?.homes ?? []).filter((h) => h.videoPosterUrl ?? h.photo).slice(0, MAX_HOMES);
+  const homes = (latest?.homes ?? []).filter((h) => h.photo).slice(0, MAX_HOMES);
   if (!latest || homes.length < MIN_HOMES) return null;
   return (
     <HomeRow

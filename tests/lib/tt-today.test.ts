@@ -36,9 +36,10 @@ describe("todayPosts / latestDay", () => {
     );
     expect((await todayPosts(db, "2026-11-15")).map((h) => h.id)).toEqual([2, 1]);
   });
-  it("carries the poster and video", async () => {
+  it("carries one picture and never a video", async () => {
     const [h] = await todayPosts(fake([post(1, "2026-11-15T05:00:00Z")], [listing(1)]), "2026-11-15");
-    expect(h).toMatchObject({ ref: "K1", videoPosterUrl: "https://cdn/1.jpg", videoUrl: "https://cdn/1.mp4" });
+    expect(h).toMatchObject({ ref: "K1", photo: "https://cdn/1.jpg" });
+    expect(h).not.toHaveProperty("videoUrl");
   });
   it("today's homes when there are any; else the latest earlier day, flagged", async () => {
     const posts = [post(1, "2026-11-13T07:00:00Z"), post(2, "2026-11-14T07:00:00Z"), post(3, "2026-11-14T09:00:00Z")];
