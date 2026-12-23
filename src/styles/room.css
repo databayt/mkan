@@ -84,25 +84,29 @@
 
 /* ── /k, a broker's home ──────────────────────────────────────────────────
    The room page's own shape, measured on airbnb.com: on a phone the photo runs edge to edge, a white
-   sheet rises 28px over it and a bar with the price stays at the bottom; from lg the title, the photos
-   across the page, then 7/12 + 4/12. Unlayered on purpose: it outranks the utilities on shared parts. */
+   sheet rises 24px over it and a bar with the price stays at the bottom; from lg the title, the photos
+   across the page, then 7/12 + 4/12 with the sticky card, then full width. Unlayered on purpose: it
+   outranks the utilities on shared parts. */
 .k-top { position: absolute; z-index: 10; top: 10px; inset-inline: 13px; display: flex; justify-content: space-between; }
 .k-round { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 40px; height: 40px; border-radius: 9999px; background: rgb(255 255 255 / 0.9); color: #222222; font-size: 14px; font-weight: 500; }
 .k-strip { height: min(95vw, 60svh); }
-.k-hero { aspect-ratio: auto; height: 62svh; max-height: none; border-radius: 0; }
-.k-hero .vh-mute { bottom: 40px; }
-.k-count { position: absolute; inset-inline-end: 12px; bottom: 40px; padding: 3px 9px; border-radius: 4px; background: rgb(34 34 34 / 0.66); color: #ffffff; font-size: 12px; line-height: 16px; font-weight: 500; pointer-events: none; }
-.k-grid { display: none; }
-.k-all { position: absolute; bottom: 24px; inset-inline-end: 24px; padding: 8px 16px; border-radius: 8px; background: #f2f2f2; color: #222222; font-size: 12px; line-height: 16px; font-weight: 500; }
+.k-count { position: absolute; inset-inline-end: 12px; bottom: 36px; padding: 3px 9px; border-radius: 4px; background: rgb(34 34 34 / 0.66); color: #ffffff; font-size: 12px; line-height: 16px; font-weight: 500; pointer-events: none; }
+.k-media > .room-gallery-empty { border-radius: 0; aspect-ratio: 4 / 3; }
+.k-gridbox { display: none; }
+.k-all { position: absolute; bottom: 24px; inset-inline-end: 24px; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding-inline: 16px; border-radius: 8px; background: #f2f2f2; color: #222222; font-size: 12px; line-height: 16px; font-weight: 500; cursor: pointer; }
 
-.k-sheet { position: relative; padding: 28px 24px 120px; border-radius: 28px 28px 0 0; background: #ffffff; color: #222222; }
-.k-media + .k-sheet { margin-top: -28px; }
-.k-top + .k-sheet { padding-top: 72px; }
+.k-sheet { position: relative; display: flex; flex-direction: column; padding: 24px 24px 120px; border-radius: 32px 32px 0 0; background: #ffffff; color: #222222; }
+.k-media + .k-sheet { margin-top: -24px; }
 .k-title { text-align: center; }
 .k-h1 { margin: 0; font-size: 26px; line-height: 30px; font-weight: 500; text-wrap: balance; }
-.k-facts { margin-top: 12px; text-align: center; font-size: 14px; line-height: 22px; color: #6c6c6c; }
-.k-where { font-size: 14px; line-height: 22px; font-weight: 400; }
-.k-sec { margin-top: 24px; padding-top: 24px; border-top: 1px solid #dddddd; }
+.k-facts { margin-top: 12px; text-align: center; font-size: 14px; line-height: 18px; color: #6c6c6c; }
+.k-where { margin: 0; font-size: 14px; line-height: 18px; font-weight: 400; letter-spacing: 0; }
+.k-full { display: flex; flex-direction: column; }
+/* A section: a hairline and 32px on a phone; 32px (text) or 48px (the rest) from lg. */
+.k-s { margin-top: 32px; padding-top: 32px; border-top: 1px solid #dddddd; }
+.k-h2 { margin: 0 0 24px; font-size: 22px; line-height: 26px; font-weight: 600; letter-spacing: -0.44px; }
+.k-h2:last-child { margin-bottom: 0; }
+:where([dir="rtl"]) .k-h2 { letter-spacing: 0; }
 .k-points { display: grid; gap: 24px; }
 .k-point { display: grid; grid-template-columns: 40px 1fr; column-gap: 16px; font-size: 14px; line-height: 20px; }
 .k-point > svg { width: 24px; height: 24px; margin-inline-start: 4px; }
@@ -115,8 +119,22 @@
 .k-sum { font-size: 14px; line-height: 20px; }
 .k-sum h2 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 400; letter-spacing: 0; }
 .k-total { display: block; font-size: 18px; line-height: 24px; font-weight: 500; }
+.k-sec { margin-top: 24px; padding-top: 24px; border-top: 1px solid #dddddd; }
 .k-cta { display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding-inline: 24px; border-radius: 9999px; background: linear-gradient(to right, #e61e4d 0%, #e31c5f 50%, #d70466 100%); color: #ffffff; font-size: 16px; line-height: 20px; font-weight: 500; white-space: nowrap; }
-.k-video { margin-inline: 0; }
+.k-more { display: flex; width: 100%; align-items: center; justify-content: center; height: 48px; padding-inline: 24px; border-radius: 12px; background: #f2f2f2; color: #222222; font-size: 16px; line-height: 20px; font-weight: 500; cursor: pointer; }
+.k-beds { display: flex; gap: 12px; overflow-x: auto; }
+.k-beds > li { flex: none; width: 163px; }
+.k-offers { display: grid; gap: 16px; font-size: 16px; line-height: 24px; }
+.k-offers > li { display: flex; align-items: center; gap: 16px; }
+@media (max-width: 1023.98px) { .k-offers:not([data-open]) > li:nth-child(n + 6) { display: none; } }
+.k-map { height: 340px; overflow: hidden; border-radius: 16px; background: #f2f2f2; }
+.k-host { display: grid; gap: 24px; }
+.k-hostcard { display: flex; align-items: center; justify-content: center; height: 196px; border-radius: 24px; background: #ffffff; box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); }
+.k-things { display: grid; gap: 24px; }
+.k-things h3 { margin: 0 0 8px; font-size: 16px; line-height: 20px; font-weight: 500; letter-spacing: 0; }
+.k-things ul { display: grid; gap: 8px; font-size: 14px; line-height: 20px; color: #6c6c6c; }
+.k-nearby { display: flex; gap: 12px; overflow-x: auto; }
+.k-nearby > li { flex: none; width: 150px; min-width: 0; }
 
 .k-bar { position: fixed; z-index: 40; inset-inline: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid #dddddd; background: #ffffff; color: #222222; }
 .k-bar-price { display: block; font-size: 16px; line-height: 24px; font-weight: 700; white-space: nowrap; }
@@ -125,23 +143,38 @@
 
 @media (min-width: 1024px) {
   .k-top, .k-bar { display: none; }
-  /* The last row takes what a tall card leaves, so the left column keeps its own spacing. */
-  .k-main { display: grid; grid-template-columns: 7fr 1fr 4fr; grid-template-rows: auto auto auto 1fr; max-width: 1200px; margin-inline: auto; padding: 28px 40px 64px; }
+  /* The fourth row takes what a tall card leaves, so the left column keeps its own spacing. */
+  .k-main { display: grid; grid-template-columns: 7fr 1fr 4fr; grid-template-rows: auto auto auto 1fr auto; max-width: 1200px; margin-inline: auto; padding: 28px 40px 64px; }
   .k-sheet { display: contents; }
   .k-title { grid-column: 1 / -1; grid-row: 1; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 26px; text-align: start; }
   .k-media { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+  .k-media > .room-gallery-empty { border-radius: 12px; aspect-ratio: 2 / 1; }
   .k-facts { grid-column: 1; grid-row: 3; margin-top: 32px; text-align: start; font-size: 16px; line-height: 20px; color: #222222; }
-  .k-where { margin: 0 0 4px; font-size: 22px; line-height: 26px; font-weight: 500; }
-  .k-rest { grid-column: 1; grid-row: 4; min-width: 0; }
-  .k-card { grid-column: 3; grid-row: 3 / span 2; align-self: start; position: sticky; top: 96px; margin-top: 32px; padding: 24px; border: 1px solid #dddddd; border-radius: 12px; box-shadow: 0 6px 16px rgb(0 0 0 / 0.12); }
-  .k-card > .k-sec { margin-top: 16px; padding-top: 16px; }
+  .k-where { margin: 0 0 4px; font-size: 22px; line-height: 26px; font-weight: 500; letter-spacing: -0.44px; }
+  .k-rest { grid-column: 1; grid-row: 4; min-width: 0; padding-bottom: 48px; }
+  .k-card { grid-column: 3; grid-row: 3 / span 2; margin-top: 32px; padding-bottom: 48px; }
+  .k-stick { position: sticky; top: 24px; }
+  .k-box { padding: 24px; border: 1px solid #dddddd; border-radius: 12px; box-shadow: 0 6px 16px rgb(0 0 0 / 0.12); }
+  .k-box > .k-sec { margin-top: 16px; padding-top: 16px; }
+  .k-card .room-report-link { font-size: 16px; line-height: 20px; font-weight: 500; color: #222222; }
   .k-price { display: block; }
-  /* A portrait video stands in the left column, the card beside it from the top. */
-  .k-media-side { grid-column: 1; }
-  .k-media-side ~ .k-sheet .k-card { grid-row: 2 / span 3; margin-top: 0; }
-  /* The box's width comes from its height, so 9:16 holds at any window. */
-  .k-hero, .k-video { aspect-ratio: 9 / 16; height: auto; width: min(100%, calc((100svh - 220px) * 9 / 16)); max-height: none; margin-inline: 0; border-radius: 12px; }
-  .k-hero .vh-mute { bottom: 12px; }
+  .k-full { grid-column: 1 / -1; grid-row: 5; min-width: 0; }
+  .k-point { grid-template-columns: 48px 1fr; }
+  .k-s-wide { margin-top: 0; padding-block: 48px; }
+  .k-rest > .k-s-wide + .k-s { margin-top: 0; }
+  .k-rest > .k-s-left + .k-s-wide { margin-top: 32px; }
+  .k-h2 { font-weight: 500; }
+  .k-beds { gap: 16px; }
+  .k-beds > li { width: 318px; }
+  .k-offers { grid-template-columns: 1fr 1fr; column-gap: 48px; }
+  .k-offers:not([data-open]) > li:nth-child(n + 11) { display: none; }
+  .k-rest .k-more, .k-full .k-more { display: inline-flex; width: auto; }
+  .k-map { height: 480px; border-radius: 20px; }
+  .k-host { grid-template-columns: 372px 1fr; align-items: center; column-gap: 48px; }
+  .k-things { grid-template-columns: repeat(3, 1fr); column-gap: 32px; }
+  .k-nearby { display: grid; grid-template-columns: repeat(6, 1fr); gap: 16px; overflow: visible; }
+  .k-nearby > li { width: auto; }
+  .k-gridbox { position: relative; display: block; }
   .k-grid { display: grid; gap: 8px; height: max(320px, min(560px, calc(60vh - 64px))); overflow: hidden; border-radius: 12px; grid-template-columns: 1fr; }
   .k-grid[data-n="2"] { grid-template-columns: 1fr 1fr; }
   .k-grid[data-n="3"] { grid-template: 1fr 1fr / 2fr 1fr; }

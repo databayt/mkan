@@ -1,45 +1,46 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
-import { cache } from "react";
 import { ArrowLeft, CalendarCheck, MapPin, Tag } from "lucide-react";
-import { db } from "@/lib/db";
 import { createMetadata } from "@/lib/metadata";
 import { getDictionary } from "@/components/internationalization/dictionaries";
 import type { Locale } from "@/components/internationalization/config";
 import { BlurImage } from "@/components/atom/blur-image";
+import { MkanLogo } from "@/components/atom/mkan-logo";
 import { formatCurrency, formatNumber } from "@/lib/i18n/formatters";
 import { listingPath } from "@/lib/listing-code";
-import { districtName } from "@/lib/geo/rwanda-places";
-import { zoneLabel } from "@/lib/geo/kigali-zones";
 import { longStayCost, type CostLine } from "@/components/agent/cost";
 import { fill } from "@/components/agent/format";
 import ListingsHeader from "@/components/listings/listings-header";
+import ReportListingLink from "@/components/listings/report-listing";
+import Review from "@/components/listings/review";
 import { homeIdOfRef } from "@/components/agent/home-path";
-import { LEAD_SOURCES } from "@/components/agent/search";
 import { continueOnWhatsApp } from "@/components/agent/wa-link";
 import { brokerSendMode } from "@/components/agent/broker-sends";
 import { K_PAGE_MARK } from "@/components/agent/whatsapp-format";
-import { coverPhoto, hasHomePhotos } from "@/lib/home-photos";
+import { hasHomePhotos, pagePhotos } from "@/lib/home-photos";
 import { redactPublic, scrubTitle } from "@/lib/redact";
+import { MIN_SAY_COMPS } from "@/lib/pricing/price-say-pure";
 import { Signal } from "@/components/analytics/signal";
 import TrackView from "@/components/analytics/track-view";
 import { WhatsAppCta } from "./whatsapp-cta";
 import { ShareHome } from "./share-home";
 import { HomeGallery } from "./home-gallery";
 import { GALLERY_COPY } from "./home-gallery-copy";
-import { VideoHero } from "@/components/listings/video-hero";
-import { pickSimilar } from "./similar-pure";
-import { brokerAnswers } from "@/components/agent/broker";
-import { loadPriceModel, priceCheck } from "@/lib/pricing/price-check";
-import { canSay, MIN_SAY_COMPS, roundRange } from "@/lib/pricing/price-say-pure";
-import { isCheckedRecently } from "@/lib/trust/trust-pure";
+import { K_COPY } from "./copy";
+import { fetchHome, isBrokerHome, placeOf, similarHomes, trustFacts, type PageLang } from "./data";
+import { aboutText, amenityKeys, approxPoint, bedroomPhotos } from "./k-pure";
+import { About, Offers, ReportRow, SaveHome } from "./islands";
+import { AreaMap } from "./area-map";
+import { NearbyStrip, SimilarRows } from "./similar-list";
 
 /**
  * Mkan's own page for a broker home — /en/k/K5808 (Abdout, 2026-11-01). Every link a tenant
  * can follow to a broker's home comes here instead of the broker's ad, whose caption carries the
  * broker's phone: the home's photos, facts and move-in cost, and "check it's free" on Mkan's
  * WhatsApp line, which opens that home by its code. Never the broker's handle, ad or number.
+ * Section for section Airbnb's room page (mkan#180), pictures only, never a video; a section with no real data
+ * is left out, except reviews, which says there are none yet.
  * Out of search engines until the trust gate publishes it (listing-gate-pure.ts, 2026-11-15); a published
  * broker home stays here too — /listings/<code> sends it back, since that page is built for nightly stays.
  */
@@ -48,112 +49,7 @@ interface HomePageProps {
   params: Promise<{ lang: Locale; ref: string }>;
 }
 
-const COPY = {
-  en: { code: "Code {ref}", taken: "This one is taken.", takenHint: "Here are a few like it that are still free.", takenWords: "Hi, {ref} is taken. Can you show me similar homes?", more: "More homes like this", approx: "Approximate area", mute: "Mute", unmute: "Turn sound on", ask: "Ask about this home", video: "Video of the home", share: "Send this home to a friend", copied: "Link copied", askShort: "Ask on WhatsApp", shareShort: "Share" },
-  ar: { code: "الرمز {ref}", taken: "تم تأجير هذا المنزل.", takenHint: "هذه منازل مشابهة لا تزال متاحة.", takenWords: "مرحباً، {ref} مؤجَّر. هل تعرض عليّ منازل مشابهة؟", more: "منازل أخرى مثل هذا", approx: "منطقة تقريبية", mute: "كتم الصوت", unmute: "تشغيل الصوت", ask: "اسأل عن هذا المنزل", video: "فيديو المنزل", share: "أرسل هذا المنزل لصديق", copied: "تم نسخ الرابط", askShort: "اسأل على واتساب", shareShort: "مشاركة" },
-  rw: { code: "Kode {ref}", taken: "Iyi nzu yamaze gufatwa.", takenHint: "Dore andi asa nayo acyahari.", takenWords: "Mwiriwe, {ref} yamaze gufatwa. Mwanyereka andi asa nayo?", more: "Andi mazu nk'iyi", approx: "Agace kegereye", mute: "Funga ijwi", unmute: "Fungura ijwi", ask: "Baza kuri iyi nzu", video: "Videwo y'inzu", share: "Oherereza inshuti iyi nzu", copied: "Link yakopowe", askShort: "Baza kuri WhatsApp", shareShort: "Sangiza" },
-  fr: { code: "Code {ref}", taken: "Celui-ci est pris.", takenHint: "En voici quelques-uns du même genre, encore libres.", takenWords: "Bonjour, {ref} est pris. Pouvez-vous me montrer des logements similaires ?", more: "Plus de logements comme celui-ci", approx: "Zone approximative", mute: "Couper le son", unmute: "Activer le son", ask: "Se renseigner sur ce logement", video: "Vidéo du logement", share: "Envoyer ce logement à un ami", copied: "Lien copié", askShort: "Demander sur WhatsApp", shareShort: "Partager" },
-} as const;
-
-const fetchHome = cache(async (id: number) =>
-  db.listing
-    .findUnique({
-      where: { id },
-      select: {
-        id: true,
-        code: true,
-        sourceListingId: true,
-        title: true,
-        description: true,
-        photoUrls: true,
-        videoUrl: true,
-        videoPosterUrl: true,
-        propertyType: true,
-        currency: true,
-        rentPeriod: true,
-        priceMonth: true,
-        bedrooms: true,
-        bathrooms: true,
-        isPublished: true,
-        source: true,
-        lostAt: true,
-        depositMonths: true,
-        commissionPct: true,
-        noCommission: true,
-        viewingFee: true,
-        waterIncluded: true,
-        electricityIncluded: true,
-        location: { select: { state: true, sector: true, neighbourhood: true } },
-        brokers: { where: { role: "OWNER" }, select: { id: true }, take: 1 },
-      },
-    })
-    .catch(() => null),
-);
-
-type Home = NonNullable<Awaited<ReturnType<typeof fetchHome>>>;
-
-// Published or not: a broker home always lives here, never on the nightly listing page (2026-11-15).
-const isBrokerHome = (h: Home) => (LEAD_SOURCES as readonly string[]).includes(h.source ?? "") && h.rentPeriod === "MONTHLY";
-
-/**
- * The home's price check and trust facts (docs/trust.md). Each is hidden cleanly: no saved price model, a
- * failed or slow read, or no broker yes inside 72 h shows nothing. "Checked today" is a BROKER'S answer
- * (brokerAnswers), never lastAvailabilityConfirmedAt, which imports stamp at scrape time.
- */
-async function trustFacts(h: Home) {
-  const withTimeout = <T,>(p: Promise<T>) => Promise.race([p, new Promise<null>((res) => setTimeout(() => res(null), 2_500))]);
-  const priced = h.rentPeriod === "MONTHLY" && h.currency === "RWF" && !!h.priceMonth;
-  const [check, answers] = await Promise.all([
-    priced
-      ? withTimeout(
-          loadPriceModel(db).then((m) => (m ? priceCheck(db, m, { listingId: h.id }) : null)),
-        ).catch(() => null)
-      : Promise.resolve(null),
-    withTimeout(brokerAnswers([h.id])).catch(() => null),
-  ]);
-  const yes = answers?.get(h.id);
-  const range = check && canSay(check) ? roundRange(check.low, check.high) : null;
-  return {
-    checkedToday: yes?.status === "AVAILABLE" && isCheckedRecently(yes.at),
-    price: check && range ? { ...range, n: check.n, verdict: check.verdict, tooGood: check.tooGood } : null,
-  };
-}
-
-const langOf = (lang: string): "en" | "ar" | "rw" | "fr" => (lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en");
-
-function placeOf(h: Home, lang: "en" | "ar" | "rw" | "fr"): string | null {
-  const zone = zoneLabel(h.location?.neighbourhood ?? h.location?.sector ?? null, lang);
-  if (zone) return zone;
-  const district = (h.location?.state ?? "").toUpperCase();
-  return district ? districtName(district, lang) || h.location?.state || null : null;
-}
-
-/** Free broker homes near a taken one's size and rent (similar-pure.ts picks the 3). */
-async function similarHomes(home: Home) {
-  const district = home.location?.state ?? null;
-  const rows = await db.listing.findMany({
-    where: {
-      id: { not: home.id },
-      lostAt: null,
-      rentPeriod: "MONTHLY",
-      currency: "RWF",
-      source: { in: [...LEAD_SOURCES] },
-      sourceUrl: { not: null },
-      ...(home.priceMonth ? { priceMonth: { gte: Math.round(home.priceMonth * 0.6), lte: Math.round(home.priceMonth * 1.4) } } : {}),
-      location: { city: { equals: "Kigali", mode: "insensitive" }, ...(district ? { state: { equals: district, mode: "insensitive" } } : {}) },
-    },
-    select: {
-      id: true, title: true, propertyType: true, rentPeriod: true, priceMonth: true, bedrooms: true, lostAt: true, photoUrls: true, videoPosterUrl: true,
-      location: { select: { state: true, sector: true, neighbourhood: true } },
-    },
-    orderBy: { updatedAt: "desc" },
-    take: 30,
-  });
-  return pickSimilar(
-    { id: home.id, priceMonth: home.priceMonth, bedrooms: home.bedrooms, district },
-    rows.map((r) => ({ ...r, district: r.location?.state ?? null })),
-  );
-}
+const langOf = (lang: string): PageLang => (lang === "ar" || lang === "rw" || lang === "fr" ? lang : "en");
 
 export async function generateMetadata({ params }: HomePageProps): Promise<Metadata> {
   const { lang, ref } = await params;
@@ -171,7 +67,7 @@ export async function generateMetadata({ params }: HomePageProps): Promise<Metad
     description: [price, placeOf(home, l), home.bedrooms != null ? fill((c?.beds as string) ?? "{n} bd", { n: home.bedrooms }) : null].filter(Boolean).join(" · "),
     locale: lang,
     path,
-    image: coverPhoto(home) ?? undefined,
+    image: pagePhotos(home)[0],
     // Indexed once it passes the trust gate (published); a draft lead stays out of search engines.
     noIndex: !home.isPublished || !!home.lostAt,
   });
@@ -190,7 +86,7 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
   }
 
   const l = langOf(lang);
-  const t = COPY[l];
+  const t = K_COPY[l];
   const [d, sendMode] = await Promise.all([getDictionary(lang), brokerSendMode().catch(() => "off" as const)]);
   const c = d.agent?.card as Record<string, unknown> | undefined;
   const say = (key: string, fallback: string) => ((c?.[key] as string | undefined) ?? fallback);
@@ -202,8 +98,8 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
   const num = (n: number) => n.toLocaleString(l === "ar" ? "ar" : l === "fr" ? "fr" : "en", { maximumFractionDigits: 1 });
   const ref_ = `K${home.id}`;
   const lost = !!home.lostAt;
-  // A taken home leads somewhere: 2–3 like it that are still free, and the WhatsApp line (2026-11-22).
-  const similar = lost ? await similarHomes(home).catch(() => []) : [];
+  // More homes close the page; a taken home also offers three of them up top (2026-11-22).
+  const similar = await similarHomes(home).catch(() => []);
   const trust = lost ? null : await trustFacts(home).catch(() => null);
   const trustCopy = c?.trust as Record<string, string> | undefined;
   const pc = c?.priceCheck as Record<string, string> | undefined;
@@ -240,11 +136,10 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
     return fill(lines?.[key] ?? key, { qty: x.qty != null ? num(x.qty) : "", qtyHigh: x.qtyHigh != null ? num(x.qtyHigh) : "" });
   };
   const range = (low: number, high: number) => (high !== low ? fill(say("range", "{low} – {high}"), { low: money(low), high: money(high) }) : money(low));
-  const photos = home.photoUrls.slice(0, 8);
-  // Photos made from the home's own video come first, the video below them (Abdout, 2026-12-18).
-  const made = hasHomePhotos(home.photoUrls);
-  // Written with the photos. A broker's own text can carry a number: anything that looks like a contact hides it.
-  const about = made && home.description && redactPublic(home.description) === home.description ? home.description : null;
+  const photos = pagePhotos(home);
+  const made = hasHomePhotos(photos);
+  // A broker's own text can carry a number: anything that looks like a contact hides it.
+  const about = home.description && redactPublic(home.description) === home.description ? aboutText(home.description) : null;
   const place = placeOf(home, l);
   const sp = d.rental?.searchPage as Record<string, string> | undefined;
   const count = (n: number, one: string, many: string) => `${formatNumber(n, lang)} ${sp?.[n === 1 ? one : many] ?? many}`;
@@ -253,10 +148,39 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
   // A room in a shared house is never called an entire home.
   const kind = home.propertyType === "Rooms" ? null : sp?.entireHome;
   const name = scrubTitle(home.title) || ref_;
-  const [viewing, ...viewingRest] = (trustCopy?.freeViewing ?? "Free viewing · someone from Mkan meets you · never pay before you see it").split(" · ");
+  const claims = (trustCopy?.freeViewing ?? "Free viewing · someone from Mkan meets you · never pay before you see it").split(" · ");
+  const [viewing, ...viewingRest] = claims;
+  // A taken home offers no viewing: the logo and the headings stay, the promises go.
+  const offered = lost ? [] : claims;
   const askHref = continueOnWhatsApp(null, `${lost ? fill(t.takenWords, { ref: ref_ }) : fill(say("checkWords", "Check {ref} for me"), { ref: ref_ })} ${K_PAGE_MARK}`);
   const shareLabels = { share: t.share, copied: t.copied, short: t.shareShort };
-  const photosFirst = made || (!home.videoUrl && photos.length > 0);
+  const saveLabel = d.rental?.listing?.save ?? "Save";
+  const reportLabel = d.rental?.listing?.reportListing?.link ?? "Report this listing";
+  const monthly = (n: number) => `${money(n)} ${say("perMonth", "/ month")}`;
+  const amenityLabels = d.rental?.property?.amenities as Record<string, string> | undefined;
+  const reasons = c?.reasons as Record<string, string> | undefined;
+  const offers = amenityKeys(home).map((key) => ({
+    key,
+    label: key === "Furnished" ? (reasons?.furnished ?? key) : key === "Unfurnished" ? (reasons?.unfurnished ?? key) : (amenityLabels?.[key] ?? key),
+  }));
+  const beds = bedroomPhotos(photos, home.bedrooms);
+  // Only the rounded point goes to the browser.
+  const point = approxPoint(home.location);
+  const lineValue = (x: CostLine) => (x.status ? (status?.[x.status] ?? x.status) : x.amountHigh != null ? range(x.amount, x.amountHigh) : money(x.amount));
+  const total = cost && !lost ? range(cost.total - fee, cost.totalHigh - fee) : null;
+  const hint = !lost && (
+    /* "Asks the broker right away" is true only while broker sends are on for WhatsApp tenants. */
+    sendMode === "gated"
+      ? say("brokerAnswerHint", "Send the message that opens, and Mkan asks the broker right away. The answer comes to you on WhatsApp, and it's free.")
+      : say("brokerAnswerHintPerson", "Send the message that opens, and someone at Mkan checks with the broker. The answer comes to you on WhatsApp, and it's free.")
+  );
+  const actions = (as: "text" | "round") =>
+    !lost && (
+      <>
+        <ShareHome as={as} lang={lang} code={ref_} labels={shareLabels} />
+        <SaveHome as={as} id={home.id} label={saveLabel} />
+      </>
+    );
 
   return (
     <div className="mx-auto w-full max-w-lg lg:max-w-none">
@@ -273,115 +197,84 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
             <ArrowLeft className="size-4 rtl:-scale-x-100" aria-hidden />
             <span aria-hidden>Mkan</span>
           </Link>
-          {!lost && <ShareHome as="round" lang={lang} code={ref_} labels={shareLabels} />}
+          <div className="flex gap-2">{actions("round")}</div>
         </div>
 
-        {/* The raw stills of a video never stand beside it. */}
-        {photosFirst ? (
-          <HomeGallery photos={made ? home.photoUrls : photos} alt={name} labels={GALLERY_COPY[l]} className="k-media" />
-        ) : (
-          home.videoUrl && (
-            <div className="k-media k-media-side">
-              <VideoHero src={home.videoUrl} poster={home.videoPosterUrl} alt={`${t.video} ${ref_}`} labels={{ mute: t.mute, unmute: t.unmute }} className="k-hero" />
-            </div>
-          )
-        )}
+        <HomeGallery photos={photos} alt={name} labels={GALLERY_COPY[l]} actions={actions("text")} className="k-media" />
 
         <div className="k-sheet">
-          <div className="k-title">
+          <div className="k-title" data-k="title">
             <h1 dir="auto" className="k-h1">{name}</h1>
-            {!lost && (
-              <div className="hidden lg:block">
-                <ShareHome as="text" lang={lang} code={ref_} labels={shareLabels} />
-              </div>
-            )}
+            <div className="room-acts max-lg:hidden">{actions("text")}</div>
           </div>
-          <div className="k-facts">
+          <div className="k-facts" data-k="overview">
             {place && <h2 className="k-where">{kind ? `${kind} ${place}` : place}</h2>}
             <p>{size}</p>
           </div>
 
-          {/* What a tenant pays and the ask: a section on a phone, the sticky card from lg. */}
-          <div className="k-card">
-            {cost && (
-              <p className="k-price">
-                <span className="text-[22px] font-medium">{money(cost.headline)}</span> {say("perMonth", "/ month")}
-              </p>
-            )}
-
-            {lost && (
-              <section className="k-sec space-y-3">
-                <p className="text-sm font-medium">
-                  {t.taken} {similar.length > 0 && <span className="font-normal text-muted-foreground">{t.takenHint}</span>}
-                </p>
-                {similar.length > 0 && (
-                  <ul className="space-y-2">
-                    {similar.map((s) => (
-                      <li key={s.id}>
-                        <Link href={`/${lang}/k/K${s.id}`} className="flex gap-3 rounded-xl p-2 ring-1 ring-border transition-colors hover:bg-muted">
-                          <span className="relative size-16 shrink-0 overflow-hidden rounded-lg bg-muted">
-                            {coverPhoto(s) && <BlurImage src={coverPhoto(s)!} alt="" fill sizes="64px" className="object-cover" />}
-                          </span>
-                          <span className="min-w-0 text-sm">
-                            <span dir="auto" className="block truncate font-medium">{scrubTitle(s.title) || `K${s.id}`}</span>
-                            <span className="block text-muted-foreground">{s.priceMonth ? `${money(s.priceMonth)} ${say("perMonth", "/ month")}` : null}</span>
-                            <span className="block truncate text-xs text-muted-foreground">{[placeOf(s as unknown as Home, l), s.bedrooms != null ? fill(say("beds", "{n} bd"), { n: s.bedrooms }) : null].filter(Boolean).join(" · ")}</span>
-                          </span>
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
+          {/* The booking card: the sticky column from lg. A phone keeps price and ask in its bar, and reads the
+              move-in terms under "Things to know"; only a taken home's notice shows here. */}
+          <div className={`k-card ${lost ? "" : "max-lg:hidden"}`}>
+            {/* The column spans the text rows, so the card inside it lets go before the reviews. */}
+            <div className="k-stick">
+              <div className="k-box" data-k="card">
+                {cost && (
+                  <p className="k-price">
+                    <span className="text-[22px] font-medium">{money(cost.headline)}</span> {say("perMonth", "/ month")}
+                  </p>
                 )}
-              </section>
-            )}
 
-            {cost && !lost && (
-              <section className="k-sec k-sum">
-                <h2>
-                  {say("moveIn", "Estimated to move in")}
-                  <span className="k-total">{range(cost.total - fee, cost.totalHigh - fee)}</span>
-                </h2>
-                <dl className="mt-3 space-y-2">
-                  {shownLines.map((x) => (
-                    <div key={x.key} className="flex justify-between gap-2">
-                      <dt className="min-w-0">
-                        {lineLabel(x)}
-                        {x.source && <span className="ms-1.5 text-[11px] text-muted-foreground/80">· {source?.[x.source] ?? x.source}</span>}
-                      </dt>
-                      <dd className="shrink-0 tabular-nums">{x.status ? status?.[x.status] ?? x.status : x.amountHigh != null ? range(x.amount, x.amountHigh) : money(x.amount)}</dd>
-                    </div>
-                  ))}
-                  {noCommission && (
-                    <div className="flex justify-between gap-2">
-                      <dt>{say("noCommission", "No broker commission")}</dt>
-                      <dd className="shrink-0 tabular-nums">{money(0)}</dd>
-                    </div>
-                  )}
-                </dl>
-                <p className="k-note mt-3">{say("estimateNote", "Estimate. A broker or host confirms the final terms.")}</p>
-              </section>
-            )}
+                {lost && (
+                  <section className="k-sec space-y-3">
+                    <p className="text-sm font-medium">
+                      {t.taken} {similar.length > 0 && <span className="font-normal text-muted-foreground">{t.takenHint}</span>}
+                    </p>
+                    {similar.length > 0 && <SimilarRows homes={similar.slice(0, 3)} lang={lang} pageLang={l} price={monthly} beds={say("beds", "{n} bd")} />}
+                  </section>
+                )}
 
-            <div className="mt-5">
-              {/* On a phone the same button stands in the bar. */}
-              <div className="hidden lg:block">
-                <WhatsAppCta href={askHref} listingId={home.id} className="k-cta">
-                  {lost ? t.ask : t.askShort}
-                </WhatsAppCta>
+                {cost && !lost && (
+                  <section className="k-sec k-sum">
+                    <h2>
+                      {say("moveIn", "Estimated to move in")}
+                      <span className="k-total">{total}</span>
+                    </h2>
+                    <dl className="mt-3 space-y-2">
+                      {shownLines.map((x) => (
+                        <div key={x.key} className="flex justify-between gap-2">
+                          <dt className="min-w-0">
+                            {lineLabel(x)}
+                            {x.source && <span className="ms-1.5 text-[11px] text-muted-foreground/80">· {source?.[x.source] ?? x.source}</span>}
+                          </dt>
+                          <dd className="shrink-0 tabular-nums">{lineValue(x)}</dd>
+                        </div>
+                      ))}
+                      {noCommission && (
+                        <div className="flex justify-between gap-2">
+                          <dt>{say("noCommission", "No broker commission")}</dt>
+                          <dd className="shrink-0 tabular-nums">{money(0)}</dd>
+                        </div>
+                      )}
+                    </dl>
+                    <p className="k-note mt-3">{say("estimateNote", "Estimate. A broker or host confirms the final terms.")}</p>
+                  </section>
+                )}
+
+                <div className="mt-5 max-lg:hidden">
+                  <WhatsAppCta href={askHref} listingId={home.id} className="k-cta">
+                    {lost ? t.ask : t.askShort}
+                  </WhatsAppCta>
+                  {hint && <p className="k-note mt-3 text-center">{hint}</p>}
+                </div>
               </div>
-              {!lost && (
-                <p className="k-note lg:mt-3 lg:text-center">
-                  {/* "Asks the broker right away" is true only while broker sends are on for WhatsApp tenants. */}
-                  {sendMode === "gated"
-                    ? say("brokerAnswerHint", "Send the message that opens, and Mkan asks the broker right away. The answer comes to you on WhatsApp, and it's free.")
-                    : say("brokerAnswerHintPerson", "Send the message that opens, and someone at Mkan checks with the broker. The answer comes to you on WhatsApp, and it's free.")}
-                </p>
-              )}
+              <div className="max-lg:hidden">
+                <ReportListingLink code={ref_} />
+              </div>
             </div>
           </div>
 
           <div className="k-rest">
-            <section className="k-sec k-points">
+            <section className="k-s k-s-left k-points" data-k="highlights">
               {trust?.checkedToday && (
                 <div className="k-point">
                   <CalendarCheck strokeWidth={1.5} aria-hidden />
@@ -425,28 +318,141 @@ export default async function BrokerHomePage({ params }: HomePageProps) {
                   </div>
                 </div>
               )}
+              <div className="k-point">
+                <span className="self-center"><MkanLogo nameClassName="sr-only" /></span>
+                <div>
+                  <h3>{t.hostedBy}</h3>
+                  {offered[1] && <p>{offered[1]}</p>}
+                </div>
+              </div>
             </section>
 
             {about && (
-              <div lang="en" dir="auto" className="k-sec whitespace-pre-line text-start text-base leading-[22px]">
-                {about}
-              </div>
-            )}
-            {made && (
-              <div className="k-sec">
-                {home.videoUrl && (
-                  <VideoHero src={home.videoUrl} poster={home.videoPosterUrl} alt={`${t.video} ${ref_}`} labels={{ mute: t.mute, unmute: t.unmute }} className="k-video" />
-                )}
-                <p className="k-note mt-3">{GALLERY_COPY[l].note}</p>
-              </div>
+              <section className="k-s k-s-left" data-k="description">
+                <About text={about} more={t.showMore} less={t.showLess} />
+              </section>
             )}
 
-            <div className="k-sec">
-              {!lost && <ShareHome lang={lang} code={ref_} labels={shareLabels} />}
-              <Link href={`/${lang}/find`} className="mt-3 flex w-full items-center justify-center rounded-full py-3 text-[15px] font-medium ring-1 ring-border transition-colors hover:bg-muted">
+            {beds.length > 0 && (
+              <section className="k-s k-s-wide" data-k="sleep">
+                <h2 className="k-h2">{t.sleep}</h2>
+                <ul className="k-beds no-scrollbar">
+                  {beds.map((src) => (
+                    <li key={src}>
+                      <span className="relative block aspect-[3/2] overflow-hidden rounded-xl bg-muted">
+                        <BlurImage src={src} alt="" fill sizes="(min-width: 1024px) 318px, 163px" className="object-cover" />
+                      </span>
+                      <h3 className="mt-4 text-base font-medium">{GALLERY_COPY[l].rooms.bedroom}</h3>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            {offers.length > 0 && (
+              <section className="k-s k-s-wide" data-k="amenities">
+                <h2 className="k-h2">{t.offers}</h2>
+                <Offers items={offers} all={fill(t.showAll, { n: offers.length })} less={t.showLess} />
+              </section>
+            )}
+
+            {made && <p className="k-note k-s k-s-left">{GALLERY_COPY[l].note}</p>}
+          </div>
+
+          {/* Full width from here. A phone reads the map before the reviews, as Airbnb's does. */}
+          <div className="k-full">
+            <div className="order-2 lg:order-1" data-k="reviews">
+              {(home.numberOfReviews ?? 0) > 0 ? (
+                <Review listingId={home.id} lang={lang} />
+              ) : (
+                <section className="k-s k-s-wide">
+                  <h2 className="k-h2">{t.noReviews}</h2>
+                </section>
+              )}
+            </div>
+
+            {point && (
+              <section className="k-s k-s-wide order-1 lg:order-2" data-k="map">
+                <h2 className="k-h2">{t.where}</h2>
+                {place && <p className="mb-6 text-base leading-5">{place} · {t.approx}</p>}
+                <AreaMap {...point} label={t.approx} />
+              </section>
+            )}
+
+            <section className="k-s k-s-wide order-3" data-k="host">
+              <h2 className="k-h2">{t.meetHost}</h2>
+              <div className="k-host">
+                <div className="k-hostcard">
+                  <MkanLogo />
+                </div>
+                {offered.length > 0 && (
+                  <ul className="space-y-2 text-base leading-6">
+                    {offered.map((x) => (
+                      <li key={x} className="first-letter:uppercase">{x}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+
+            {!lost && (
+              <section className="k-s k-s-wide order-4" data-k="things">
+                <h2 className="k-h2">{t.things}</h2>
+                <div className="k-things">
+                  {cost && !lost && (
+                    <>
+                      <div>
+                        <h3>{t.movingIn}</h3>
+                        <ul>
+                          <li>{say("moveIn", "Estimated to move in")}: {total}</li>
+                          {shownLines.filter((x) => !x.status).map((x) => (
+                            <li key={x.key}>
+                              {lineLabel(x)}: {lineValue(x)}
+                              {x.source && <> · {source?.[x.source] ?? x.source}</>}
+                            </li>
+                          ))}
+                          {noCommission && <li>{say("noCommission", "No broker commission")}</li>}
+                          <li>{say("estimateNote", "Estimate. A broker or host confirms the final terms.")}</li>
+                        </ul>
+                      </div>
+                      <div>
+                        <h3>{t.bills}</h3>
+                        <ul>
+                          {shownLines.filter((x) => x.status).map((x) => (
+                            <li key={x.key}>{lineLabel(x)}: {lineValue(x)}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    </>
+                  )}
+                  <div>
+                    <h3>{t.viewing}</h3>
+                    <ul>
+                      {offered.map((x) => (
+                        <li key={x} className="first-letter:uppercase">{x}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+                {hint && <p className="k-note mt-6 lg:hidden">{hint}</p>}
+              </section>
+            )}
+
+            <div className="k-s order-5 lg:hidden" data-k="report">
+              <ReportRow code={ref_} label={reportLabel} />
+            </div>
+
+            <section className="k-s k-s-wide order-6" data-k="nearby">
+              {similar.length > 0 && (
+                <>
+                  <h2 className="k-h2">{t.nearby}</h2>
+                  <NearbyStrip homes={similar} lang={lang} pageLang={l} price={monthly} beds={say("beds", "{n} bd")} />
+                </>
+              )}
+              <Link href={`/${lang}/find`} className={`k-more ${similar.length > 0 ? "mt-6" : ""}`}>
                 {t.more}
               </Link>
-            </div>
+            </section>
           </div>
         </div>
 
