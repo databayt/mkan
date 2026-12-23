@@ -79,7 +79,7 @@ if [ "$code" -eq 0 ]; then
     echo "home photos skipped: on battery, short of memory, or switched off" >>"$LOGDIR/sweep.log"
   fi
   # The photos other homes came with, without people and phone numbers. New or changed homes only; it runs the gate itself.
-  /usr/bin/timeout 15m pnpm -s home:stills --apply >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log" || true
+  /usr/bin/timeout 15m pnpm -s exec tsx scripts/crm/home-stills.ts --apply >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log" || true
   # Then the trust gate again: a home held only by "photo-phone" passes once its video is up. Counts only.
   /usr/bin/timeout 10m pnpm -s listings:gate --source=TIKTOK --apply >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log" || true
   lane_end ok

@@ -1,9 +1,9 @@
 /**
- * pnpm home:stills — the photos a home came with (a website's, or the stills of a TikTok post with no page video),
+ * tsx scripts/crm/home-stills.ts — the photos a home came with (a website's, or the stills of a TikTok post with no page video),
  * without those that show a person or a phone number (mkan#170, 2026-12-23). Photos made by tt:photos are not touched.
  *
- *   pnpm home:stills [--limit=50] [--id=K5904,K6394]   dry: what would come off
- *   pnpm home:stills --apply                           take them off, in Twenty first (crm:tiktok-mirror copies it over)
+ *   pnpm exec tsx scripts/crm/home-stills.ts [--limit=50] [--id=K5904,K6394]   dry: what would come off
+ *   pnpm exec tsx scripts/crm/home-stills.ts --apply                           take them off, in Twenty first (crm:tiktok-mirror copies it over)
  *
  * A photo comes off when Apple Vision finds a clear face, or when both looks of the reader see a person or a number.
  * The list as it was stays in waState `home-stills:v1:<id>`. The gate then judges what is left.

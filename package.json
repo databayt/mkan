@@ -193,7 +193,6 @@
     "listings:gate": "tsx scripts/crm/listings-gate.ts",
     "tt:web": "tsx scripts/crm/tiktok-post.ts web",
     "tt:photos": "tsx scripts/crm/tiktok-photos.ts",
-    "home:stills": "tsx scripts/crm/home-stills.ts",
     "crm:airbnb-match": "tsx scripts/crm/airbnb-match.ts",
     "pricing:dataset": "tsx scripts/pricing/dataset.ts",
     "pricing:train": "uv run --with scikit-learn --with numpy --with pandas python scripts/pricing/train.py",
