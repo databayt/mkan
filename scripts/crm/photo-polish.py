@@ -77,6 +77,9 @@ def polish(lc, file):
     best = (first[0] if first else None, 0, 0, 100)
     with tempfile.TemporaryDirectory() as d:
         out = os.path.join(d, "p.jpg")
+        # The corrections are tried on a small copy: the angle is the same and each try is several times faster.
+        tiny = os.path.join(d, "tiny.jpg")
+        cv2.imwrite(tiny, cv2.resize(img, None, fx=1000 / max(h, w), fy=1000 / max(h, w), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 95])
 
         def tries(moves):
             nonlocal best
@@ -84,7 +87,7 @@ def polish(lc, file):
                 scale = cover_scale(lc, w, h, v, r)
                 if scale is None:
                     continue
-                now = lean(render(lc, file, out, geometry__vertical=v, geometry__rotate=r, geometry__scale=scale))
+                now = lean(render(lc, tiny, out, geometry__vertical=v, geometry__rotate=r, geometry__scale=scale))
                 # Lines lost to the crop must not make the rest look straight.
                 if now and now[1] >= first[1] * 0.6 and now[0] < best[0] - GAIN:
                     best = (now[0], v, r, scale)

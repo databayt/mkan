@@ -8,6 +8,7 @@ import { SEARCH_LISTING_SELECT } from "@/lib/listing-select";
 import { getHomeListingsFor, zoneSuggestionsFor } from "@/lib/search-queries";
 import { localizeListings, localizeNested } from "@/components/translation/localize";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
+import { hasHomePhotos } from "@/lib/home-photos";
 import { cardImages, cardPrice } from "@/lib/listing-price";
 import { coverBlurOf } from "@/lib/image-variants";
 import { listingSegment } from "@/lib/listing-code";
@@ -209,7 +210,7 @@ export async function homeRows(
     const place = places.find((x) => x.key === slug);
     const own = homes.filter((h) => zoneOf(h) === slug && cardImages(h).length > 0);
     // A video's still is often smeared where the broker's text was cleaned off; a photo reads better this small.
-    const home = own.find((h) => !h.videoUrl && h.photoUrls.length > 0) ?? own[0];
+    const home = own.find((h) => !h.videoUrl || hasHomePhotos(h.photoUrls)) ?? own[0];
     return place && home ? [{ ...place, image: cardImages(home)[0]!, blur: coverBlurOf(home) }] : [];
   });
   const tabs: HomePlaceTab[] = [{ key: "popular", label: p?.popular ?? "Popular", places }];

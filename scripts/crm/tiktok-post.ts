@@ -136,6 +136,7 @@ import {
   type PostRow,
 } from './tiktok-post-pure';
 import { firstLine, ocrBoxes } from './tiktok-ocr';
+import { bestFrame } from './tiktok-frames';
 import { envMinutes, isVisionFailure, mayStartRender } from './tiktok-guard-pure';
 import { shortCodeFor, loadPool } from './tiktok-short-code';
 import { shortCodeOn, shortLabel } from './tiktok-short-code-pure';
@@ -2160,8 +2161,8 @@ async function web(): Promise<void> {
       // The reel encode is TikTok's (tens of MB); the page gets a light copy of the same enhanced picture.
       const light = join(work, 'web.mp4');
       ffmpeg(['-i', video, '-t', String(MAX_BODY), '-map', '0:v:0', '-map', '0:a:0?', '-vf', 'scale=720:-2:flags=lanczos', '-c:v', 'libx264', '-preset', 'slow', '-crf', '24', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-maxrate', '1600k', '-bufsize', '3200k', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', light]);
-      const poster = join(work, 'poster.jpg');
-      ffmpeg(['-ss', '1', '-i', light, '-frames:v', '1', '-vf', 'scale=720:-2', '-q:v', '3', poster]);
+      // Never a fixed second: that was the presenter's face as often as a room.
+      const poster = bestFrame(light, join(work, 'poster'));
       if (!apply) {
         const mb = (statSync(light).size / 1e6).toFixed(1);
         renameSync(light, join(outRoot, `${ref}-web.mp4`));
@@ -2171,7 +2172,7 @@ async function web(): Promise<void> {
       }
       const stamp = Date.now().toString(36);
       const videoUrl = await putPublic(light, `listing-video/${vid}-${stamp}.mp4`, 'video/mp4');
-      const videoPosterUrl = existsSync(poster) ? await putPublic(poster, `listing-video/${vid}-${stamp}.jpg`, 'image/jpeg') : null;
+      const videoPosterUrl = poster ? await putPublic(poster, `listing-video/${vid}-${stamp}.jpg`, 'image/jpeg') : null;
       await db.listing.update({ where: { id: r.id }, data: { videoUrl, videoPosterUrl }, select: { id: true } });
       if (video.startsWith(outRoot)) rmSync(video, { force: true });
       console.log(`  ✓ ${ref}: video on its page (${note})`);

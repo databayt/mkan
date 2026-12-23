@@ -20,11 +20,20 @@ export function hasHomePhotos(urls: readonly string[] | null | undefined): boole
   return !!urls?.length && urls.every((u) => roomOf(u) !== null);
 }
 
-/** The one picture that stands for a home: its made cover, else its video's poster, else its first photo. */
+/** The one picture that stands for a home: the first its page shows. */
 export function coverPhoto(l: { photoUrls?: readonly string[] | null; photo?: string | null; videoUrl?: string | null; videoPosterUrl?: string | null }): string | null {
-  const photos = l.photoUrls ?? (l.photo ? [l.photo] : []);
-  if (hasHomePhotos(photos)) return photos[0]!;
-  return (l.videoUrl && l.videoPosterUrl) || photos[0] || l.videoPosterUrl || null;
+  return pagePhotos({ ...l, photoUrls: l.photoUrls ?? (l.photo ? [l.photo] : []) })[0] ?? null;
+}
+
+/**
+ * The pictures a home's page shows, cover first: never a video (Abdout, 2026-12-23). Photos made from the video when
+ * there are any; a home that still has only its video shows that video's checked cover alone, never the raw stills
+ * the intake kept, which carry brokers' numbers and people.
+ */
+export function pagePhotos(l: { photoUrls?: readonly string[] | null; videoUrl?: string | null; videoPosterUrl?: string | null }): string[] {
+  const photos = (l.photoUrls ?? []).filter(Boolean);
+  if (hasHomePhotos(photos) || !l.videoUrl) return [...photos];
+  return l.videoPosterUrl ? [l.videoPosterUrl] : [];
 }
 
 /** The gallery by room, rooms in the order they first appear. */

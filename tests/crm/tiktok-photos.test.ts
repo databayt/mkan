@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { byRoom, coverPhoto, hasHomePhotos, roomOf } from '../../src/lib/home-photos';
+import { byRoom, coverPhoto, hasHomePhotos, pagePhotos, roomOf } from '../../src/lib/home-photos';
 import { cardImages } from '../../src/lib/listing-price';
-import { aloneProblem, bothLooks, filedAs, brake, digits, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, wordsOf, type View } from '../../scripts/crm/tiktok-photos-pure';
+import { aloneProblem, bothLooks, filedAs, brake, digits, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, wordsOf, parseFrames, pickFrames, type View } from '../../scripts/crm/tiktok-photos-pure';
 
 const made = (room: string, n = 1) => `https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/photos/202612181500/${room}-${n}.webp`;
 const raw = 'https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/3.jpg';
@@ -29,6 +29,34 @@ describe('home photos on the web', () => {
   });
   it('groups by room in the order shown', () => {
     expect(byRoom([made('living'), made('kitchen'), made('living', 2)]).map((g) => [g.room, g.urls.length])).toEqual([['living', 2], ['kitchen', 1]]);
+  });
+});
+
+describe('the pictures a page shows', () => {
+  it('never shows a video, nor the raw stills of one', () => {
+    expect(pagePhotos({ photoUrls: [raw, raw], videoUrl: 'v.mp4', videoPosterUrl: 'p.jpg' })).toEqual(['p.jpg']);
+    expect(pagePhotos({ photoUrls: [raw], videoUrl: 'v.mp4', videoPosterUrl: null })).toEqual([]);
+    expect(pagePhotos({ photoUrls: [made('living')], videoUrl: 'v.mp4', videoPosterUrl: 'p.jpg' })).toEqual([made('living')]);
+    expect(pagePhotos({ photoUrls: [raw] })).toEqual([raw]);
+  });
+});
+
+describe('photos cut from the video', () => {
+  const row = (n: number, over: object = {}) => ({ n, room: 'living', person: false, words: false, collage: false, keep: true, score: 8, same: null, ...over });
+  const look = (rows: object[], taken = false) => parseFrames(JSON.stringify({ taken, views: rows }), rows.length)!;
+  it('refuses an answer that does not cover every photo once', () => {
+    expect(parseFrames(JSON.stringify({ views: [row(1)] }), 2)).toBeNull();
+    expect(parseFrames(JSON.stringify({ views: [row(1), row(1)] }), 2)).toBeNull();
+  });
+  it('lets one look refuse a person or words, and takes silence for a yes', () => {
+    const { picks, dropped } = pickFrames(look([row(1), row(2), row(3), row(4)]), look([row(1, { person: true }), row(2, { words: true }), row(3, { collage: undefined }), row(4)]));
+    expect(picks.map((p) => p.n)).toEqual([4]);
+    expect(dropped).toEqual({ person: 1, words: 1, collage: 1 });
+  });
+  it('keeps the better of two pictures of one view, and claims no room the looks disagree on', () => {
+    const rows = [row(1, { score: 6 }), row(2, { score: 9, same: 1 }), row(3)];
+    const { picks } = pickFrames(look(rows), look([rows[0]!, rows[1]!, row(3, { room: 'bedroom' })]));
+    expect(picks.map((p) => [p.n, p.room])).toEqual([[2, 'living'], [3, 'detail']]);
   });
 });
 

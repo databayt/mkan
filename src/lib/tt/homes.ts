@@ -8,6 +8,7 @@
  * over 13 posted homes. Both argument objects are checked against Prisma's own types, so tsc refuses a
  * field the model does not have; the query takes the client so the tests can hand it a fake.
  */
+import { pagePhotos } from "@/lib/home-photos";
 import type { Prisma } from "@prisma/client";
 import { zoneLabel } from "@/lib/geo/kigali-zones";
 import { districtName } from "@/lib/geo/rwanda-places";
@@ -41,7 +42,7 @@ const TT_LISTING_SELECT = {
   currency: true,
   bedrooms: true,
   lostAt: true,
-  // "Today on Mkan" shows the home's video poster (2026-11-15); /tt keeps reading photoUrls.
+  // pagePhotos needs both to choose the picture "Today on Mkan" shows.
   videoUrl: true,
   videoPosterUrl: true,
   location: { select: { state: true, sector: true, neighbourhood: true } },
@@ -187,8 +188,6 @@ export interface TodayHome {
   bedrooms: number | null;
   place: { en: string | null; ar: string | null; rw: string | null; fr: string | null };
   photo: string | null;
-  videoUrl: string | null;
-  videoPosterUrl: string | null;
   postedAt: Date;
 }
 
@@ -206,9 +205,7 @@ function toTodayHome(l: ListingRowT, postedAt: Date): TodayHome {
     currency: l.currency ?? "RWF",
     bedrooms: l.bedrooms,
     place: { en: placeIn(l, "en"), ar: placeIn(l, "ar"), rw: placeIn(l, "rw"), fr: placeIn(l, "fr") },
-    photo: l.photoUrls?.[0] ?? null,
-    videoUrl: l.videoUrl ?? null,
-    videoPosterUrl: l.videoPosterUrl ?? null,
+    photo: pagePhotos(l)[0] ?? null, // never a video
     postedAt,
   };
 }
@@ -221,7 +218,7 @@ function homesOf(posts: PostRowT[], listings: ListingRowT[]): TodayHome[] {
   for (const p of posts) {
     const l = byId.get(p.listingId);
     if (!l || !p.postedAt || seen.has(l.id) || l.lostAt || !l.priceMonth) continue;
-    if (!l.videoPosterUrl && !l.videoUrl && !l.photoUrls?.[0]) continue;
+    if (!pagePhotos(l).length) continue;
     seen.add(l.id);
     out.push(toTodayHome(l, p.postedAt));
   }

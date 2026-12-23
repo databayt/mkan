@@ -14,7 +14,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { gateMove, gateOf, type GateContact, type GateReason } from '../../src/lib/listing-gate-pure';
-import { hasHomePhotos } from '../../src/lib/home-photos';
+import { hasHomePhotos, pagePhotos } from '../../src/lib/home-photos';
 import { frameHasPhone } from './tiktok-pure';
 
 config({ path: join(process.cwd(), '.env'), quiet: true });
@@ -58,7 +58,7 @@ export async function runGate(opts: { apply: boolean; source?: string | null; qu
     where: only ? { source: only as never } : {},
     select: {
       id: true, sourceListingId: true, source: true, isPublished: true, draft: true, rentPeriod: true, priceMonth: true, pricePerNight: true,
-      photoUrls: true, videoUrl: true, lostAt: true, claimedAt: true,
+      photoUrls: true, videoUrl: true, videoPosterUrl: true, lostAt: true, claimedAt: true,
       host: { select: { phoneNumber: true } },
       location: { select: { state: true, sector: true, neighbourhood: true, address: true, latitude: true, longitude: true } },
       brokers: { select: { user: { select: { phoneNumber: true } }, broker: { select: { phones: true, whatsapp: true, optOut: true, mergedIntoId: true } } } },
@@ -76,7 +76,7 @@ export async function runGate(opts: { apply: boolean; source?: string | null; qu
       rentPeriod: r.rentPeriod,
       priceMonth: r.priceMonth,
       pricePerNight: r.pricePerNight,
-      photoUrls: r.photoUrls,
+      photoUrls: pagePhotos(r), // what the page shows, not what is on file
       lostAt: r.lostAt,
       claimedAt: r.claimedAt,
       hostPhone: r.host?.phoneNumber ?? null,
@@ -84,7 +84,7 @@ export async function runGate(opts: { apply: boolean; source?: string | null; qu
       hasPlace: !!loc && (!!(loc.state || loc.sector || loc.neighbourhood || loc.address) || (loc.latitude != null && loc.longitude != null)),
       // The ledger read the raw stills; photos made from the video were read again before they were saved.
       photosShowPhone: !hasHomePhotos(r.photoUrls) && (phones.get(r.sourceListingId ?? '') ?? false),
-      hasVideo: !!r.videoUrl,
+      hasVideo: !!r.videoUrl && !!r.videoPosterUrl,
       riskScore: risk[String(r.id)]?.s ?? null,
     });
     const key = r.source ?? 'HOST';

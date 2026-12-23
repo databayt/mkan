@@ -71,9 +71,9 @@ if [ "$code" -eq 0 ]; then
   # It holds its own lock, so a run started from the Kun app is never doubled; its own limit ends it between homes,
   # the outer timeout only stops a stuck one. It records its own run (tiktok-photos) and never fails the sweep.
   # On mains power and with memory to spare only: it keeps the graphics chip busy, and the next sweep catches up.
-  if [ "${TIKTOK_PHOTOS:-1}" = 1 ] && pmset -g batt | head -n 1 | grep -q "AC Power" && [ "$(sysctl -n kern.memorystatus_vm_pressure_level)" = 1 ]; then
-    /usr/bin/caffeinate -i /usr/bin/timeout "$((${TIKTOK_PHOTOS_MINUTES:-90} + 20))m" \
-      pnpm -s tt:photos --apply --limit="${TIKTOK_PHOTOS_LIMIT:-20}" --minutes="${TIKTOK_PHOTOS_MINUTES:-90}" \
+  if [ "${TIKTOK_PHOTOS:-1}" = 1 ] && pmset -g batt | head -n 1 | grep -q "AC Power" && [ "$(sysctl -n kern.memorystatus_vm_pressure_level)" -le 2 ]; then
+    /usr/bin/caffeinate -i /usr/bin/timeout "$((${TIKTOK_PHOTOS_MINUTES:-45} + 20))m" \
+      pnpm -s tt:photos --apply --limit="${TIKTOK_PHOTOS_LIMIT:-60}" --minutes="${TIKTOK_PHOTOS_MINUTES:-45}" \
       >>"$LOGDIR/sweep.log" 2>>"$LOGDIR/sweep.err.log" || true
   else
     echo "home photos skipped: on battery, short of memory, or switched off" >>"$LOGDIR/sweep.log"

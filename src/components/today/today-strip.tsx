@@ -10,7 +10,6 @@ import { continueOnWhatsApp } from "@/components/agent/wa-link";
 import { TODAY_MARK } from "@/components/agent/whatsapp-format";
 import { TtCta } from "@/app/[lang]/tt/tt-cta";
 import { loadLatest } from "./load";
-import { hasHomePhotos } from "@/lib/home-photos";
 
 const MAX_HOMES = 14;
 /** Two phone screens, over half a desktop one. Fewer reads as a broken row; the footer still links to /today. */
@@ -35,7 +34,7 @@ export async function TodayRow({ lang, d }: { lang: Locale; d: Dictionary }) {
         cards: homes.map((h) => ({
           id: String(h.id),
           href: homePath(lang, h.id),
-          image: (h.photo && hasHomePhotos([h.photo]) ? h.photo : h.videoPosterUrl ?? h.photo) ?? undefined,
+          image: h.photo ?? undefined,
           title:
             [h.place[lang], h.bedrooms != null ? fill(d.agent?.card?.beds ?? "{n} bd", { n: h.bedrooms }) : null].filter(Boolean).join(" · ") ||
             scrubTitle(h.title) ||

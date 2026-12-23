@@ -1,7 +1,7 @@
 /**
  * The trust gate (Abdout, 2026-11-15): a home is on the site only when a tenant can actually get it —
  * someone Mkan can reach about it, a price, a place, real photos with no broker number on them (or,
- * for a TikTok home, its enhanced video, which replaces the photos), and not gone. 4,687 Airbnb homes were public with nobody to ask; the 1,000 broker homes that had a
+ * for a TikTok home, the checked cover of its video until photos are made from it: pages never play video), and not gone. 4,687 Airbnb homes were public with nobody to ask; the 1,000 broker homes that had a
  * broker were hidden. `pnpm listings:gate` applies this both ways, so one run is the swap.
  *
  * Pure on purpose: the script loads the rows, this decides, tests pin every reason.
@@ -35,7 +35,7 @@ export interface GateHome {
   hasPlace: boolean;
   /** The photos on file show a broker's number (the TikTok ledger's OCR). */
   photosShowPhone: boolean;
-  /** A TikTok home plays its enhanced video instead of photos (Listing.videoUrl): the photo checks do not apply. */
+  /** A TikTok home shown by its video's checked cover (home-photos.ts pagePhotos): one picture is enough, and it was read. */
   hasVideo?: boolean;
   /** Scam/bait score (pricing/risk-pure.ts); at RISK_PULL_AT or more the home stays off the site. Omitted = not scored. */
   riskScore?: number | null;

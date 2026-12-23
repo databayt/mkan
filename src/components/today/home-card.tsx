@@ -8,15 +8,13 @@ import { TODAY_MARK } from "@/components/agent/whatsapp-format";
 import type { Dictionary } from "@/components/internationalization/dictionaries";
 import type { Locale } from "@/components/internationalization/config";
 import { formatCurrency } from "@/lib/i18n/formatters";
-import { hasHomePhotos } from "@/lib/home-photos";
 import { scrubTitle } from "@/lib/redact";
 import type { TodayHome } from "@/lib/tt/homes";
 
 type Lang3 = "en" | "ar" | "rw" | "fr";
 
 /**
- * One posted home on /today: its video poster (the video itself, muted, when it has no poster) linking to
- * Mkan's own page for it, the facts, and one tap into the WhatsApp line with its code. The message carries
+ * One posted home on /today: its cover photo linking to Mkan's own page for it, the facts, and one tap into the WhatsApp line with its code. The message carries
  * `mkan_today`, so the chat counts as /today's (whatsapp-format.ts refSourceOf) and the agent reads the code
  * with "check" as the pick (asksToCheck). The broker's ad, handle and number never appear.
  */
@@ -24,8 +22,6 @@ export function HomeCard({ home, lang, l, d, priority = false }: { home: TodayHo
   const t = d.today;
   const card = d.agent?.card;
   const label = scrubTitle(home.title) || home.ref;
-  const made = home.photo && hasHomePhotos([home.photo]) ? home.photo : null; // the cover made from its video
-  const poster = made ?? home.videoPosterUrl ?? (home.videoUrl ? null : home.photo);
   return (
     <li>
       <Link
@@ -34,26 +30,16 @@ export function HomeCard({ home, lang, l, d, priority = false }: { home: TodayHo
         aria-label={label}
         className="relative block aspect-[4/5] w-full overflow-hidden rounded-2xl bg-muted"
       >
-        {poster ? (
+        {home.photo ? (
           <BlurImage
-            src={poster}
+            src={home.photo}
             alt={label}
             fill
             sizes="(min-width: 512px) 480px, 100vw"
             className="object-cover"
             {...(priority ? { loading: "eager" as const, fetchPriority: "high" as const } : {})}
           />
-        ) : (
-          <video
-            src={`${home.videoUrl}#t=0.1`}
-            muted
-            playsInline
-            loop
-            preload="metadata"
-            aria-label={t?.video ?? "Video of the home"}
-            className="absolute inset-0 size-full object-cover"
-          />
-        )}
+        ) : null}
       </Link>
       <div className="mt-3 flex items-baseline justify-between gap-3">
         <p>

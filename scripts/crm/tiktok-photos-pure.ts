@@ -46,6 +46,67 @@ export function parseLabels(text: string, shown: { n: number; t: number }[]): La
   return { taken: raw.taken === true, views };
 }
 
+/** The look at photos cut straight from the video. It is asked twice, and a person or a word either look sees refuses the photo. */
+export const FRAME_PROMPT = (n: number) => `These ${n} pictures are photos cut from one walkthrough video of a home for monthly rent in Kigali. The number printed above each picture, 1 to ${n}, is its n: answer once for every one of them.
+person = true if any human is visible, even tiny, partly cut, a hand, a shadow of a person or a reflection in a mirror or window.
+words = true if any caption, phone number, price, logo or watermark is printed over the picture, or a smudge shows where one was wiped away. Letters on a real object in the room, such as an oven's brand, do not count.
+collage = true for a split screen, a title card, a frame inside a frame, or two moments mixed into one.
+room = what it mainly shows, one of: ${ROOMS.join(', ')}. outside = the building, yard, gate, parking, balcony; view = scenery seen from the home; a room seen through a doorway is not the room.
+keep = true only if a professional property photographer would put it in the listing: a tenant can tell which space it is and see a fair part of it, level enough, sharp. false for mostly sky, bare floor, bare wall, ceiling, a door, a cupboard's inside or a corner. Empty rooms are normal: judge the space, not the furniture.
+score = 0 to 10 as a listing photo (the whole room visible, light, depth).
+same = the n of an earlier picture that shows the same room from nearly the same side, or null.
+taken = true only if words on a picture say the home is already rented or taken.
+Answer with JSON only: {"taken": false, "views": [{"n": 1, "room": "living", "person": false, "words": false, "collage": false, "keep": true, "score": 7, "same": null}]}`;
+
+export interface FrameLook { taken: boolean; views: { n: number; room: Room; keep: boolean; score: number; same: number | null; why: string | null }[] }
+/** Null when the answer does not cover every picture exactly once: it was counted some other way. */
+export function parseFrames(text: string, count: number): FrameLook | null {
+  const raw = jsonIn<{ taken?: unknown; views?: unknown }>(text);
+  const rows = Array.isArray(raw.views) ? (raw.views as Record<string, unknown>[]) : [];
+  if (rows.length !== count || new Set(rows.map((r) => Number(r.n))).size !== count) return null;
+  const views = Array.from({ length: count }, (_, i) => rows.find((r) => Number(r.n) === i + 1));
+  if (views.some((v) => !v)) return null;
+  return {
+    taken: raw.taken === true,
+    views: views.map((v, i) => {
+      const known = (ROOMS as readonly string[]).includes(String(v!.room));
+      // Anything but a clear "false" counts as seen.
+      const why = v!.person !== false ? 'person' : v!.words !== false ? 'words' : v!.collage !== false ? 'collage' : null;
+      const same = Number(v!.same);
+      return { n: i + 1, room: known ? (v!.room as Room) : 'detail', keep: v!.keep === true && known, score: Math.max(0, Math.min(10, Number(v!.score) || 0)), same: same >= 1 && same <= count && same !== i + 1 ? same : null, why };
+    }),
+  };
+}
+
+export interface FramePick { n: number; room: Room; score: number }
+/** The photos both looks accept, one per view, never more of one room than a listing shows; and what was refused, by reason. */
+export function pickFrames(a: FrameLook, b: FrameLook): { picks: FramePick[]; dropped: Record<string, number> } {
+  const dropped: Record<string, number> = {};
+  const drop = (why: string) => void (dropped[why] = (dropped[why] ?? 0) + 1);
+  const ok: (FramePick & { same: number[] })[] = [];
+  a.views.forEach((x, i) => {
+    const y = b.views[i]!;
+    const score = (x.score + y.score) / 2;
+    const why = x.why ?? y.why ?? ((x.keep || y.keep) && score >= 5 ? null : 'weak');
+    if (why) return drop(why);
+    // Two looks that name different rooms leave the photo without a claim.
+    ok.push({ n: x.n, score, room: x.room === y.room ? x.room : 'detail', same: [x.same, y.same].filter((s): s is number => s != null) });
+  });
+  const picks: FramePick[] = [];
+  const used = new Map<Room, number>();
+  const twin = (p: (typeof ok)[number], q: { n: number }) => p.same.includes(q.n) || !!ok.find((o) => o.n === q.n)?.same.includes(p.n);
+  for (const p of [...ok].sort((x, y) => y.score - x.score || x.n - y.n)) {
+    const n = used.get(p.room) ?? 0;
+    // Two looks that disagree on a room file it under detail, so that name is not held to one photo here.
+    if (picks.some((q) => twin(p, q)) || n >= (p.room === 'detail' ? 3 : PER_ROOM[p.room]) || picks.length >= MAX_SHOTS) drop('repeat');
+    else {
+      used.set(p.room, n + 1);
+      picks.push({ n: p.n, room: p.room, score: p.score });
+    }
+  }
+  return { picks, dropped };
+}
+
 const PER_ROOM: Record<Room, number> = { living: 4, dining: 1, kitchen: 3, bedroom: 5, bathroom: 3, hallway: 1, outside: 4, view: 1, detail: 1 };
 
 /** The moments to compose: the best of each room first, then the next best, never more of one room than a listing shows. */

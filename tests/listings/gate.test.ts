@@ -51,8 +51,8 @@ describe("gateOf", () => {
   });
 });
 
-describe("a home with its video", () => {
-  it("skips the photo checks: the video replaces the photos", () => {
+describe("a home shown by its video's cover", () => {
+  it("skips the photo checks: the one cover was read already", () => {
     expect(gateOf({ ...broker, photoUrls: ["a"], photosShowPhone: true, hasVideo: true }).ok).toBe(true);
     expect(gateOf({ ...broker, contacts: [], hasVideo: true }).reasons).toEqual(["no-contact"]);
   });

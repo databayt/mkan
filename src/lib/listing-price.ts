@@ -1,4 +1,4 @@
-import { hasHomePhotos } from "@/lib/home-photos";
+import { pagePhotos } from "@/lib/home-photos";
 
 // The one rule for the price a public card / map pin shows.
 // NIGHTLY homes show pricePerNight; MONTHLY (broker) homes show priceMonth.
@@ -26,7 +26,7 @@ export function cardPrice(l: {
     : null;
 }
 
-/** A card's pictures: the photos made from a TikTok home's video, else the video's poster, never its raw stills. */
+/** A card's pictures are its page's (pagePhotos): never a video, never the raw stills of one. */
 export function cardImages(l: { photoUrls?: string[] | null; videoUrl?: string | null; videoPosterUrl?: string | null }): string[] {
-  return !hasHomePhotos(l.photoUrls) && l.videoUrl && l.videoPosterUrl ? [l.videoPosterUrl] : (l.photoUrls ?? []);
+  return pagePhotos(l);
 }

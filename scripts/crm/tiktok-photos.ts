@@ -2,16 +2,21 @@
  * pnpm tt:photos — a TikTok home's video → listing photos, a title and a description, into the CRM and the web
  * app (mkan#170, 2026-12-18). Run by the sweep (hermes/tiktok-sweep.sh) and from the Kun app's Image department.
  *
- *   pnpm tt:photos --id=K7510             dry: photos, text and a before/after board in .data/home-photos/<video>/
- *   pnpm tt:photos --limit=5 --apply      the next homes: newest first, hidden ones before public ones
+ *   pnpm tt:photos --id=K7510             dry: the photos and a board of them in .data/home-photos/<video>/
+ *   pnpm tt:photos --id=K7510,K7511      the same for several
+ *   pnpm tt:photos --limit=50 --apply     the next homes, the ones on the site first
+ *   pnpm tt:photos --id=K7510 --apply --reviewed   save the very photos of the last dry run
  *   pnpm tt:photos --remove=K7510 --apply put the home back as it was
- *   pnpm tt:photos --engine=2 --id=K7510 the second engine: upright walls, LightCraft's light, a stricter eye. Dry only
- *                                         until Abdout has seen it; its files are in .data/home-photos-v2/<video>/
  *   pnpm tt:photos --status [--json]      what is live, what was refused and why, what Claude cost
+ *   --text                                also write a new title and description (about ten times the cost)
  *
- * Every pixel is footage (home-photos.py); Real-ESRGAN only sharpens it. Nobody looks before a home goes live
- * (Abdout, 2026-12-18), so each check fails closed, a home with fewer than 3 good photos is left alone, and a run
- * that keeps failing stops itself. Twenty is written before the listing: crm:tiktok-mirror copies Twenty over it.
+ * Three engines. The default (2026-12-23) cuts the best moments out of the video as they are (photo-frames.py): seconds
+ * a home, no pixel invented. --engine=1 stitches several moments into a wider photo and sharpens it (home-photos.py):
+ * minutes a home, for one that matters. --engine=2 is that with upright walls, dry only until Abdout has seen it.
+ *
+ * Nobody looks before a home goes live (Abdout, 2026-12-18), so each check fails closed, a home with fewer than 3 good
+ * photos is left alone, and a run that keeps failing stops itself. Twenty is written before the listing:
+ * crm:tiktok-mirror copies Twenty over it.
  */
 import { config } from 'dotenv';
 config({ override: true, quiet: true });
@@ -26,9 +31,10 @@ import { hasHomePhotos, ROOMS, type Room } from '../../src/lib/home-photos';
 import { dHashFromGrey, hamming } from '../../src/lib/pricing/risk-pure';
 import { AnthropicCap, MONTHLY_CAP_USD, monthSpend, runAnthropic } from './anthropic-reader';
 import { firstLine, ocrBin, ocrBoxes } from './tiktok-ocr';
+import { frameViews, type Frames } from './tiktok-frames';
 import { fetchFailure } from './tiktok-post-pure';
 import { rwandaPhonesInText } from './tiktok-pure';
-import { ALONE_PROMPT, PAIR_PROMPT, aloneProblem, bothLooks, digits, filedAs, brake, dropReason, jsonIn, MIN_GOOD, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, wordsOf } from './tiktok-photos-pure';
+import { ALONE_PROMPT, FRAME_PROMPT, PAIR_PROMPT, parseFrames, pickFrames, type FrameLook, type FramePick, aloneProblem, bothLooks, digits, filedAs, brake, dropReason, jsonIn, MIN_GOOD, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, wordsOf } from './tiktok-photos-pure';
 import { postToMkan, recordRun } from './notify';
 import { twentyClient } from './twenty-rest';
 
@@ -37,6 +43,8 @@ const flag = (n: string): boolean => process.argv.includes(`--${n}`);
 const APPLY = flag('apply');
 /** The second engine keeps its own files and state, so the sweep's first engine never picks up its dry runs. */
 const V2 = argv('engine') === '2';
+/** The default engine: photos cut from the video as they are. */
+const CUT = argv('engine', 'cut') === 'cut';
 const DATA = join(__dirname, '.data', V2 ? 'home-photos-v2' : 'home-photos');
 const SRC = join(__dirname, '.data', 'tiktok-post', 'src');
 const LEDGER = join(__dirname, '.data', 'tiktok', 'videos.json');
@@ -47,7 +55,7 @@ const REALESRGAN = (process.env.REALESRGAN ?? '').trim() || join(homedir(), '.lo
 /** A run stops starting new homes after this long; the next one carries on. */
 const MAX_MIN = Number(argv('minutes', '50'));
 /** Raise it to make every home again with a better engine. */
-const ENGINE = V2 ? 'footage-v2' : 'footage-v1';
+const ENGINE = CUT ? 'cut-v1' : V2 ? 'footage-v2' : 'footage-v1';
 const LIGHTCRAFT = (process.env.LIGHTCRAFT_CLI ?? '').trim() || join(homedir(), '.local/share/lightcraft-cli/lightcraft-cli');
 
 type Status = 'live' | 'dry' | 'thin' | 'taken' | 'no-video' | 'error' | 'removed';
@@ -62,7 +70,7 @@ const writeJson = (p: string, v: unknown): void => {
 /** A Python error's own words are its last line, not "Traceback". */
 const wordsOfError = (e: unknown): string => (/Traceback/.test(String((e as { stderr?: string }).stderr)) ? String((e as { stderr?: string }).stderr).trim().split('\n').pop()!.slice(0, 200) : firstLine(e));
 /** One home needs about 1 GB while it is made, and other jobs on this Mac write too. */
-const FREE_GB = 6;
+const FREE_GB = CUT ? 1.5 : 6;
 const freeGb = (): number => {
   const d = statfsSync(DATA);
   return (d.bavail * d.bsize) / 1024 ** 3;
@@ -74,7 +82,7 @@ async function database() {
   return (await import('../../src/lib/db')).db;
 }
 const SELECT = {
-  id: true, sourceListingId: true, sourceUrl: true, title: true, description: true, photoUrls: true, isPublished: true, videoUrl: true,
+  id: true, sourceListingId: true, sourceUrl: true, title: true, description: true, photoUrls: true, isPublished: true, videoUrl: true, videoPosterUrl: true,
   bedrooms: true, bathrooms: true, propertyType: true, priceMonth: true, furnished: true, amenities: true, isParkingIncluded: true,
   depositMonths: true, waterIncluded: true, electricityIncluded: true,
   location: { select: { address: true, state: true, sector: true, neighbourhood: true } },
@@ -253,9 +261,105 @@ async function write(facts: { evidence: string; numbers: number[] }): Promise<{ 
 }
 
 interface Photo { file: string; room: Room; score: number; t: number; wide: boolean; from: number[]; features: string[] }
-interface Result { status: 'ready' | 'thin' | 'taken' | 'no-video'; photos: Photo[]; dropped: Record<string, number>; text: { title: string; description: string } | null; textWhy: string[]; why?: string }
+interface Result { status: 'ready' | 'thin' | 'taken' | 'no-video'; photos: Photo[]; dropped: Record<string, number>; text: { title: string; description: string } | null; textWhy: string[]; why?: string; cover?: string | null }
+
+/**
+ * A home with too few photos is shown by its video's cover, and a cover with a person or a broker's number on it may
+ * not stay. The file that takes its place; null = nothing clean, so it comes off; undefined = the cover is fine.
+ */
+async function coverOf(h: Home, dir: string, best: string | null, ask: (files: string[]) => Promise<[FrameLook, FrameLook]>): Promise<string | null | undefined> {
+  if (!h.videoUrl) return undefined;
+  if (best) return best;
+  if (!h.videoPosterUrl) return undefined;
+  const res = await fetch(h.videoPosterUrl);
+  if (!res.ok) throw new Error('the cover could not be read');
+  const file = join(dir, 'cover.jpg');
+  writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  const [a, b] = await ask([file]);
+  const why = [a.views[0]!.why, b.views[0]!.why];
+  // Both looks must see it: a wrong word here would take a home's only picture away.
+  return why.every((w) => w === 'person' || w === 'words') ? null : undefined;
+}
+
+/** The new cover goes up, or the old one comes off and the gate hides the home. The old address is kept. */
+async function saveCover(h: Home, id: string, file: string | null): Promise<void> {
+  const db = await database();
+  let url: string | null = null;
+  if (file) {
+    const s3 = await import('../../src/lib/s3');
+    const ns = process.env.NEXT_PUBLIC_CDN_NAMESPACE?.trim() || 'mkan';
+    url = await s3.putObject({ key: `${ns}/uploads/listing-video/${id}-${Date.now().toString(36)}.jpg`, body: await sharp(file).jpeg({ quality: 88 }).toBuffer(), contentType: 'image/jpeg', cacheControl: 'public, max-age=31536000, immutable' });
+    if (!url) throw new Error('the cover did not upload');
+  }
+  const key = `home-cover:v1:${h.id}`;
+  const value = { was: h.videoPosterUrl, at: new Date().toISOString() };
+  await db.waState.upsert({ where: { key }, create: { key, value }, update: {} });
+  await db.listing.update({ where: { id: h.id }, data: { videoPosterUrl: url }, select: { id: true } });
+}
+
+/** The best moments of the video as they are: cut, looked at twice, then stood upright and lit. */
+async function cutPhotos(h: Home, id: string): Promise<Result> {
+  const none = (status: Result['status'], why: string, dropped: Record<string, number> = {}): Result => ({ status, photos: [], dropped, text: null, textWhy: [], why });
+  const dir = join(DATA, id);
+  mkdirSync(dir, { recursive: true });
+  rmSync(join(dir, 'ready.json'), { force: true }); // a dry run before this one
+  const ask = async (files: string[]): Promise<[FrameLook, FrameLook]> => {
+    const thumbs = await Promise.all(files.map((f, i) => numbered(f, i + 1, join(dir, `thumb-${i + 1}.jpg`))));
+    const look = async (): Promise<FrameLook> => {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const got = parseFrames(await runAnthropic({ prompt: FRAME_PROMPT(files.length), images: thumbs, maxTokens: 6000 }), files.length);
+        if (got) return got;
+      }
+      throw new Error('the reader did not answer for every photo');
+    };
+    return Promise.all([look(), look()]);
+  };
+  // The page's own video has the broker's captions taken off; where that left smudges, the broker's own is tried.
+  let seen: Frames = { views: [] };
+  let picks: FramePick[] = [];
+  let dropped: Record<string, number> = {};
+  let why = 'the video is gone';
+  let moving = false;
+  for (const from of h.videoUrl ? ['page', 'broker'] : ['broker']) {
+    const video = from === 'page' ? h.videoUrl : videoFile(h, id);
+    if (!video) continue;
+    const now = frameViews(video, join(dir, from));
+    if (now.error) {
+      why = 'a photo post: no moving picture';
+      continue;
+    }
+    moving = true;
+    if (!now.views.length) {
+      why = `no clean view in the video (${now.people ?? 0} frames with people, ${now.words ?? 0} with words, of ${now.frames})`;
+      continue;
+    }
+    const [a, b] = await ask(now.views.map((v) => v.file));
+    if (a.taken && b.taken) return none('taken', 'the video says it is taken');
+    const got = pickFrames(a, b);
+    if (!picks.length || got.picks.length > picks.length) {
+      [seen, picks, dropped] = [now, got.picks, got.dropped];
+      why = `${picks.length} of ${now.views.length} photos passed the checks`;
+    }
+    if (picks.length >= MIN_GOOD) break;
+  }
+  if (picks.length < MIN_GOOD) {
+    const best = picks.length ? seen.views[picks[0]!.n - 1]!.file : null;
+    return { ...none(moving ? 'thin' : 'no-video', why, dropped), cover: await coverOf(h, dir, best, ask) };
+  }
+  polish(picks.map((p) => seen.views[p.n - 1]!.file));
+  const photos = orderShots(picks.map((p): Photo => {
+    const v = seen.views[p.n - 1]!;
+    return { file: v.file, room: p.room, score: p.score, t: v.t, wide: v.wide, from: [v.t], features: [] };
+  }));
+  const ledger = readJson<Record<string, { caption?: string; ocr?: string[]; transcript?: string }>>(LEDGER, {})[id];
+  const written = flag('text') ? await write(factsOf(h, photos.map((p) => ({ room: p.room, features: p.features })), ledger)) : { text: null, why: ['not asked for'] };
+  const ready: Result = { status: 'ready', photos, dropped, text: written.text, textWhy: written.why };
+  writeJson(join(dir, 'ready.json'), { engine: ENGINE, result: ready });
+  return ready;
+}
 
 async function make(h: Home, id: string): Promise<Result> {
+  if (CUT) return cutPhotos(h, id);
   const none = (status: Result['status'], why: string, dropped: Record<string, number> = {}): Result => ({ status, photos: [], dropped, text: null, textWhy: [], why });
   const video = videoFile(h, id);
   if (!video) return none('no-video', 'the video is gone');
@@ -395,12 +499,18 @@ async function status(): Promise<void> {
   const state = readJson<State>(STATE, {});
   const homes = await loadHomes({ lostAt: null });
   const live = homes.filter((h) => hasHomePhotos(h.photoUrls));
+  const byId = new Map(homes.map((h) => [String(h.id), h]));
+  const boardOf = (id: string): string | null => {
+    const file = join(DATA, videoIdOf(byId.get(id) ?? ({} as Home)) ?? '-', 'board.jpg');
+    return existsSync(file) ? file : null;
+  };
   const by: Record<string, number> = {};
   for (const d of Object.values(state)) by[d.status] = (by[d.status] ?? 0) + 1;
   const s = monthSpend();
   const out = {
+    running: running() !== null,
     homes: homes.length, live: live.length, public: live.filter((h) => h.isPublished).length, waiting: homes.filter((h) => waits(h, state)).length, outcomes: by,
-    last: Object.entries(state).sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, 10).map(([id, d]) => ({ ref: `K${id}`, ...d, page: `https://www.mkan.rw/en/k/K${id}` })),
+    last: Object.entries(state).sort((a, b) => b[1].at.localeCompare(a[1].at)).slice(0, Number(argv('last', '10'))).map(([id, d]) => ({ ref: `K${id}`, ...d, urls: hasHomePhotos(byId.get(id)?.photoUrls) ? byId.get(id)!.photoUrls : [], board: boardOf(id), page: `https://www.mkan.rw/en/k/K${id}` })),
     claude: { spent: s.usd, cap: MONTHLY_CAP_USD, month: s.month },
   };
   if (flag('json')) return console.log(JSON.stringify(out));
@@ -417,19 +527,23 @@ function waits(h: Home, state: State): boolean {
   return !d || d.engine !== ENGINE || d.status === 'dry' || (d.status === 'error' && (d.tries ?? 1) < 3);
 }
 
+/** The process making photos now, or null. */
+function running(): number | null {
+  const pid = Number(existsSync(LOCK) ? readFileSync(LOCK, 'utf8') : 0);
+  if (!pid) return null;
+  try {
+    process.kill(pid, 0);
+    return pid;
+  } catch {
+    return null; // that run is gone
+  }
+}
+
 /** One run at a time, whoever starts it: the sweep or the Kun app. A dead run's lock is taken over. */
 function lock(): boolean {
   mkdirSync(DATA, { recursive: true });
   mkdirSync(dirname(LOCK), { recursive: true });
-  const pid = Number(existsSync(LOCK) ? readFileSync(LOCK, 'utf8') : 0);
-  if (pid) {
-    try {
-      process.kill(pid, 0);
-      return false;
-    } catch {
-      /* that run is gone */
-    }
-  }
+  if (running() !== null) return false;
   writeFileSync(LOCK, String(process.pid));
   process.on('exit', () => rmSync(LOCK, { force: true }));
   return true;
@@ -445,20 +559,22 @@ function reviewed(id: string): Result {
 async function run(): Promise<void> {
   if (!existsSync(PY)) throw new Error('the photo tools are missing: bash scripts/crm/install-home-photos.sh');
   if (V2 && APPLY) throw new Error('the second engine is dry only until Abdout has seen its photos (mkan#170)');
-  if (V2 && !existsSync(LIGHTCRAFT)) throw new Error('LightCraft is missing: bash scripts/crm/install-home-photos.sh');
+  if ((V2 || CUT) && !existsSync(LIGHTCRAFT)) throw new Error('LightCraft is missing: bash scripts/crm/install-home-photos.sh');
   if (!lock()) return console.log('another run is making photos now');
   const state = readJson<State>(STATE, {});
   const one = argv('id');
-  const homes = one ? await loadHomes({ id: idOf(one) }) : (await loadHomes({ lostAt: null })).filter((h) => waits(h, state));
+  const homes = one ? await loadHomes({ id: { in: one.split(',').map(idOf) } }) : (await loadHomes({ lostAt: null })).filter((h) => waits(h, state));
   if (one && !homes.length) throw new Error(`${one} is not a TikTok home`);
   // Hidden homes first: photos are what keeps most of them off the site. Then those whose video is already here.
-  const here = (h: Home) => (existsSync(join(SRC, `${videoIdOf(h)}.mp4`)) ? 0 : 1);
-  homes.sort((a, b) => here(a) - here(b) || Number(a.isPublished) - Number(b.isPublished) || Number(!!a.videoUrl) - Number(!!b.videoUrl) || b.id - a.id);
+  const here = (h: Home) => ((CUT && h.videoUrl) || existsSync(join(SRC, `${videoIdOf(h)}.mp4`)) ? 0 : 1);
+  const seenNow = (h: Home) => (CUT && h.isPublished ? 0 : 1); // seconds a home: the ones people look at first
+  homes.sort((a, b) => seenNow(a) - seenNow(b) || here(a) - here(b) || Number(a.isPublished) - Number(b.isPublished) || Number(!!a.videoUrl) - Number(!!b.videoUrl) || b.id - a.id);
   const started = Date.now();
   const tally: { ok: boolean }[] = [];
   const live: string[] = [];
+  let covers = 0;
   let stopped = '';
-  const limit = Number(argv('limit', one ? '1' : '5'));
+  const limit = Number(argv('limit', one ? String(homes.length) : '5'));
   let worked = 0; // photo posts and lost videos cost no time, so they do not use up the run
   for (const h of homes) {
     if (worked >= limit) break;
@@ -488,8 +604,14 @@ async function run(): Promise<void> {
       const lost = Object.entries(r.dropped).map(([k, n]) => `${k} ${n}`).join(', ');
       if (r.status !== 'ready') {
         note({ status: r.status, why: r.why });
-        if (Object.keys(r.dropped).length) tally.push({ ok: false });
-        console.log(`${ref}: ${r.status}: ${r.why}${lost ? ` [${lost}]` : ''} · ${secs}s`);
+        const cover = r.cover === undefined ? '' : r.cover ? ' · new cover' : ' · cover taken off';
+        if (APPLY && r.cover !== undefined) {
+          await saveCover(h, id, r.cover);
+          covers++;
+        }
+        // A video with too few clean views is an answer, not a fault, when nothing is composed from it.
+        if (!CUT && Object.keys(r.dropped).length) tally.push({ ok: false });
+        console.log(`${ref}: ${r.status}: ${r.why}${lost ? ` [${lost}]` : ''}${cover} · ${secs}s`);
       } else {
         const pic = await board(id, r.photos);
         if (APPLY) {
@@ -520,12 +642,12 @@ async function run(): Promise<void> {
   const line = `${tally.length - failed} made, ${failed} failed${stopped ? ` · stopped: ${stopped}` : ''}`;
   console.log(line);
   if (!APPLY) return;
-  if (live.length) {
+  if (live.length || covers) {
     const { runGate } = await import('./listings-gate-run');
     await runGate({ apply: true, source: 'TIKTOK', quiet: true });
   }
   await recordRun('tiktok-photos', !stopped.startsWith('more than half'), line);
-  if (live.length || stopped) await postToMkan(`🏠 Home photos: ${line}${live.length ? `\n${live.map((r) => `https://www.mkan.rw/en/k/${r}`).join('\n')}` : ''}`);
+  if (live.length || stopped) await postToMkan(`🏠 Home photos: ${line}${live.length ? `\n${live.slice(0, 8).map((r) => `https://www.mkan.rw/en/k/${r}`).join('\n')}` : ''}`);
 }
 
 (flag('status') ? status() : argv('remove') ? remove(argv('remove')) : run())
