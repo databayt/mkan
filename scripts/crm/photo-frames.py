@@ -39,6 +39,32 @@ def words_map(texts):
     return m
 
 
+def still_marks(files):
+    """For each frame, where something stands still while the camera moves: a caption, a logo, a sticker.
+    The word detector misses small print on most frames; nothing in a walked-through room keeps its place."""
+    edges = []
+    for f in files:
+        g = cv2.resize(cv2.imread(f, 0), (360, 640), interpolation=cv2.INTER_AREA)
+        # One pixel of slack: the video's compression moves an edge about that much.
+        edges.append(cv2.dilate(cv2.Canny(g, 70, 160), np.ones((3, 3))) > 0)
+    e = np.array(edges, np.float32)
+    total = np.concatenate([np.zeros((1, *e.shape[1:]), np.float32), np.cumsum(e, axis=0)])
+    n, out, seen = len(files), [], {}
+    for i in range(n):
+        a = min(max(0, i // 6 * 6 - 9), max(0, n - 24))
+        b = min(n, a + 24)
+        if a not in seen:
+            hold = (total[b] - total[a]) / (b - a) > 0.9
+            busy = e[a:b].mean()
+            # The camera stood still, so the room did too: nothing can be told from these seconds.
+            m = hold.astype(np.uint8) if b - a >= 12 and hold.mean() < busy * 0.45 else np.zeros((640, 360), np.uint8)
+            m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((7, 19), np.uint8))
+            m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 9), np.uint8))
+            seen[a] = (cv2.resize(cv2.dilate(m, np.ones((9, 13), np.uint8)).astype(np.float32), GRID, interpolation=cv2.INTER_AREA) > 0.1).astype(np.float32)
+        out.append(seen[a])
+    return out
+
+
 def is_card(img):
     """A logo on a plain ground, or a fade: most of the picture is one flat colour."""
     s = cv2.resize(img, (90, 160), interpolation=cv2.INTER_AREA).astype(np.int16)
@@ -104,7 +130,12 @@ def paint(fill, lama, jobs, folder):
         args += names
     # One call for all of them: loading the model is most of the time.
     if args:
-        subprocess.run([fill, lama, *args], check=True, capture_output=True, text=True, timeout=400)
+        for attempt in range(2):
+            done = subprocess.run([fill, lama, *args], capture_output=True, text=True, timeout=400)
+            if done.returncode == 0:
+                break
+        else:
+            raise RuntimeError(f"the caption fill failed: {done.stderr.strip()[-160:]}")
     return [cv2.imread(f) for f in args[2::3]]
 
 
@@ -124,8 +155,10 @@ def main(video, folder, tool, fill=None, lama=None):
     out = {"frames": len(files), "people": 0, "cards": 0, "words": 0}
     # A caption stays up while the detector blinks: where words stood in one frame of twelve they count in all of them.
     often = (np.mean([words_map(j.get("text", [])) for j in seen], axis=0) > 0.08).astype(np.float32)
+    marks = still_marks(files)
+    often = np.maximum(often, (np.mean(marks, axis=0) > 0.25).astype(np.float32))
     rows = []
-    for j in seen:
+    for j, still in zip(seen, marks):
         if "error" in j or any(c > 0.35 for c, _ in j["faces"]) or any(c > 0.4 for c, _ in j["people"]):
             out["people"] += 1
             continue
@@ -134,15 +167,19 @@ def main(video, folder, tool, fill=None, lama=None):
             out["cards"] += 1
             continue
         g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        words = np.maximum(often, words_map(j["text"]))
+        words = np.maximum(np.maximum(often, still), words_map(j["text"]))
         span = cut(g, words)
         j["paint"] = None
+        # A small mark is painted out rather than letting it push the cut up to the ceiling.
+        off = 1 if span is None else abs((span[0] + span[1]) / 2 / g.shape[0] - 0.52)
+        if off > 0.07 or span[1] - span[0] < g.shape[1]:
+            held, share = least(g, words)
+            if fill and held[1] - held[0] >= g.shape[1] * 1.3 and share < (FILL_MAX if span is None else 0.07):
+                span = held
+                j["paint"] = words
         if span is None:
-            span, share = least(g, words)
-            if not fill or share > FILL_MAX or span[1] - span[0] < g.shape[1] * 1.3:
-                out["words"] += 1
-                continue
-            j["paint"] = words
+            out["words"] += 1
+            continue
         part = g[span[0] : span[1]]
         sharp = float(cv2.Laplacian(cv2.resize(part, (360, int(360 * part.shape[0] / part.shape[1]))), cv2.CV_32F).var())
         rows.append((j, span, sharp, part))
@@ -150,7 +187,7 @@ def main(video, folder, tool, fill=None, lama=None):
         return {**out, "views": []}
     mid = float(np.median([r[2] for r in rows]))
     rows = [r for r in rows if r[2] > mid * 0.7]
-    rows.sort(key=lambda r: -(r[0]["score"] - (0.2 if r[0]["paint"] is not None else 0) + min(r[2] / mid, 2) * 0.1 + (0.15 if r[1][1] - r[1][0] > r[3].shape[1] else 0)))
+    rows.sort(key=lambda r: -(r[0]["score"] - (0.1 if r[0]["paint"] is not None else 0) + min(r[2] / mid, 2) * 0.1 + (0.15 if r[1][1] - r[1][0] > r[3].shape[1] else 0)))
     kept = []
     for j, span, sharp, part in rows:
         look = (int(Path(j["file"]).stem[1:]) / 3, cv2.resize(cv2.GaussianBlur(part, (0, 0), 5), (72, 96 if part.shape[0] > part.shape[1] else 54)))

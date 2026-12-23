@@ -55,7 +55,7 @@ const REALESRGAN = (process.env.REALESRGAN ?? '').trim() || join(homedir(), '.lo
 /** A run stops starting new homes after this long; the next one carries on. */
 const MAX_MIN = Number(argv('minutes', '50'));
 /** Raise it to make every home again with a better engine. */
-const ENGINE = CUT ? 'cut-v2' : V2 ? 'footage-v2' : 'footage-v1';
+const ENGINE = CUT ? 'cut-v3' : V2 ? 'footage-v2' : 'footage-v1';
 const LIGHTCRAFT = (process.env.LIGHTCRAFT_CLI ?? '').trim() || join(homedir(), '.local/share/lightcraft-cli/lightcraft-cli');
 
 type Status = 'live' | 'dry' | 'thin' | 'taken' | 'no-video' | 'error' | 'removed';
@@ -314,13 +314,13 @@ async function cutPhotos(h: Home, id: string): Promise<Result> {
     };
     return Promise.all([look(), look()]);
   };
-  // The page's own video has the broker's captions taken off; where that left smudges, the broker's own is tried.
+  // The broker's own video first: the page's copy had its captions wiped frame by frame, which left smudges.
   let seen: Frames = { views: [] };
   let picks: FramePick[] = [];
   let dropped: Record<string, number> = {};
   let why = 'the video is gone';
   let moving = false;
-  for (const from of h.videoUrl ? ['page', 'broker'] : ['broker']) {
+  for (const from of h.videoUrl ? ['broker', 'page'] : ['broker']) {
     const video = from === 'page' ? h.videoUrl : videoFile(h, id);
     if (!video) continue;
     const now = frameViews(video, join(dir, from));
