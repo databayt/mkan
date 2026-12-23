@@ -3,6 +3,7 @@
  * without those that show a person or a phone number (mkan#170, 2026-12-23). Photos made by tt:photos are not touched.
  *
  *   pnpm exec tsx scripts/crm/home-stills.ts [--limit=50] [--id=K5904,K6394]   dry: what would come off
+ *   pnpm exec tsx scripts/crm/home-stills.ts --apply --days=3                  only the homes that arrived in the last days (the sweep)
  *   pnpm exec tsx scripts/crm/home-stills.ts --apply                           take them off, in Twenty first (crm:tiktok-mirror copies it over)
  *
  * A photo comes off when Apple Vision finds a clear face, or when both looks of the reader see a person or a number.
@@ -77,8 +78,9 @@ async function save(h: Home, kept: string[]): Promise<void> {
 async function main(): Promise<void> {
   const { db } = await import('../../src/lib/db');
   const ids = argv('id').split(',').filter(Boolean).map((r) => Number(r.replace(/^K/i, '')));
+  const days = Number(argv('days', '0'));
   const rows = await db.listing.findMany({
-    where: { source: { in: ['TIKTOK', 'WEB', 'FACEBOOK'] as never }, videoUrl: null, lostAt: null, ...(ids.length ? { id: { in: ids } } : { isPublished: true }) },
+    where: { source: { in: ['TIKTOK', 'WEB', 'FACEBOOK'] as never }, videoUrl: null, lostAt: null, ...(ids.length ? { id: { in: ids } } : { isPublished: true }), ...(days ? { createdAt: { gte: new Date(Date.now() - days * 86_400_000) } } : {}) },
     select: { id: true, sourceListingId: true, photoUrls: true }, orderBy: { id: 'desc' },
   });
   const notes = new Map((await db.waState.findMany({ where: { key: { startsWith: 'home-stills:v1:' } } })).map((r) => [r.key.split(':')[2], r.value as unknown as Record0]));
