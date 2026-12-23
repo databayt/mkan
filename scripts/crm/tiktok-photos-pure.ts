@@ -78,6 +78,18 @@ export function parseFrames(text: string, count: number): FrameLook | null {
   };
 }
 
+/** The photos a home came with: only a person or a way to reach the broker takes one off, never its looks. */
+export const STILLS_PROMPT = (n: number) => `These ${n} pictures, in order 1 to ${n}, are photos of one home for rent. Answer once for every one.
+person = true if a real human is visible (face, body, a presenter). A painting, a photo on a wall, a statue or a shadow does not count.
+contact = true if a phone number, a WhatsApp number, an @handle or a person's name is printed over the picture. A website's faint watermark, a price or a caption such as "3 bedrooms" does not count.
+Answer with JSON only: {"photos": [{"n": 1, "person": false, "contact": false}]}`;
+/** For each photo, whether it must come off; null when the answer does not cover every photo once. */
+export function parseStills(text: string, count: number): boolean[] | null {
+  const rows = jsonIn<{ photos?: Record<string, unknown>[] }>(text).photos ?? [];
+  const out = Array.from({ length: count }, (_, i) => rows.filter((r) => Number(r.n) === i + 1));
+  return rows.length === count && out.every((r) => r.length === 1) ? out.map(([r]) => r!.person === true || r!.contact === true) : null;
+}
+
 export interface FramePick { n: number; room: Room; score: number }
 /** The photos both looks accept, one per view, never more of one room than a listing shows; and what was refused, by reason. */
 export function pickFrames(a: FrameLook, b: FrameLook): { picks: FramePick[]; dropped: Record<string, number> } {

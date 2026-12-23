@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { byRoom, coverPhoto, hasHomePhotos, pagePhotos, roomOf } from '../../src/lib/home-photos';
 import { cardImages } from '../../src/lib/listing-price';
-import { aloneProblem, bothLooks, filedAs, brake, digits, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, wordsOf, parseFrames, pickFrames, type View } from '../../scripts/crm/tiktok-photos-pure';
+import { aloneProblem, bothLooks, filedAs, brake, digits, dropReason, orderShots, parseLabels, parsePairs, pickShots, readable, textProblems, wordsOf, parseFrames, parseStills, pickFrames, type View } from '../../scripts/crm/tiktok-photos-pure';
 
 const made = (room: string, n = 1) => `https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/photos/202612181500/${room}-${n}.webp`;
 const raw = 'https://cdn.databayt.org/mkan/uploads/tiktok/7720000000000000001/3.jpg';
@@ -52,6 +52,10 @@ describe('photos cut from the video', () => {
     const { picks, dropped } = pickFrames(look([row(1), row(2), row(3), row(4)]), look([row(1, { person: true }), row(2, { words: true }), row(3, { collage: undefined }), row(4)]));
     expect(picks.map((p) => p.n)).toEqual([4]);
     expect(dropped).toEqual({ person: 1, words: 1, collage: 1 });
+  });
+  it('takes a still off for a person or a contact, and trusts no partial answer', () => {
+    expect(parseStills('{"photos":[{"n":1,"person":true,"contact":false},{"n":2,"person":false,"contact":true},{"n":3,"person":false,"contact":false}]}', 3)).toEqual([true, true, false]);
+    expect(parseStills('{"photos":[{"n":1,"person":true}]}', 2)).toBeNull();
   });
   it('keeps the better of two pictures of one view, and claims no room the looks disagree on', () => {
     const rows = [row(1, { score: 6 }), row(2, { score: 9, same: 1 }), row(3)];

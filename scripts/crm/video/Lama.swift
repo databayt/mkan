@@ -9,9 +9,9 @@ final class Lama {
   let model: MLModel
   static let side = 800
 
-  init(path: String) throws {
+  init(path: String, units: MLComputeUnits = .all) throws {
     let cfg = MLModelConfiguration()
-    cfg.computeUnits = .all
+    cfg.computeUnits = units
     model = try MLModel(contentsOf: URL(fileURLWithPath: path), configuration: cfg)
   }
 

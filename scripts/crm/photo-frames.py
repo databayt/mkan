@@ -1,11 +1,13 @@
 """
 The best still moments of a home's video, cut like photographs (`pnpm tt:photos`, mkan#170). Real pixels only.
 
-  photo-frames.py <video> <dir> --eye=<photo-eye>   → <dir>/view-NN.jpg, one JSON line at the end
+  photo-frames.py <video> <dir> --eye=<photo-eye> [--fill=<photo-fill> --lama=<LaMa.mlmodelc>]
+                                                    → <dir>/view-NN.jpg, one JSON line at the end
 
 Three frames a second are looked at by Apple Vision (photo-eye.swift). Out go: frames with a face or a person, title
 cards, blurred frames. Each frame left is cut to a 3:4 photo (4:3 when words leave no room for that) away from every word
-printed on the video, then ranked by how good it looks, and only different views are kept.
+printed on the video, then ranked by how good it looks, and only different views are kept. When a caption stands across
+every cut, its strip alone is painted out by LaMa (photo-fill.swift): never more than a sixth of the photo.
 """
 import json
 import subprocess
@@ -16,7 +18,8 @@ import cv2
 import numpy as np
 
 KEEP = 18
-GRID = (45, 80)  # columns, rows of the map of where words stand
+GRID = (90, 160)  # columns, rows of the map of where words stand
+FILL_MAX = 0.17  # of the photo: more than this and too little of it is footage
 
 
 def eye(tool, files):
@@ -66,6 +69,16 @@ def cut(grey, words):
     return None
 
 
+def least(grey, words):
+    """The 3:4 cut with the fewest words in it, and how much of it they cover."""
+    h, w = grey.shape
+    tall = min(h, int(w * 4 / 3))
+    row = words.mean(axis=1)
+    part = lambda y: float(row[int(y / h * GRID[1]) : int(np.ceil((y + tall) / h * GRID[1]))].mean())
+    y = min(range(0, h - tall + 1, max(1, h // 80)), key=lambda y: part(y) + abs((y + tall / 2) / h - 0.52) * 0.15)
+    return (y, y + tall), part(y)
+
+
 def same_view(a, b):
     """The camera only panned or stepped between them: the middle of one is found somewhere in the other."""
     (ta, pa), (tb, pb) = a, b
@@ -79,7 +92,23 @@ def same_view(a, b):
     return False
 
 
-def main(video, folder, tool):
+def paint(fill, lama, jobs, folder):
+    """[(photo, words, height of the frame, y0, y1)] → the photos with the words' strip painted out; every other pixel stays."""
+    args = []
+    for i, (img, words, height, y0, y1) in enumerate(jobs):
+        whole = cv2.resize(words, (img.shape[1], height), interpolation=cv2.INTER_NEAREST)[y0:y1]
+        mask = cv2.GaussianBlur((cv2.dilate(whole, np.ones((9, 9))) * 255).astype(np.uint8), (0, 0), 2)
+        names = [str(folder / f"{n}{i}.png") for n in ("photo", "mask", "done")]
+        cv2.imwrite(names[0], img)
+        cv2.imwrite(names[1], mask)
+        args += names
+    # One call for all of them: loading the model is most of the time.
+    if args:
+        subprocess.run([fill, lama, *args], check=True, capture_output=True, text=True, timeout=400)
+    return [cv2.imread(f) for f in args[2::3]]
+
+
+def main(video, folder, tool, fill=None, lama=None):
     d = Path(folder)
     raw = d / "frames"
     raw.mkdir(parents=True, exist_ok=True)
@@ -105,10 +134,15 @@ def main(video, folder, tool):
             out["cards"] += 1
             continue
         g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
-        span = cut(g, np.maximum(often, words_map(j["text"])))
+        words = np.maximum(often, words_map(j["text"]))
+        span = cut(g, words)
+        j["paint"] = None
         if span is None:
-            out["words"] += 1
-            continue
+            span, share = least(g, words)
+            if not fill or share > FILL_MAX or span[1] - span[0] < g.shape[1] * 1.3:
+                out["words"] += 1
+                continue
+            j["paint"] = words
         part = g[span[0] : span[1]]
         sharp = float(cv2.Laplacian(cv2.resize(part, (360, int(360 * part.shape[0] / part.shape[1]))), cv2.CV_32F).var())
         rows.append((j, span, sharp, part))
@@ -116,7 +150,7 @@ def main(video, folder, tool):
         return {**out, "views": []}
     mid = float(np.median([r[2] for r in rows]))
     rows = [r for r in rows if r[2] > mid * 0.7]
-    rows.sort(key=lambda r: -(r[0]["score"] + min(r[2] / mid, 2) * 0.1 + (0.15 if r[1][1] - r[1][0] > r[3].shape[1] else 0)))
+    rows.sort(key=lambda r: -(r[0]["score"] - (0.2 if r[0]["paint"] is not None else 0) + min(r[2] / mid, 2) * 0.1 + (0.15 if r[1][1] - r[1][0] > r[3].shape[1] else 0)))
     kept = []
     for j, span, sharp, part in rows:
         look = (int(Path(j["file"]).stem[1:]) / 3, cv2.resize(cv2.GaussianBlur(part, (0, 0), 5), (72, 96 if part.shape[0] > part.shape[1] else 54)))
@@ -125,16 +159,21 @@ def main(video, folder, tool):
         if len(kept) == KEEP:
             break
     kept.sort(key=lambda k: k[0]["file"])
+    cuts = []
+    for j, _, (y0, y1) in kept:
+        frame = cv2.imread(j["file"])
+        cuts.append((frame[y0:y1], j["paint"], frame.shape[0], y0, y1))
+    painted = iter(paint(fill, lama, [c for c in cuts if c[1] is not None], raw))
     views = []
-    for n, (j, _, (y0, y1)) in enumerate(kept, 1):
-        img = cv2.imread(j["file"])[y0:y1]
+    for n, ((j, _, _), c) in enumerate(zip(kept, cuts), 1):
+        img = c[0] if c[1] is None else next(painted)
         wide = img.shape[1] > img.shape[0]
         size = (1440, 1080) if wide else (1080, 1440)
         img = cv2.resize(img, size, interpolation=cv2.INTER_LANCZOS4)
         file = d / f"view-{n:02d}.jpg"
         cv2.imwrite(str(file), img, [cv2.IMWRITE_JPEG_QUALITY, 95])
-        views.append({"n": n, "t": round((int(Path(j["file"]).stem[1:]) - 0.5) / 3, 2), "file": str(file), "wide": wide, "score": round(j["score"], 3)})
-    for f in raw.glob("f*.jpg"):
+        views.append({"n": n, "t": round((int(Path(j["file"]).stem[1:]) - 0.5) / 3, 2), "file": str(file), "wide": wide, "filled": j["paint"] is not None, "score": round(j["score"], 3)})
+    for f in [*raw.glob("f*.jpg"), *raw.glob("*.png")]:
         f.unlink()
     # The finished cut is looked at again, twice the size: someone far away in the yard is found only here.
     good = []
@@ -147,4 +186,5 @@ def main(video, folder, tool):
 
 
 if __name__ == "__main__":
-    print(json.dumps(main(sys.argv[1], sys.argv[2], next(a[6:] for a in sys.argv if a.startswith("--eye=")))))
+    opt = {k: v for k, v in (a[2:].split("=", 1) for a in sys.argv[3:])}
+    print(json.dumps(main(sys.argv[1], sys.argv[2], opt["eye"], opt.get("fill"), opt.get("lama"))))

@@ -55,7 +55,7 @@ const REALESRGAN = (process.env.REALESRGAN ?? '').trim() || join(homedir(), '.lo
 /** A run stops starting new homes after this long; the next one carries on. */
 const MAX_MIN = Number(argv('minutes', '50'));
 /** Raise it to make every home again with a better engine. */
-const ENGINE = CUT ? 'cut-v1' : V2 ? 'footage-v2' : 'footage-v1';
+const ENGINE = CUT ? 'cut-v2' : V2 ? 'footage-v2' : 'footage-v1';
 const LIGHTCRAFT = (process.env.LIGHTCRAFT_CLI ?? '').trim() || join(homedir(), '.local/share/lightcraft-cli/lightcraft-cli');
 
 type Status = 'live' | 'dry' | 'thin' | 'taken' | 'no-video' | 'error' | 'removed';
