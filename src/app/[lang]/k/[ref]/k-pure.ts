@@ -39,6 +39,11 @@ const OFF_PAGE = /\b(contacts?|call|dm|inbox|whatsapp|instagram|tiktok|facebook|
 /** A home's own text without the sentences that lead to its broker. Null when too little is left to read. */
 export function aboutText(text: string | null | undefined): string | null {
   const kept = (text ?? "")
+    // Some sources send their page's markup along: its blocks become lines, the rest goes.
+    .replace(/<\/?(p|li|br|div|h\d)\b[^>]*>/gi, "\n")
+    .replace(/<[a-z/!][^>]*>/gi, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
     .split("\n")
     .map((line) => line.split(/(?<=[.!?])\s+/).filter((s) => !OFF_PAGE.test(s)).join(" ").trim())
     .join("\n")

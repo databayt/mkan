@@ -42,5 +42,6 @@ describe("aboutText", () => {
     expect(aboutText("A furnished 3-bedroom house in Rusororo, Kigali, with a garden. Contact Jump Real Estate via phone or WhatsApp.")).toBe("A furnished 3-bedroom house in Rusororo, Kigali, with a garden.");
     expect(aboutText("Contact the broker via phone.")).toBeNull();
     expect(aboutText(null)).toBeNull();
+    expect(aboutText('<html><body><p>Kibagabaga unfurnished house for rent </p><ol><li data-list="bullet">4 bedrooms</li></ol></body></html>')).toBe("Kibagabaga unfurnished house for rent\n\n4 bedrooms");
   });
 });
