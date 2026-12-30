@@ -1,7 +1,7 @@
 /** The 48-hour rule: the plan, who the sweep looks at, the nudge's words, "signed", and the second try. */
 import { describe, expect, it } from "vitest";
 
-import { asOn, plan48h, selectAsks, sheetSentAt, sheetSentKey, takenBeforeViewing, tenantActedOn, LIVE_CHAT_MS, RULE_WINDOW_MS, NUDGE_AFTER_MS, type AskRow } from "@/components/agent/deal-48h-pure";
+import { asOn, holdsPendingNotice, plan48h, selectAsks, sheetSentAt, sheetSentKey, takenBeforeViewing, tenantActedOn, LIVE_CHAT_MS, RULE_WINDOW_MS, NUDGE_AFTER_MS, type AskRow } from "@/components/agent/deal-48h-pure";
 import { dealNudgeMessage, dealSlotsAskLine } from "@/components/agent/deal-pure";
 import { dueFollowUps, followUpTenantMessage, readTenantFollowUp, saysSigned } from "@/components/agent/intro-pure";
 
@@ -169,5 +169,14 @@ describe("who counts as having acted", () => {
   });
   it("a message from before the sheet never counts", () => {
     expect(tenantActedOn({ ...base, wroteAt: new Date(sheet.getTime() - 1000) })).toBe(false);
+  });
+});
+
+describe("holdsPendingNotice", () => {
+  it("holds other homes' \"still waiting\" lines for 48 h after the line asked for a viewing time", () => {
+    expect(holdsPendingNotice(t0, at(1))).toBe(true);
+    expect(holdsPendingNotice(t0, at(47))).toBe(true);
+    expect(holdsPendingNotice(t0, at(48))).toBe(false);
+    expect(holdsPendingNotice(null, at(1))).toBe(false);
   });
 });

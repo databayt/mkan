@@ -23,7 +23,7 @@ vi.mock("@/lib/db", () => ({
     brokerRequest: { updateMany: vi.fn(async () => ({})), findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) },
     agentEvent: { create: vi.fn(async () => ({ id: 1 })), createMany: vi.fn(async () => ({})), findFirst: vi.fn(async () => null) },
     listing: { update: vi.fn(async () => ({})) },
-    outboundMessage: { count: vi.fn(async () => 0) },
+    outboundMessage: { count: vi.fn(async () => 0), findFirst: vi.fn(async () => null) },
     broker: { findMany: vi.fn(async () => []) },
   },
 }));

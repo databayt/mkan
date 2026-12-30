@@ -44,6 +44,13 @@ export function tenantActedOn(i: { deal: boolean; timeNamed: boolean; sheetAt: D
   return !!i.sheetAt && !!i.wroteAt && i.wroteAt > i.sheetAt && i.now.getTime() - i.wroteAt.getTime() < LIVE_CHAT_MS;
 }
 
+/**
+ * A tenant just asked when they can come to a home that is confirmed free is not also told "still waiting on the broker"
+ * about other homes: on 2026-12-30 ten of ten older yeses without a viewing had such lines after the question, burying it.
+ * A broker's yes or "taken" still goes. `askedAt` is the newest deal sheet or nudge to that number.
+ */
+export const holdsPendingNotice = (askedAt: Date | null | undefined, now: Date): boolean => !!askedAt && now.getTime() - askedAt.getTime() < RULE_WINDOW_MS;
+
 export type Plan48 = { do: "sheet" | "nudge" } | { do: "none"; why: "off" | "window" | "stale" | "too-early" | "done" | "tenant-acted" };
 
 export function plan48h(i: {

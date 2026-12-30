@@ -23,6 +23,7 @@ import { db } from "@/lib/db";
 import { listingPath } from "@/lib/listing-code";
 import { publicAppUrl, rwandaAppUrl, waLink } from "../../../scripts/crm/public-links";
 import { lastTenantAt, reachedAt, REASK_GAP_DAYS, TENANT_REACH, tenantActive, tenantGate, tenantNumber } from "./broker-gate";
+import { holdsPendingNotice } from "./deal-48h-pure";
 import { askedOnLabel, viewingLabel } from "./deal-pure";
 import { ALERT_LABEL, inSendWindow, phoneKey, REST_DAYS, brokerRest, startOfKigaliDay } from "../../../scripts/wa/outbox-pure";
 import { answerStats, dueForNext, isCooling, MAX_BROKERS_PER_HOME, nudgeDue, rankBrokers, SILENT_LOOKBACK_DAYS, type BrokerSignal } from "./broker-rank";
@@ -692,6 +693,16 @@ async function markOriginChats(tasks: { id: string; messages: unknown }[], listi
 type AnsweredTask = { id: string; shortlist: unknown; locale: string; messages: unknown; profile: { waPhone: string | null } | null };
 const titleIn = (t: AnsweredTask, listingId: number) => ((t.shortlist as ShortlistItem[] | null) ?? []).find((s) => s.id === listingId)?.title?.trim() || `#${listingId}`;
 
+/** A deal sheet or its nudge reached (or is queued for) this number lately: the line is waiting on their viewing time. */
+async function timeQuestionOpen(phone: string, now: Date): Promise<boolean> {
+  const ask = await db.outboundMessage.findFirst({
+    where: { to: { in: [`+${phoneKey(phone)}`, phoneKey(phone)] }, label: { in: [ALERT_LABEL.dealSheet, ALERT_LABEL.dealNudge] }, status: { in: ["SENT", "QUEUED"] } },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+  return holdsPendingNotice(ask?.createdAt, now);
+}
+
 /**
  * A tenant who asked on WhatsApp hears the broker's answer there — the web
  * chat updates itself, a WhatsApp chat does not. "No reply" reaches only a
@@ -736,7 +747,7 @@ async function tellWhatsAppTenants(all: AnsweredTask[], listingId: number, answe
     if (!to) return [];
     const link = chatLink(t.id, t.locale);
     // The broker's silence is told once, in the person's language and never as the chat's last words again (notice.ts).
-    if (answer === "NO_REPLY") return tenantActive(t.messages, now) ? [{ kind: "TENANT_ALERT" as const, to, body: await tenantNotice("brokerPending", { home: titleIn(t, listingId) }, { phone: to, taskId: t.id, locale: t.locale }), label: ALERT_LABEL.brokerAnswer }] : [];
+    if (answer === "NO_REPLY") return tenantActive(t.messages, now) && !(await timeQuestionOpen(to, now)) ? [{ kind: "TENANT_ALERT" as const, to, body: await tenantNotice("brokerPending", { home: titleIn(t, listingId) }, { phone: to, taskId: t.id, locale: t.locale }), label: ALERT_LABEL.brokerAnswer }] : [];
     // A day or more after they last wrote: name the day they asked, and ask whether they're still looking.
     const askedOn = askedOnLabel(lastTenantAt(t.messages), now, t.locale === "ar" || t.locale === "rw" || t.locale === "fr" ? t.locale : "en");
     // A pick that is taken goes on at once to the next best homes, never "your other homes are here: <link>".
