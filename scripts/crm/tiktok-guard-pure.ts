@@ -35,6 +35,22 @@ export function isVisionFailure(text: string): boolean {
   return /text read failed|e5rt|CRImageReaderError|unread \(/i.test(text);
 }
 
+/** ffmpeg's lines when the program reading its pipe has gone: the symptom, never the cause. */
+const PIPE_ECHO = /Broken pipe|Last message repeated|Task finished with error|Terminating thread|Error writing trailer|Error closing file|Error muxing|Error submitting a packet/;
+
+/**
+ * What to keep of a failed render pipeline's stderr. When the middle program (mkan-video) dies, ffmpeg
+ * writes its Broken pipe lines after it, so the last three lines named only the echo: the Vision error
+ * was cut off, no retry fired, and the home was REJECTED (12-22 → 12-30).
+ */
+export function pipelineError(stderr: string): string {
+  const lines = stderr.trim().split('\n').map((l) => l.trim()).filter(Boolean);
+  const tool = lines.filter((l) => l.startsWith('mkan-video:'));
+  const said = lines.filter((l) => !PIPE_ECHO.test(l));
+  const kept = tool.length ? tool : said.length ? said : lines;
+  return kept.slice(-3).join(' | ');
+}
+
 /** A render may start only while the process has the time for one more: `elapsed + typical` within the budget. */
 export function mayStartRender(elapsedMs: number, budgetMs: number, typicalMs: number): boolean {
   return elapsedMs + typicalMs <= budgetMs;

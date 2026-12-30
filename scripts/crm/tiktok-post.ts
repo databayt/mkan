@@ -137,7 +137,7 @@ import {
 } from './tiktok-post-pure';
 import { firstLine, ocrBoxes } from './tiktok-ocr';
 import { bestFrame } from './tiktok-frames';
-import { envMinutes, isVisionFailure, mayStartRender } from './tiktok-guard-pure';
+import { envMinutes, isVisionFailure, mayStartRender, pipelineError } from './tiktok-guard-pure';
 import { shortCodeFor, loadPool } from './tiktok-short-code';
 import { shortCodeOn, shortLabel } from './tiktok-short-code-pure';
 import { cardStills } from './tiktok-v2-card';
@@ -721,7 +721,7 @@ async function grayFrames(frames: { t: number; path: string }[]): Promise<GrayFr
 
 /** A render that must not go out, with the reason that goes on its TikTokPost row. */
 class Rejected extends Error {}
-/** A render that failed for want of the network: it waits for a later slot and is never rejected or retried-out. */
+/** A render that failed for want of the network or of Vision's reader: it waits for a later slot and is never rejected or retried-out. */
 class Transient extends Error {}
 /** A home whose own video says it is let: rejected, and marked taken (Listing.lostAt) by renderOne. */
 class TakenOnVideo extends Error {}
@@ -969,7 +969,7 @@ function pipeline(script: string, timeout = 1_800_000): void {
   try {
     execFileSync('bash', ['-o', 'pipefail', '-c', script], { stdio: ['ignore', 'pipe', 'pipe'], timeout, maxBuffer: 64 * 1024 * 1024 });
   } catch (e) {
-    throw new Error(`video step failed: ${String((e as { stderr?: string }).stderr ?? (e as Error).message).trim().split('\n').slice(-3).join(' | ')}`);
+    throw new Error(`video step failed: ${pipelineError(String((e as { stderr?: string }).stderr || (e as Error).message))}`);
   }
 }
 const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -1023,7 +1023,10 @@ function measureVideo(video: string, w: number, h: number, out: string): Measure
     } catch (e2) {
       // 12-13/14: every e5rt failure sat at 3–8 GiB free — the Neural Engine compile wants scratch space (inferred).
       const free = freeGiB();
-      throw new Error(`${errorText(e2)}${free < 10 ? ` — disk is at ${free} GiB free; Vision's compiled-model cache may not fit` : ''}`);
+      const why = `${errorText(e2)}${free < 10 ? ` — disk is at ${free} GiB free; Vision's compiled-model cache may not fit` : ''}`;
+      // The Mac's reader is down, not the video bad: the home waits for a later slot, never REJECTED.
+      if (isVisionFailure(why)) throw new Transient(why);
+      throw new Error(why);
     }
   }
   return JSON.parse(readFileSync(out, 'utf8')) as Measure;

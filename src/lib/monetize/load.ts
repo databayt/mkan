@@ -290,8 +290,10 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
   // ── block 3: post ─────────────────────────────────────────────────────
   const pm = metricsOf(last("post")).post ?? {};
   const posts = (pm.videos ?? 0) + (pm.photos ?? 0);
-  const viewsWeek = pm.views != null && pm.viewsWeekAgo != null ? pm.views - pm.viewsWeekAgo : null;
-  const postsWeek = pm.postsWeekAgo != null ? posts - pm.postsWeekAgo : null;
+  // From our own post records (score-load.ts): the page totals cover only the newest 60 videos, so their
+  // difference read -8,530 views while the week's posts were being watched. Unreadable is null, never 0.
+  const viewsWeek = scoreQ?.views7 ?? null;
+  const postsWeek = scoreQ?.posted7 ?? null;
   const postKpis: Kpi[] = [
     { key: "viewsPerPost", value: posts ? (pm.views ?? 0) / posts : null, unit: "count", lever: true },
     { key: "postedDays7", value: pm.postedDays7 ?? null, unit: "count" },
@@ -506,7 +508,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
     inbound,
     roadToDeal,
     pricing,
-    reach: reachOf(postPoints(byBlock("post")), now),
+    reach: reachOf(postPoints(byBlock("post")), now, 14, { views: viewsWeek, posts: postsWeek }),
     setup: (setupRow?.value as SetupState | null | undefined) ?? {},
     // The cap the line itself reads (MKAN_INTRO_CAP; 0 = Mkan in the middle from the first deal).
     intro: scoreQ ? { ...scoreQ.intro, cap: introCap(), mode: connectionMode(scoreQ.intro.paid, introCap()) } : null,

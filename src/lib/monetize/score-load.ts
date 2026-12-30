@@ -202,12 +202,18 @@ export async function loadScoreQueries(now = Date.now()): Promise<ScoreQueries> 
   ]);
   const b = brokers[0]!;
   const f = feedback[0]!;
-  const posted7 = await db.tikTokPost
-    .count({ where: { status: "POSTED", postedAt: { gte: new Date(now - 7 * DAY), lte: new Date(now) } } })
-    .catch(() => null);
+  const posted = (days: number) =>
+    db.tikTokPost
+      .aggregate({ where: { status: "POSTED", postedAt: { gte: new Date(now - days * DAY), lte: new Date(now) } }, _count: { _all: true }, _sum: { views: true } })
+      .then((a) => ({ count: a._count._all, views: a._sum.views ?? 0 }))
+      .catch(() => null);
+  const [week, month] = await Promise.all([posted(7), posted(30)]);
   return {
     post30,
-    posted7,
+    posted7: week?.count ?? null,
+    views7: week?.views ?? null,
+    posted30: month?.count ?? null,
+    views30: month?.views ?? null,
     people30: people[0]?.people ?? 0,
     returning30: people[0]?.returning ?? 0,
     tiktokPeople30: tiktok[0]?.n ?? 0,

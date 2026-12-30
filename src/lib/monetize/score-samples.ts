@@ -22,6 +22,13 @@ export interface ScoreRaw {
   post: PostPoint[];
   /** Videos posted in the last 7 days, counted from the TikTokPost records (POSTED, postedAt). Absent: not readable, so the page snapshots stand in. */
   posted7?: number | null;
+  /**
+   * Views on the videos posted in the last 7 and 30 days, and the count posted in 30, from the same records.
+   * The page totals only cover the newest 60 videos, so their difference falls as old hits drop off.
+   */
+  views7?: number | null;
+  posted30?: number | null;
+  views30?: number | null;
   /** The post snapshot nearest before 30 days ago (null: the page is younger than that). */
   post30: PostPoint | null;
   /** People who wrote in 30 days (the team and Abdout's own contacts left out: team.ts), and those who wrote on 2+ days. */
@@ -100,14 +107,16 @@ export function buildSamples(r: ScoreRaw): {
 } {
   const latest = [...r.post].reverse().find((p) => p.posts != null || p.views != null) ?? null;
   // 30 days of posts and views: the latest total minus the total 30 days ago (0 when the page is younger).
-  const posts30 = latest?.posts != null ? latest.posts - (r.post30?.posts ?? 0) : null;
-  const views30 = latest?.views != null ? latest.views - (r.post30?.views ?? 0) : null;
+  // Our own post records first (ScoreRaw.views30); the page totals stand in only when they cannot be read.
+  const posts30 = r.posted30 ?? (latest?.posts != null ? Math.max(0, latest.posts - (r.post30?.posts ?? 0)) : null);
+  const views30 = r.views30 ?? (latest?.views != null ? Math.max(0, latest.views - (r.post30?.views ?? 0)) : null);
+  const viewsWeek: Sample = r.views7 != null ? { value: r.views7, n: 7 } : growth(r.post, (p) => p.views, r.now, 7, 7);
   const w = r.week;
   const samples: Record<string, Sample> = {
     // From our own post records: the page read stops at 60 videos, so its count stopped growing (2026-12-07, issue #123).
     postsPerDay: r.posted7 != null ? { value: r.posted7 / 7, n: 7 } : growth(r.post, (p) => p.posts, r.now, 7, 1),
     followersWeek: growth(r.post, (p) => p.followers, r.now, 7, 7),
-    viewsWeek: growth(r.post, (p) => p.views, r.now, 7, 7),
+    viewsWeek,
     // No likes on record is "not read yet", never 0%.
     likeRate: latest?.views && latestOf(r.post, (p) => p.likes ?? null) != null ? { value: latestOf(r.post, (p) => p.likes ?? null)! / latest.views, n: latest.views } : { value: null, n: 0 },
     engageRate:
@@ -116,7 +125,7 @@ export function buildSamples(r: ScoreRaw): {
         : { value: null, n: 0 },
     followRate: (() => {
       const f = growth(r.post, (p) => p.followers, r.now, 7, 7);
-      const v = growth(r.post, (p) => p.views, r.now, 7, 7);
+      const v = viewsWeek;
       return f.value != null && v.value != null && v.value > 0 ? { value: f.value / v.value, n: Math.round(v.value) } : { value: null, n: 0 };
     })(),
     viewsPerPost: latest?.posts ? { value: (latest.views ?? 0) / latest.posts, n: latest.posts } : { value: null, n: 0 },
@@ -202,8 +211,11 @@ export interface ReachView {
   days: ReachDay[];
 }
 
-/** The page's reach from the hourly post snapshots: the latest numbers, the week's gain, one point a day. */
-export function reachOf(points: PostPoint[], now: number, days = 14): ReachView {
+/**
+ * The page's reach from the hourly post snapshots: the latest numbers, the week's gain, one point a day.
+ * `week` is the week's views and posts from our own records (ScoreRaw.views7), which win over the page totals.
+ */
+export function reachOf(points: PostPoint[], now: number, days = 14, week?: { views: number | null; posts: number | null }): ReachView {
   const byDay = new Map<string, ReachDay>();
   for (const p of points) {
     if (p.at > now || now - p.at > days * DAY) continue;
@@ -244,8 +256,8 @@ export function reachOf(points: PostPoint[], now: number, days = 14): ReachView 
     talkWeek: t.value,
     viewsPerPost: posts && views != null ? views / posts : null,
     followersWeek: f.value,
-    viewsWeek: v.value,
-    postsWeek: n.value,
+    viewsWeek: week?.views ?? v.value,
+    postsWeek: week?.posts ?? n.value,
     since: f.since ?? v.since ?? n.since,
     days: series,
   };

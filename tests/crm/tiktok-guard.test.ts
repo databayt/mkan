@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   DeadlineError,
   envMinutes,
-  isVisionFailure,
+  isVisionFailure, pipelineError,
   mayStartRender,
   staleTabs,
   withDeadline,
@@ -79,5 +79,32 @@ describe("tab registry", () => {
     const added = withTab(tabs, { targetId: "upload", pid: 101, at: now });
     expect(added.filter((t) => t.targetId === "upload")).toEqual([{ targetId: "upload", pid: 101, at: now }]);
     expect(withoutTabs(added, ["upload", "inbox"]).map((t) => t.targetId)).toEqual(["orphan", "ancient"]);
+  });
+});
+
+describe('a failed render pipeline keeps its cause', () => {
+  // The real stderr of K7667, reproduced 2026-12-31.
+  const stderr = [
+    'measure: frame 20 unread (text read failed: e5rtError("e5rt_execution_stream_operation_create_precompiled_compute_operation_with_options call failed", 13))',
+    'mkan-video: text read failed on the first 3 frames — Vision is not reading (text read failed: e5rtError("…", 13))',
+    '[vost#0:0/rawvideo @ 0x1] Error submitting a packet to the muxer: Broken pipe',
+    '    Last message repeated 1 times',
+    '[out#0/rawvideo @ 0x2] Error muxing a packet',
+    '[out#0/rawvideo @ 0x2] Task finished with error: Broken pipe',
+    '[out#0/rawvideo @ 0x2] Terminating thread with error: Broken pipe',
+    '[out#0/rawvideo @ 0x2] Error writing trailer: Broken pipe',
+    '[out#0/rawvideo @ 0x2] Error closing file: Broken pipe',
+  ].join('\n');
+
+  it("names the tool's error, not ffmpeg's echo, so the Vision retry fires", () => {
+    const why = pipelineError(stderr);
+    expect(why).toContain('mkan-video: text read failed');
+    expect(why).not.toContain('Broken pipe');
+    expect(isVisionFailure(why)).toBe(true);
+  });
+
+  it('keeps a plain ffmpeg error, and the echo when there is nothing else', () => {
+    expect(pipelineError('a.mp4: No such file or directory\n')).toBe('a.mp4: No such file or directory');
+    expect(pipelineError('Error closing file: Broken pipe')).toBe('Error closing file: Broken pipe');
   });
 });

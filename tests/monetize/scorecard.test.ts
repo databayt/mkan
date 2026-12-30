@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import en from "@/components/internationalization/en.json";
 import ar from "@/components/internationalization/ar.json";
 import rw from "@/components/internationalization/rw.json";
-import { buildSamples, growth, type ScoreRaw } from "@/lib/monetize/score-samples";
+import { buildSamples, reachOf, growth, type ScoreRaw } from "@/lib/monetize/score-samples";
 import { judgePart, PARTS, progressOf, scorecard, scoreMetrics, wordOf } from "@/lib/monetize/scorecard";
 
 const DAY = 86_400_000;
@@ -155,6 +155,31 @@ describe("the chatbot is judged on real renters' outcomes (2026-11-08)", () => {
     expect(view.weakest).toEqual({ tile: "doing", part: "viewsToChats" });
     expect(view.funnel.weakest).toBe("chats");
     expect(buildSamples(raw({ tiktokPeople30: 22 })).samples.viewsToChats.value).toBeCloseTo(22 / 2248);
+  });
+});
+
+describe("views a week from our own post records", () => {
+  // The page read stops at 60 videos: old hits drop off and the total falls while the new posts are watched.
+  const post = [
+    { at: NOW - 7 * DAY, posts: 60, views: 34_000, followers: 180 },
+    { at: NOW, posts: 60, views: 18_000, followers: 194 },
+  ];
+
+  it("counts the week's posts, never the falling page total", () => {
+    const { samples, counts } = buildSamples(raw({ post, post30: post[0]!, views7: 3568, posted30: 90, views30: 21_000 }));
+    expect(samples.viewsWeek).toEqual({ value: 3568, n: 7 });
+    expect(samples.followRate.value).toBeCloseTo(14 / 3568);
+    expect(counts.views).toBe(21_000);
+    expect(counts.posts).toBe(90);
+    const reach = reachOf(post, NOW, 14, { views: 3568, posts: 14 });
+    expect(reach.viewsWeek).toBe(3568);
+    expect(reach.postsWeek).toBe(14);
+  });
+
+  it("never goes below zero when the records cannot be read", () => {
+    const { samples, counts } = buildSamples(raw({ post, post30: post[0]! }));
+    expect(samples.viewsWeek.value).toBe(0);
+    expect(counts.views).toBe(0);
   });
 });
 
