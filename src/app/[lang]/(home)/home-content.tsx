@@ -20,6 +20,8 @@ interface HomeContentProps {
   today?: ReactNode;
   /** The two ways to reach us, under the last row. */
   ask?: ReactNode;
+  /** The same two, marked apart, above the first row (inbound experiment E3, docs/demand.md). */
+  askTop?: ReactNode;
 }
 
 /**
@@ -27,7 +29,7 @@ interface HomeContentProps {
  * search if there is one, then rows of homes by neighbourhood. Layout follows airbnb.com's home (styles/home.css holds the
  * measurements); the name, logo, homes and words are Mkan's.
  */
-export default function HomeContent({ rows, tabs, destinations = [], today, ask }: HomeContentProps) {
+export default function HomeContent({ rows, tabs, destinations = [], today, ask, askTop }: HomeContentProps) {
   const dict = useDictionary();
   const search = useContinueSearch();
   return (
@@ -42,6 +44,7 @@ export default function HomeContent({ rows, tabs, destinations = [], today, ask 
 
       <main id="main-content" className={`home-gutter home-rows${search.phase !== "none" ? " home-rows-banded" : ""}`}>
         <ContinueRow state={search} />
+        {askTop}
         <DestinationsRow places={destinations} />
         {rows.slice(0, 2).map((row, i) => (
           <HomeRow key={row.key} row={row} first={i === 0} />

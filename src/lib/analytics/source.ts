@@ -28,6 +28,12 @@ export const friendLink = (origin: string, lang: string, code: string): string =
  */
 export const FORWARD_SOURCE = "wa-friend";
 
+/**
+ * E3 (2026-12-31, docs/demand.md): the two buttons at the top of the Kigali home page (chat and WhatsApp). The
+ * same buttons under the last row keep the /today page's mark, so the two can be told apart.
+ */
+export const HOME_TOP_SOURCE = "home-top";
+
 /** Every other link the line sends a tenant (a home, today's page, the chat's page): so a visit from a reply is not "direct". */
 export const CHAT_SOURCE = "wa-chat";
 

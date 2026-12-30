@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chatFacts, funnelLines, funnelTable, furthest, median, rentBand, splitBy, stopCounts, stopOf, wilson, worstStop, type ChatFacts, type DealFacts, type TaskRow } from "@/lib/monetize/chat-funnel-pure";
+import { chatFacts, funnelLines, funnelTable, furthest, median, rentBand, splitBy, stopCounts, stopOf, wilson, worstStop, type ChatFacts, type DealFacts, type TaskRow, firstNamedTime } from "@/lib/monetize/chat-funnel-pure";
 
 const NOW = new Date("2026-11-14T12:00:00Z");
 const h = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000);
@@ -152,5 +152,18 @@ describe("a person's chats, read from the rows", () => {
   it("does not count a shortlist with no homes as homes shown", () => {
     const none = chatFacts([task("t1", { messages: [{ role: "user", at: h(60).toISOString() }, { role: "agent", kind: "shortlist", count: 0, at: h(59).toISOString() }] })], []);
     expect(furthest(none[0]!)).toBe("chat");
+  });
+});
+
+describe("a viewing time is the tenant's only when one was named", () => {
+  const e = (hour: number, payload: unknown) => ({ createdAt: new Date(Date.UTC(2026, 11, 19, hour)), payload });
+  const at = "2026-12-21T07:00:00.000Z";
+
+  it("ignores slots Mkan offered and a time the broker named", () => {
+    expect(firstNamedTime([e(9, { tool: "offer_viewing_slots", slots: ["Mon 21 Dec, 09:00"] }), e(10, { at, by: "broker" })])).toBeNull();
+  });
+
+  it("takes the first booking ask or accepted time", () => {
+    expect(firstNamedTime([e(9, { tool: "offer_viewing_slots", slots: [] }), e(12, { at, auto: true }), e(11, { tool: "book_viewing", at })])?.getUTCHours()).toBe(11);
   });
 });

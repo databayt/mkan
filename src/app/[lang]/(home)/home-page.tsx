@@ -7,6 +7,7 @@ import { rwLive, type Country } from "@/lib/country";
 import HomeContent from "./home-content";
 import { getDictionary } from "@/components/internationalization/dictionaries";
 import { Signal } from "@/components/analytics/signal";
+import { HOME_TOP_SOURCE } from "@/lib/analytics/source";
 import { HomeAsk, TodayRow } from "@/components/today/today-strip";
 
 // The home page of one country site (databayt/mkan#158). Sudan's route (`(home)/page.tsx`) and Rwanda's
@@ -36,7 +37,7 @@ export async function HomePageBody({ lang, country }: { lang: Locale; country: C
       <JsonLd data={organizationJsonLd(country)} />
       <JsonLd data={webSiteJsonLd(lang, country)} />
       {/* "Today on Mkan" and the two buttons: rendered here, on the server, and handed to the client page as nodes. */}
-      <HomeContent rows={rows} tabs={tabs} destinations={destinations} today={kigaliStrip ? <TodayRow lang={lang} d={d} /> : null} ask={kigaliStrip ? <HomeAsk lang={lang} d={d} /> : null} />
+      <HomeContent rows={rows} tabs={tabs} destinations={destinations} today={kigaliStrip ? <TodayRow lang={lang} d={d} /> : null} ask={kigaliStrip ? <HomeAsk lang={lang} d={d} /> : null} askTop={kigaliStrip ? <HomeAsk lang={lang} d={d} marker={HOME_TOP_SOURCE} /> : null} />
     </>
   );
 }

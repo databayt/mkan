@@ -10,6 +10,7 @@ import { continueOnWhatsApp } from "@/components/agent/wa-link";
 import { TODAY_MARK } from "@/components/agent/whatsapp-format";
 import { TtCta } from "@/app/[lang]/tt/tt-cta";
 import { loadLatest } from "./load";
+import { markedLink } from "@/lib/analytics/source";
 
 const MAX_HOMES = 14;
 /** Two phone screens, over half a desktop one. Fewer reads as a broken row; the footer still links to /today. */
@@ -48,15 +49,17 @@ export async function TodayRow({ lang, d }: { lang: Locale; d: Dictionary }) {
 }
 
 /**
- * The two ways to reach us, after the last row: "Tell Mkan what you need" → /find, and WhatsApp tagged
- * `today`. Not on airbnb.com; Kigali renters reach the chat here.
+ * The two ways to reach us: "Tell Mkan what you need" → /find, and WhatsApp. Not on airbnb.com; Kigali renters
+ * reach the chat here. Under the last row the WhatsApp message is tagged `today`. With `marker` (the pair at
+ * the top of the page, E3) both links carry that `?s=` marker instead.
  */
-export function HomeAsk({ lang, d }: { lang: Locale; d: Dictionary }) {
+export function HomeAsk({ lang, d, marker }: { lang: Locale; d: Dictionary; marker?: string }) {
   const t = d.today;
-  const whatsapp = continueOnWhatsApp(null, `${t?.generalMessage ?? "Hi Mkan, I'm looking for a home in Kigali."} ${TODAY_MARK}`);
+  // Never the `today` tag beside a marker: it would win over it (whatsapp-format.ts refSourceOf).
+  const whatsapp = continueOnWhatsApp(null, `${t?.generalMessage ?? "Hi Mkan, I'm looking for a home in Kigali."} ${marker ? `s:${marker}` : TODAY_MARK}`);
   return (
     <div className="flex flex-col gap-2 sm:flex-row">
-      <Link href={`/${lang}/find`} prefetch={false} className="flex flex-1 items-center justify-center rounded-full bg-foreground py-3 text-[15px] font-medium text-background">
+      <Link href={marker ? markedLink(`/${lang}/find`, marker) : `/${lang}/find`} prefetch={false} className="flex flex-1 items-center justify-center rounded-full bg-foreground py-3 text-[15px] font-medium text-background">
         {t?.ctaFind ?? "Tell Mkan what you need"}
       </Link>
       <TtCta href={whatsapp} place="home" className="flex-1 border border-foreground/20 bg-transparent py-3 text-[15px] !text-foreground">

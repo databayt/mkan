@@ -318,3 +318,61 @@ So a drop can be explained, every link Mkan sends out now says where it came fro
 **Found on the way, not fixed (#145):** the `/en/listings/…` address of a published broker home
 (`tiktok:…`, `web:…`) answers 404 on production, and the sitemap lists about 1,050 of them. Anyone, or Google,
 that follows one gets nothing. It is the first job for lever 4.
+
+### Verdicts, 2026-12-31 (issue #197)
+
+Read from `SiteSignal` and the people's recorded sources. Production was build `65564b4` (12-22), which holds
+both E1 and E2.
+
+| | `ref-k` (E1) | `wa-friend` (E2) |
+| --- | --- | --- |
+| People | 0 | 0 |
+| Visits | 0 | 0 |
+| Share taps / WhatsApp taps | 0 / 0 | — / 0 |
+| Live since | 12-12 at the latest | 12-16 (build `5af9898`, see #145) |
+
+- **E1: not kept. Its "move the button up" rule applies, and the move is already made.** There were no share taps
+  while /k still had visitors (17, 12 and 14 in the weeks from 12-08, 12-15 and 12-22 to 12-31). The room-page
+  redesign of 12-22 (`dd15c394`) put share over the photo on phones and beside the title on desktop, and both are
+  on production. The kill rule needs share taps, so it does not apply. **Re-read 2027-01-10:** remove the button
+  if there is still no tap.
+- **E2: not kept, not yet killed.** The 12-27 reading has none, although about 37 of 39 WhatsApp chats since 12-16
+  got a list that carries the line (worked out from the message rules; sent text is not stored). Shown → picked
+  did not fall, so the 20% stop does not apply. The kill rule needs two Sundays: **final reading 2027-01-03**, and
+  the line comes out if it is still none.
+
+### Booked: what the funnel was counting
+
+The "viewing time named" stage was stamped by any `viewing_proposed` event, and Mkan writes one when it only
+**offers** two slots. Fixed on 12-31 (`firstNamedTime`): only a time from the tenant's side counts.
+
+| Chats since 12-15 | broker said yes | time named | booked | named, not booked |
+| --- | --- | --- | --- | --- |
+| Before the fix | 25 | 19 | 4 | 14 |
+| After the fix | 17 | 8 | 4 | 4 |
+
+- Time → booked is 4 of 8, not 4 of 19. The loss is earlier: of the 14 chats read one by one, about 10 were offered
+  slots and never chose one (they asked something else, turned the home down, or went quiet), about 3 named a time
+  and wait on a broker who has not answered, and 1 has no viewing event.
+- One tenant wrote that weekdays are work days. Both offered slots are usually the next two weekdays; offering a
+  weekend time as the second one is a candidate for a later experiment.
+- The fixes for held confirmations and buried time questions (`56abb59c`, `fae0a839`) are **not deployed**.
+
+### E3 · The two buttons at the top of the Kigali home — `?s=home-top` (§5 "Intent", built 2026-12-31, issue #197)
+
+- **Why this one:** home is the most visited page and nobody has tapped WhatsApp on it: its only two buttons sat
+  under the last row. It targets the step from arriving to writing, not booking itself; a person who writes is
+  shortlisted and can be taken to a viewing. It needs no one's time and Mkan writes to nobody first.
+- **What:** "Tell Mkan what you need" (`/{lang}/find?s=home-top`) and "Chat on WhatsApp" (message ends
+  `s:home-top`) above the first row of the Kigali home. The pair under the last row stays as it was
+  (`mkan_today`), so the two can be told apart.
+- **Baseline:** 0 WhatsApp taps from `home` in every week read since 12-08; 0 people and 0 visits from
+  `home-top` (it did not exist). Home visitors: 47 (12-15 to 12-21), 21 (12-22 to 12-31, ten days). All inbound:
+  17 new people 12-25 to 12-31 (web 3, WhatsApp 14), 19 the week before.
+- **Counted as:** people with source `home-top` on WhatsApp; `SiteSignal` visits with `source = 'home-top'`
+  (a web person who came through the chat button) and `wa_tap` rows with `place = 'home'`.
+- **Guess:** 0–2 people a week. Many home visits are `direct` and may not be tenants.
+- **Judge:** the first Sunday at least 7 days after the deploy.
+  - **Keep** if one real tenant arrived through either button.
+  - **Kill** after two Sundays with no `wa_tap` and no `home-top` visit.
+- **Deploy state:** on main, **not deployed**.

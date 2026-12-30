@@ -4,7 +4,7 @@ import en from "@/components/internationalization/en.json";
 import { chatLink } from "@/components/agent/demand";
 import { askLinkFor } from "@/components/agent/home-path";
 import { formatWhatsApp, homeLines, refSourceOf, type WaDict } from "@/components/agent/whatsapp-format";
-import { markedLink, sourceOfVisit, withSourceMarker } from "@/lib/analytics/source";
+import { HOME_TOP_SOURCE, markedLink, sourceOfVisit, withSourceMarker } from "@/lib/analytics/source";
 import { dmReply } from "@/components/agent/tiktok-channel-pure";
 import type { AgentMessage, AgentTaskView, ShortlistItem } from "@/components/agent/types";
 
@@ -65,5 +65,19 @@ describe("links the line sends", () => {
     expect(refSourceOf(tap("Check K7105 for me mkan.sd"), null)).toBe("wa-friend");
     // A reply's own link keeps the page's mark: that person is already counted.
     expect(refSourceOf("Check K7105 for me mkan.sd s:wa-chat", null)).toBe("k_page");
+  });
+});
+
+/** E3 (2026-12-31): the buttons at the top of the home page. */
+describe("the home page's top buttons", () => {
+  it("count as home-top on WhatsApp", () => {
+    const href = `https://wa.me/250780984777?text=${encodeURIComponent(`Hi Mkan, I'm looking for a home in Kigali. s:${HOME_TOP_SOURCE}`)}`;
+    // A visitor's earlier source does not replace the button's own.
+    expect(withSourceMarker(href, "facebook")).toBe(href);
+    expect(refSourceOf(new URL(href).searchParams.get("text")!, null)).toBe("home-top");
+  });
+
+  it("count as home-top on the chat page", () => {
+    expect(visit(markedLink(`${APP}/en/find`, HOME_TOP_SOURCE))).toBe("home-top");
   });
 });

@@ -145,6 +145,19 @@ const OWNER: Record<StopCause, Owner> = {
   lost: "none",
 };
 
+/**
+ * When the tenant's side first named a viewing time. A `viewing_proposed` event is also written when Mkan only
+ * offers two slots (no `at`) and when a broker names a time (`by: "broker"`): neither is the tenant's. Counting
+ * offers read 14 chats as "named a time, nothing booked" (2026-12-31).
+ */
+export function firstNamedTime(events: { createdAt: Date; payload: unknown }[]): Date | null {
+  const named = events.filter((e) => {
+    const p = (e.payload ?? {}) as { at?: unknown; by?: unknown };
+    return typeof p.at === "string" && p.by !== "broker";
+  });
+  return named.length ? new Date(Math.min(...named.map((e) => e.createdAt.getTime()))) : null;
+}
+
 /** null for a paid chat: nothing stopped. */
 export function stopOf(f: ChatFacts, now: Date): Stop | null {
   const stage = furthest(f);

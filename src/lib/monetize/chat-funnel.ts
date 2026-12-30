@@ -6,7 +6,7 @@
  */
 import { REAL_PERSON } from "./team";
 import { isE2eFixture } from "./e2e-fixture";
-import { chatFacts, type ChatFacts, type DealFacts, type TaskRow } from "./chat-funnel-pure";
+import { chatFacts, firstNamedTime, type ChatFacts, type DealFacts, type TaskRow } from "./chat-funnel-pure";
 
 type Db = (typeof import("@/lib/db"))["db"];
 
@@ -36,7 +36,7 @@ export async function loadChatFacts(db: Db, days = 30, now = new Date()): Promis
         createdAt: true,
         profile: { select: { waPhone: true, firstSource: true } },
         brokerRequests: { where: { channel: { not: "joined" } }, select: { consentAt: true, sentAt: true, respondedAt: true, status: true, listing: { select: { priceMonth: true } } } },
-        events: { where: { kind: "viewing_proposed" }, orderBy: { createdAt: "asc" }, take: 1, select: { createdAt: true } },
+        events: { where: { kind: "viewing_proposed" }, orderBy: { createdAt: "asc" }, select: { createdAt: true, payload: true } },
       },
     }),
     db.deal.findMany({
@@ -59,7 +59,7 @@ export async function loadChatFacts(db: Db, days = 30, now = new Date()): Promis
         // A nightly budget is another market: only a monthly figure is a rent.
         budget: req.stay === "short" || req.pricePeriod === "night" ? null : num(req.maxPrice),
         requests: t.brokerRequests.map((r) => ({ consentAt: r.consentAt, sentAt: r.sentAt, respondedAt: r.respondedAt, status: r.status, rent: num(r.listing?.priceMonth) })),
-        proposedAt: t.events[0]?.createdAt ?? null,
+        proposedAt: firstNamedTime(t.events),
       };
     });
   const facts: DealFacts[] = deals.map((d) => ({ taskId: d.taskId, status: d.status, createdAt: d.createdAt, updatedAt: d.updatedAt, signedAt: d.signedAt, paidAt: d.paidAt, notes: d.notes, rent: num(d.rentMonthly), visit: d.visit }));
