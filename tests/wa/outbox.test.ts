@@ -10,8 +10,10 @@ import {
   inSendWindow,
   isOptOut,
   isSubscriberLine,
+  ALERT_LABEL,
   kigaliDay,
   messageText,
+  reminderLabel,
   planOutbox,
   randomGapMs,
   recipientKey,
@@ -478,5 +480,31 @@ describe('wa outbox — a paying subscriber', () => {
     expect(isSubscriberLine('sub-lead')).toBe(true);
     expect(isSubscriberLine('auto-sub-receipt')).toBe(false);
     expect(isSubscriberLine(null)).toBe(false);
+  });
+});
+
+describe('a booked viewing is told even when the day cap is full', () => {
+  const tenant = (label: string, createdAt = '2026-10-21T09:30:00') => row({ kind: 'TENANT_ALERT', brokerId: null, label, createdAt: kigali(createdAt) });
+
+  it('sends the confirmation, reminders and the broker\'s "booked" past a full cap', () => {
+    const owed = [
+      tenant(ALERT_LABEL.viewingConfirmed),
+      tenant(reminderLabel('2h', 7)),
+      tenant(reminderLabel('after', 7)),
+      row({ kind: 'BROKER_REQUEST', label: 'auto-viewing-booked:7173', createdAt: kigali('2026-10-21T09:30:00') }),
+    ];
+    const plan = base(owed, { sentToday: 43 });
+    expect(plan.send).toEqual(owed);
+    expect(plan.hold).toEqual([]);
+  });
+
+  it('still holds everything else, including a deal sheet and a status line', () => {
+    const other = [tenant(ALERT_LABEL.dealSheet), tenant(ALERT_LABEL.brokerAnswer), row({ kind: 'BROKER_REQUEST', label: 'auto-viewing-ask:7173' })];
+    expect(base(other, { sentToday: 40 }).hold.map((h) => h.reason)).toEqual(['daily-cap', 'daily-cap', 'daily-cap']);
+  });
+
+  it('does not push out a confirmation that is already hours late', () => {
+    const late = tenant(ALERT_LABEL.viewingConfirmed, '2026-10-21T08:00:00');
+    expect(base([late], { sentToday: 40, now: kigali('2026-10-21T11:30:00') }).send).toEqual([]);
   });
 });

@@ -158,6 +158,18 @@ export const isReminder = (label: string | null | undefined) => !!label && label
 export const isTimedReminder = (label: string | null | undefined) => !!label && /^tenant-reminder-(?:24h|2h)(?::|$)/.test(label);
 
 /**
+ * What a booked viewing still owes: the tenant's confirmation and reminders, and the broker's "it is booked". The daily cap
+ * never holds these while they are fresh: on 2026-12-30 both booked viewings' confirmations waited behind a full cap
+ * (40 of 40) until the viewing time had passed. They count toward the cap, and there are only a few per booked viewing.
+ * A row already REMINDER_STALE_HOURS late is not exempt, so "Viewing booked" never arrives after the viewing because of this.
+ */
+export function isOwedViewing(row: Pick<OutboxRow, 'kind' | 'label' | 'createdAt'>, now: Date): boolean {
+  const owed =
+    row.kind === 'TENANT_ALERT' ? row.label === ALERT_LABEL.viewingConfirmed || isReminder(row.label) : !!row.label?.startsWith('auto-viewing-booked:');
+  return owed && now.getTime() - firstSendableAt(row, row.createdAt).getTime() < REMINDER_STALE_HOURS * 3_600_000;
+}
+
+/**
  * What a tenant alert is, so the outbox can treat them apart and /monetize can count them
  * (2026-11-07: every alert was "tenant"). Rows labelled "tenant" from before keep the default rules.
  */
@@ -354,7 +366,7 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
     // Messages to Mkan's person are the loop's own eyes: the cap protects the line's number from tenants and
     // brokers, never from him. They still never go twice (the label is checked by the writers).
     const toRep = exempt.has(phoneKey(row.to));
-    if (!toRep && budget <= (isAlert ? 0 : reserve)) {
+    if (!toRep && !isOwedViewing(row, now) && budget <= (isAlert ? 0 : reserve)) {
       plan.hold.push({ row, reason: 'daily-cap' });
       continue;
     }
