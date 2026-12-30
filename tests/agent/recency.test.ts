@@ -3,7 +3,7 @@
  * because the median home was ~10 days old and many brokers never answered.
  */
 import { describe, expect, it } from "vitest";
-import { ghostPoints, GHOST_POINTS, homeBrokerQuality, neverAnswers, noFreshToAsk, preverifyTargets, widenedTargets, recencyPoints, type HomeBrokerQuality } from "@/components/agent/recency-pure";
+import { ghostPoints, GHOST_POINTS, homeBrokerQuality, neverAnswers, noFreshToAsk, outsideTitle, preverifyTargets, widenedTargets, recencyPoints, type HomeBrokerQuality } from "@/components/agent/recency-pure";
 import { rankCandidates, type Candidate } from "@/components/agent/rank";
 import { EMPTY_REQUIREMENTS, type Requirements } from "@/components/agent/requirements";
 
@@ -164,5 +164,12 @@ describe("pre-verify when the neighbourhood has only old ads", () => {
 
   it("leaves the tenant's own targets as they were when the district has nothing fresh either", () => {
     expect(widenedTargets(own, [{ id: 5, adAt: daysAgo(20) }], quality, now, 3)).toEqual(preverifyTargets(own, quality, now, 3));
+  });
+});
+
+describe("the name of a home checked outside the neighbourhood", () => {
+  it("says so in the tenant's language", () => {
+    expect(outsideTitle("2 rooms", "en", "Gikondo")).toBe("2 rooms (outside Gikondo)");
+    expect(outsideTitle("2 chambres", "fr", "Gikondo")).toBe("2 chambres (hors de Gikondo)");
   });
 });

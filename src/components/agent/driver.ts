@@ -24,7 +24,7 @@ import { briefDue } from "./brief-pure";
 import { agencyScope } from "./agency";
 import { carryOverBrief } from "./carry-pure";
 import { clarifyTurn } from "./clarify-pure";
-import { noFreshToAsk, preverifyTargets, widenedTargets, RECENT_DAYS, type HomeBrokerQuality } from "./recency-pure";
+import { noFreshToAsk, outsideTitle, preverifyTargets, widenedTargets, RECENT_DAYS, type HomeBrokerQuality } from "./recency-pure";
 import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availability";
 import { askTimeAtPick, markPickAsk, pickWaits } from "./pick-time";
 import { canSpend, claudeClient, DRIVER_MODEL, noteFailure, recordSpend } from "./claude";
@@ -637,6 +637,15 @@ async function verifyTop(t: Turn, items: ShortlistItem[], wider?: () => Promise<
       t.verified.set(item.id, { outcome, item });
     }),
   );
+  // After the asks, so a broker never reads it: the tenant's own copy of a home from outside says so (outsideTitle).
+  const outside = new Set(out.filter((s) => t.verified.has(s.id)).map((s) => s.id));
+  if (outside.size && t.requirements.neighbourhood) {
+    const name = (s: ShortlistItem) => (outside.has(s.id) ? { ...s, title: outsideTitle(s.title, t.lang, t.requirements.neighbourhood!) } : s);
+    const after = await db.agentTask.findUnique({ where: { id: t.taskId }, select: { shortlist: true } }).catch(() => null);
+    const list = (after?.shortlist as unknown as ShortlistItem[] | null) ?? [];
+    if (list.length) await db.agentTask.update({ where: { id: t.taskId }, data: { shortlist: json(list.map(name)) } });
+    for (const [id, v] of t.verified) if (outside.has(id)) t.verified.set(id, { ...v, item: name(v.item) });
+  }
   if (t.verified.size) t.events.push(["availability_asked", "waiting_person", { tool: "search_homes", preverify: [...t.verified.keys()] }]);
 }
 

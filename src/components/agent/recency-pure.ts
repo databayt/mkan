@@ -177,3 +177,11 @@ export function widenedTargets<T extends PreverifyCandidate>(own: readonly T[], 
   const more = preverifyTargets(fresh, quality, now, n - first.length);
   return more.length ? [...first, ...more] : preverifyTargets(own, quality, now, n);
 }
+
+const OUTSIDE_WORDS: Record<string, string> = { ar: "خارج", rw: "hanze ya", fr: "hors de", sw: "nje ya" };
+
+/**
+ * The name a tenant reads for a home checked outside the neighbourhood they asked for: every later line about it
+ * ("still free", the intro, the deal sheet) takes the shortlist's title, and none of them says where the home is.
+ */
+export const outsideTitle = (title: string, lang: string, neighbourhood: string): string => `${title} (${OUTSIDE_WORDS[lang] ?? "outside"} ${neighbourhood})`;
