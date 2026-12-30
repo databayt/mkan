@@ -308,6 +308,7 @@ So a drop can be explained, every link Mkan sends out now says where it came fro
 | Home links in messages to brokers | `?s=broker` |
 | The forward line (E2) | `?s=wa-friend` |
 | "Send this home to a friend" on /k (E1) | `?s=ref-k` |
+| The two buttons at the top of the Kigali home (E3) | `?s=home-top` |
 | The TikTok profile's Website (typed by a person) | `https://mkan.rw/?s=tiktok_bio` |
 
 - Already marked: WhatsApp buttons on /k (`mkan.sd`), /today (`mkan_today`) and /tt (`tiktok_bio`).
@@ -351,9 +352,11 @@ The "viewing time named" stage was stamped by any `viewing_proposed` event, and 
 | Before the fix | 25 | 19 | 4 | 14 |
 | After the fix | 17 | 8 | 4 | 4 |
 
-- Time → booked is 4 of 8, not 4 of 19. The loss is earlier: of the 14 chats read one by one, about 10 were offered
-  slots and never chose one (they asked something else, turned the home down, or went quiet), about 3 named a time
-  and wait on a broker who has not answered, and 1 has no viewing event.
+- "Broker said yes" fell too (25 to 17): the false time stamp had carried chats past a yes they never had.
+- Time → booked is 4 of 8, not 4 of 19. The loss is earlier: of the 14 chats once read as "named, not booked",
+  about 10 were offered slots and never chose one (they asked something else, turned the home down, or went quiet).
+  The 4 that still count have a time on record and wait on a broker. One of them last wrote "let me check my
+  schedule", and its automatic time was not traced to the tenant's own words.
 - One tenant wrote that weekdays are work days. Both offered slots are usually the next two weekdays; offering a
   weekend time as the second one is a candidate for a later experiment.
 - The fixes for held confirmations and buried time questions (`56abb59c`, `fae0a839`) are **not deployed**.
@@ -365,12 +368,14 @@ The "viewing time named" stage was stamped by any `viewing_proposed` event, and 
   shortlisted and can be taken to a viewing. It needs no one's time and Mkan writes to nobody first.
 - **What:** "Tell Mkan what you need" (`/{lang}/find?s=home-top`) and "Chat on WhatsApp" (message ends
   `s:home-top`) above the first row of the Kigali home. The pair under the last row stays as it was
-  (`mkan_today`), so the two can be told apart.
+  (`mkan_today`), so the two can be told apart. Both messages are classified the same way apart from the source.
+  The layout was not checked by eye: on a phone the two buttons stack above the first row of a page that otherwise
+  follows Airbnb's home.
 - **Baseline:** 0 WhatsApp taps from `home` in every week read since 12-08; 0 people and 0 visits from
   `home-top` (it did not exist). Home visitors: 47 (12-15 to 12-21), 21 (12-22 to 12-31, ten days). All inbound:
   17 new people 12-25 to 12-31 (web 3, WhatsApp 14), 19 the week before.
 - **Counted as:** people with source `home-top` on WhatsApp; `SiteSignal` visits with `source = 'home-top'`
-  (a web person who came through the chat button) and `wa_tap` rows with `place = 'home'`.
+  (a web person who came through the chat button) and `wa_tap` rows with `place = 'home'`, which count both pairs.
 - **Guess:** 0–2 people a week. Many home visits are `direct` and may not be tenants.
 - **Judge:** the first Sunday at least 7 days after the deploy.
   - **Keep** if one real tenant arrived through either button.
