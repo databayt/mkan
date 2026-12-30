@@ -116,6 +116,12 @@ export interface PreverifyCandidate {
   confirmedAt?: Date | string | null;
 }
 
+/** An ad young enough to ask about first: RECENT_DAYS old at most, of unknown date, or a yes in the last 72 hours. */
+function youngAd(x: PreverifyCandidate, now: Date): boolean {
+  const age = adAgeDays(x.adAt, now);
+  return age == null || age <= RECENT_DAYS || confirmedRecently(x.confirmedAt, now);
+}
+
 /**
  * Which of the shortlisted homes to ask about before the tenant sees any. A broker-confirmed home keeps its place
  * (it costs no ask); among the fresh ads (FRESH_DAYS), a home whose broker answers comes before one whose broker has not
@@ -127,11 +133,7 @@ export function preverifyTargets<T extends PreverifyCandidate>(items: readonly T
   const confirmed = (x: T) => x.availability === "confirmed";
   const askable = items.filter((x) => confirmed(x) || !quality.get(x.id)?.allSilent);
   const weight = (x: T) => recencyPoints(x.adAt, now) + (quality.get(x.id)?.rate ?? 0.5) * 20;
-  const young = (x: T) => {
-    const age = adAgeDays(x.adAt, now);
-    return age == null || age <= RECENT_DAYS || confirmedRecently(x.confirmedAt, now);
-  };
-  const pool = askable.some((x) => !confirmed(x) && young(x)) ? askable.filter((x) => confirmed(x) || young(x)) : askable;
+  const pool = askable.some((x) => !confirmed(x) && youngAd(x, now)) ? askable.filter((x) => confirmed(x) || youngAd(x, now)) : askable;
   const sorted = pool
     .map((x, i) => ({ x, i, c: confirmed(x), r: confirmedRecently(x.confirmedAt, now), a: !!quality.get(x.id)?.answers && (adAgeDays(x.adAt, now) ?? 0) <= FRESH_DAYS, f: (adAgeDays(x.adAt, now) ?? Infinity) <= FRESH_DAYS, w: weight(x) }))
     .sort((a, b) => Number(b.c) - Number(a.c) || Number(b.r) - Number(a.r) || Number(b.a) - Number(a.a) || Number(b.f) - Number(a.f) || b.w - a.w || a.i - b.i);
@@ -149,4 +151,29 @@ export function preverifyTargets<T extends PreverifyCandidate>(items: readonly T
     out.push(e.x);
   }
   return out;
+}
+
+/**
+ * Whether the tenant's own candidates leave nothing fresh to ask: no unconfirmed home, with a broker who can be asked,
+ * posted within RECENT_DAYS. Pre-verify then also looks one step out (driver.ts widerFresh).
+ */
+export function noFreshToAsk(items: readonly PreverifyCandidate[], quality: ReadonlyMap<number, HomeBrokerQuality>, now: Date): boolean {
+  return !items.some((x) => x.availability !== "confirmed" && !quality.get(x.id)?.allSilent && youngAd(x, now));
+}
+
+/**
+ * The asks when the neighbourhood has only old ads (2026-12-30: 16 of a week's 22 asks about an ad over a week old
+ * came from a search with no fresh home in the named neighbourhood). One stays on the best home where they asked (old
+ * ads still come back free about as often: 13 of 67 in 30 days); the rest go to fresh homes of the same district. With
+ * no fresh home there either, the tenant's own targets are unchanged. At most `n`, one per broker.
+ */
+export function widenedTargets<T extends PreverifyCandidate>(own: readonly T[], wider: readonly T[], quality: ReadonlyMap<number, HomeBrokerQuality>, now: Date, n: number): T[] {
+  const first = preverifyTargets(own, quality, now, Math.min(n, 1));
+  const taken = new Set(first.map((x) => quality.get(x.id)?.brokerId).filter(Boolean));
+  const fresh = wider.filter((x) => {
+    const q = quality.get(x.id);
+    return youngAd(x, now) && !own.some((o) => o.id === x.id) && !q?.allSilent && !(q?.brokerId && taken.has(q.brokerId));
+  });
+  const more = preverifyTargets(fresh, quality, now, n - first.length);
+  return more.length ? [...first, ...more] : preverifyTargets(own, quality, now, n);
 }

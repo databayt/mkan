@@ -24,7 +24,7 @@ import { briefDue } from "./brief-pure";
 import { agencyScope } from "./agency";
 import { carryOverBrief } from "./carry-pure";
 import { clarifyTurn } from "./clarify-pure";
-import { preverifyTargets, type HomeBrokerQuality } from "./recency-pure";
+import { noFreshToAsk, preverifyTargets, widenedTargets, RECENT_DAYS, type HomeBrokerQuality } from "./recency-pure";
 import { askAvailabilityFor, handPickToPerson, type AskOutcome } from "./availability";
 import { askTimeAtPick, markPickAsk, pickWaits } from "./pick-time";
 import { canSpend, claudeClient, DRIVER_MODEL, noteFailure, recordSpend } from "./claude";
@@ -390,7 +390,7 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
   for (const [id, s] of t.pool) if (t.prices.get(id)?.verdict === "good_deal" && !t.prices.get(id)!.tooGood && !s.reasons.includes("goodPrice")) t.pool.set(id, { ...s, reasons: [...s.reasons, "goodPrice"] });
   // The best few are asked before any is shown (inside the broker caps): the tenant is told it is being checked.
   // Only a real brief (an area or a budget) earns a broker's time; small talk never does.
-  if (t.pool.size && hasRealBrief(t.requirements)) await verifyTop(t, [...t.pool.values()].filter((s) => s.availability !== "rented")).catch((err) => console.warn(`[driver] ${t.taskId} pre-verify: ${(err as Error).message}`));
+  if (t.pool.size && hasRealBrief(t.requirements)) await verifyTop(t, [...t.pool.values()].filter((s) => s.availability !== "rented"), () => widerFresh(t, query, excludeIds)).catch((err) => console.warn(`[driver] ${t.taskId} pre-verify: ${(err as Error).message}`));
   // Fewer than two homes a broker confirmed: one batched brief to the brokers likeliest to have one (brief.ts).
   const confirmed = [...t.pool.values()].filter((s) => s.availability === "confirmed" || t.verified.get(s.id)?.outcome === "confirmed").length;
   let briefAsked = false;
@@ -423,6 +423,8 @@ async function searchTool(t: Turn, input: Record<string, unknown>) {
         : { no_exact_match: true, note_match: "nothing matches what they asked (rooms, furnished or area): offer the closest and say so plainly before anything else; never present it as what they asked for" }
       : {}),
     ...(t.verified.size ? { brokers_asked_now: t.verified.size, say_briefly: "the candidates marked asking_now are being checked with their brokers: say so in one short line; the answer reaches the tenant here" } : {}),
+    // Homes checked one step out (widerFresh) are not candidates: never let them read as being where the tenant asked.
+    ...([...t.verified.keys()].some((id) => !t.pool.has(id)) ? { also_checking: "newer homes elsewhere in the same district are being checked too: if you mention them, say they are outside the neighbourhood asked for" } : {}),
     ...(relaxedKeys.length ? { widened: relaxedKeys, note: "These fit only after widening those details: say so plainly." } : {}),
     ...(nothing
       ? {
@@ -588,18 +590,36 @@ async function checkTool(t: Turn, input: Record<string, unknown>) {
   };
 }
 
+/** The homes one step out from a named neighbourhood (its district), inside the budget: what pre-verify asks when the neighbourhood has only old ads. */
+async function widerFresh(t: Turn, query: Requirements, excludeIds: number[]): Promise<ShortlistItem[]> {
+  if (t.agency) return [];
+  const step = relaxations(query).find((a) => a.steps.length === 1 && a.steps[0]!.key === "neighbourhood");
+  if (!step) return [];
+  const { candidates } = await searchKigali(step.requirements, { excludeIds });
+  // Only recent ads are ranked: the older ones of the district would fill the list first.
+  const since = Date.now() - RECENT_DAYS * 86_400_000;
+  const recent = candidates.filter((c) => c.adAt && c.adAt.getTime() >= since);
+  const ranked = rankCandidates(recent, step.requirements, 6, new Date()).ranked;
+  const items = await liveItems(t, (await toShortlist(ranked, panelLocale(t.lang))).filter((s) => !COMMERCIAL_RE.test(s.title)));
+  const limit = t.requirements.maxPrice ? t.requirements.maxPrice * 1.05 : null;
+  return items.filter((s) => s.availability !== "rented" && (!limit || s.cost.period !== "month" || s.cost.headline <= limit));
+}
+
 /**
  * Before the tenant sees any home: the brokers of the best preverifyCount() candidates (3; AGENT_PREVERIFY) are asked, in parallel, inside the
  * same caps and gates as a tenant's own pick (askAvailabilityFor). The shortlist on disk holds the homes shown so far
  * first, then these, so a broker's answer lands on the list (broker.ts applyAnswer) and a "taken" goes on to the next
- * best (nextBestAfterTaken). A home a broker already confirmed is not asked again.
+ * best (nextBestAfterTaken). A home a broker already confirmed is not asked again. When the neighbourhood asked for has
+ * no fresh home to ask about, fresh homes of its district are asked beside the best one there (`wider`).
  */
-async function verifyTop(t: Turn, items: ShortlistItem[]): Promise<void> {
+async function verifyTop(t: Turn, items: ShortlistItem[], wider?: () => Promise<ShortlistItem[]>): Promise<void> {
   // Fresh ads whose brokers answer, never a broker who went silent (recency-pure.ts); a read that fails keeps the ranking's order.
   const quality: Map<number, HomeBrokerQuality> = await Promise.resolve()
     .then(() => brokerQualityFor(items.map((s) => s.id)))
     .catch(() => new Map<number, HomeBrokerQuality>());
-  const targets = preverifyTargets(items, quality, new Date(), preverifyCount());
+  const out = wider && noFreshToAsk(items, quality, new Date()) ? await wider().catch(() => [] as ShortlistItem[]) : [];
+  if (out.length) for (const [id, q] of await brokerQualityFor(out.map((s) => s.id)).catch(() => new Map<number, HomeBrokerQuality>())) quality.set(id, q);
+  const targets = out.length ? widenedTargets(items, out, quality, new Date(), preverifyCount()) : preverifyTargets(items, quality, new Date(), preverifyCount());
   if (!targets.length) return;
   const onDisk = await db.agentTask.findUnique({ where: { id: t.taskId }, select: { shortlist: true } }).catch(() => null);
   const disk = (onDisk?.shortlist as unknown as ShortlistItem[] | null) ?? [];

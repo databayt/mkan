@@ -3,7 +3,7 @@
  * because the median home was ~10 days old and many brokers never answered.
  */
 import { describe, expect, it } from "vitest";
-import { ghostPoints, GHOST_POINTS, homeBrokerQuality, neverAnswers, preverifyTargets, recencyPoints, type HomeBrokerQuality } from "@/components/agent/recency-pure";
+import { ghostPoints, GHOST_POINTS, homeBrokerQuality, neverAnswers, noFreshToAsk, preverifyTargets, widenedTargets, recencyPoints, type HomeBrokerQuality } from "@/components/agent/recency-pure";
 import { rankCandidates, type Candidate } from "@/components/agent/rank";
 import { EMPTY_REQUIREMENTS, type Requirements } from "@/components/agent/requirements";
 
@@ -138,5 +138,31 @@ describe("pre-verify asks a fresh home first, whatever its broker's rate", () =>
     ]);
     const items = [{ id: 2, adAt: daysAgo(6) }, { id: 1, adAt: daysAgo(2) }];
     expect(preverifyTargets(items, q, now, 2).map((x) => x.id)).toEqual([1, 2]);
+  });
+});
+
+describe("pre-verify when the neighbourhood has only old ads", () => {
+  const now = new Date("2026-12-30T12:00:00Z");
+  const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000);
+  const q = (brokerId: string, allSilent = false): HomeBrokerQuality => ({ hasBroker: true, allSilent, rate: 0.5, brokerId });
+  const own = [{ id: 1, adAt: daysAgo(64) }, { id: 2, adAt: daysAgo(59) }, { id: 3, adAt: daysAgo(30) }];
+  const quality = new Map([[1, q("a")], [2, q("b")], [3, q("c")], [4, q("d")], [5, q("e")], [6, q("a")], [7, q("f", true)]]);
+
+  it("is wanted only when no fresh home of the tenant's own can be asked", () => {
+    expect(noFreshToAsk(own, quality, now)).toBe(true);
+    expect(noFreshToAsk([...own, { id: 4, adAt: daysAgo(2) }], quality, now)).toBe(false);
+    expect(noFreshToAsk([...own, { id: 7, adAt: daysAgo(2) }], quality, now)).toBe(true);
+    expect(noFreshToAsk([...own, { id: 4, adAt: daysAgo(2), availability: "confirmed" }], quality, now)).toBe(true);
+  });
+
+  it("keeps one ask where they asked and gives the rest to fresh homes of the district, one per broker", () => {
+    const wider = [{ id: 6, adAt: daysAgo(1) }, { id: 7, adAt: daysAgo(1) }, { id: 4, adAt: daysAgo(2) }, { id: 5, adAt: daysAgo(20) }];
+    const got = widenedTargets(own, wider, quality, now, 3).map((x) => x.id);
+    // 6 is the first home's broker, 7's broker is silent, 5 is old: only 4 is left, and no second old ad is asked.
+    expect(got).toEqual([1, 4]);
+  });
+
+  it("leaves the tenant's own targets as they were when the district has nothing fresh either", () => {
+    expect(widenedTargets(own, [{ id: 5, adAt: daysAgo(20) }], quality, now, 3)).toEqual(preverifyTargets(own, quality, now, 3));
   });
 });
