@@ -203,12 +203,22 @@ export function takedownsDue(posts: PostedRow[], queued: ReadonlySet<string>, no
   );
 }
 
+/**
+ * The Kigali midnight of the day the render was fixed (12-31: a video-tool failure read as a refusal, and no trim
+ * fallback yet). A home dropped unposted before it, refused or failed twice, gets another try: every home picked
+ * on 12-27 and 12-28 was refused, and the page posted nothing on either day.
+ */
+export const RENDER_FIXED_AT = Date.parse('2026-12-30T22:00:00Z');
+
 function resting(e: LedgerEntry | undefined, now: number): boolean {
   if (!e) return false;
   if (e.fetchFailedAt) return true;
   if (e.postedAt) return now - Date.parse(e.postedAt) < REPOST_AFTER_DAYS * DAY;
+  // The newest touch counts: a pick after the fix keeps the old rejectedAt, and that home rests like any queued one.
+  const queuedSince = Date.parse(e.queuedAt) >= RENDER_FIXED_AT;
+  if (now >= RENDER_FIXED_AT && !queuedSince) return false;
   // A video that kept text after the strip, or is gone, would only be rejected again next week.
-  if (e.rejectedAt) return now - Date.parse(e.rejectedAt) < REPOST_AFTER_DAYS * DAY;
+  if (e.rejectedAt && !(queuedSince && Date.parse(e.rejectedAt) < RENDER_FIXED_AT)) return now - Date.parse(e.rejectedAt) < REPOST_AFTER_DAYS * DAY;
   return now - Date.parse(e.queuedAt) < QUEUED_HOLD_DAYS * DAY;
 }
 

@@ -36,6 +36,7 @@ import {
   ineligibleReason,
   brokerVideoUrl,
   pickToday,
+  RENDER_FIXED_AT,
   pickFresh,
   slotQuota,
   runOutcome,
@@ -128,6 +129,30 @@ describe('ineligibleReason', () => {
   it('never takes a home that is gone', () => {
     expect(ineligibleReason(row({ lostAt: daysAgo(1) }), none, NOW)).toBe('taken, or its ad is gone');
     expect(pickToday([row({ id: 1, lostAt: daysAgo(1) }), row({ id: 2 })], {}, none, 3, NOW).map((r) => r.id)).toEqual([2]);
+  });
+});
+
+describe('a refusal from before the render fix', () => {
+  const now = RENDER_FIXED_AT + 3_600_000;
+  const home = row({ id: 1, postedAt: new Date(now - 86_400_000).toISOString() });
+  const entry = (rejectedAt: number): Ledger => ({ K1: { listingId: 1, district: 'Gasabo', queuedAt: new Date(rejectedAt).toISOString(), rejectedAt: new Date(rejectedAt).toISOString() } });
+  it('gets another try', () => {
+    expect(pickToday([home], entry(RENDER_FIXED_AT - 1), new Set(), 1, now)).toHaveLength(1);
+  });
+  it('frees a home that only failed to render, which carries no rejectedAt', () => {
+    const failed: Ledger = { K1: { listingId: 1, district: 'Gasabo', queuedAt: new Date(RENDER_FIXED_AT - 3_600_000).toISOString() } };
+    expect(pickToday([home], failed, new Set(), 1, now)).toHaveLength(1);
+  });
+  it('rests a freed home once it is queued again', () => {
+    const again: Ledger = { K1: { ...entry(RENDER_FIXED_AT - 1).K1!, queuedAt: new Date(RENDER_FIXED_AT + 1).toISOString() } };
+    expect(pickToday([home], again, new Set(), 1, now)).toHaveLength(0);
+  });
+  it('keeps a posted home resting', () => {
+    const posted: Ledger = { K1: { ...entry(RENDER_FIXED_AT - 1).K1!, rejectedAt: undefined, postedAt: new Date(RENDER_FIXED_AT - 1).toISOString() } };
+    expect(pickToday([home], posted, new Set(), 1, now)).toHaveLength(0);
+  });
+  it('rests as before when the fixed render refused it', () => {
+    expect(pickToday([home], entry(RENDER_FIXED_AT + 1), new Set(), 1, now)).toHaveLength(0);
   });
 });
 
