@@ -49,7 +49,7 @@ import { answerCheckIn, askWhichHome, exchangeNumbers, takeWhichHome } from "./c
 import { wantsBroker } from "./connect-pure";
 import { viewingMode } from "./viewing-loop-pure";
 import { afterViewingFor, lostAnswer, openViewingAsk, prepareDealSheet, proposeViewing, readViewingAsk, recordAfterViewing, recordTookIt, tookItFor } from "./deal";
-import { askTimeMessage, dealLang, readAfterViewing, readViewingTime, viewingLabel } from "./deal-pure";
+import { afterViewingHolds, askTimeMessage, dealLang, readAfterViewing, readViewingTime, viewingLabel } from "./deal-pure";
 import { toLang } from "./language";
 import { notePersonWords } from "./prefer-lang";
 import { sentLinesFor, tenantNotice } from "./notice";
@@ -316,7 +316,7 @@ export async function handleTenantWhatsApp(input: {
   // "How did the viewing go? Reply 1 / 2": the answer is the deal's next step, not a pick of home #1
   // (deal.ts recordAfterViewing). A new search or a home code still runs as one.
   const viewed = !isFresh(rest) && !readHomeRef(rest) ? await afterViewingFor(profile.waPhone).catch(() => null) : null;
-  if (viewed) {
+  if (viewed && afterViewingHolds(viewed.deal?.status, rest)) {
     const verdict = readAfterViewing(rest);
     if (verdict || !asksForHome(rest)) {
       const reply = await recordAfterViewing(viewed, verdict, rest, profile.waPhone ?? `+${digits}`, dealLang(lang));

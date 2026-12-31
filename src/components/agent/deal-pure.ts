@@ -805,6 +805,17 @@ export function readAfterViewing(text: string): "want" | "not" | null {
 }
 
 /**
+ * Does "how did it go?" still take the tenant's next message? While the deal is open, yes. Once it is closed
+ * (signed / paid / lost) only a bare 1 or 2 is still its answer — else it would pick a home of the chat. Anything
+ * else is the chat's: on 2026-12-31 a tenant said no, was offered another home, and every message after that was
+ * answered by the closed deal ("What we agreed stands"), so the yes to that home could never arrive.
+ */
+export function afterViewingHolds(dealStatus: string | null | undefined, text: string): boolean {
+  if (dealStatus !== "SIGNED" && dealStatus !== "PAID" && dealStatus !== "LOST") return true;
+  return /^\s*[12١٢]\s*[.!]?\s*$/.test(text);
+}
+
+/**
  * The tenant wants the home. The line tells the broker at once (deal.ts recordAfterViewing); the person from
  * Mkan who came to the viewing arranges the signing. It used to promise "I'll … come back to you here with
  * the lease and what to pay", which nothing in the line did.

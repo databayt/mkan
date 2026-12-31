@@ -133,3 +133,18 @@ describe("his words override", () => {
     expect(events).toHaveLength(0);
   });
 });
+
+describe("once the deal is closed, the chat answers again", () => {
+  it("takes every message while the deal is open", async () => {
+    const { afterViewingHolds } = await import("@/components/agent/deal-pure");
+    for (const status of [undefined, "VIEWING_BOOKED", "VIEWED"]) expect(afterViewingHolds(status, "yes please")).toBe(true);
+  });
+
+  it("lets go of a closed deal, except for a late bare 1 or 2", async () => {
+    const { afterViewingHolds } = await import("@/components/agent/deal-pure");
+    for (const status of ["SIGNED", "PAID", "LOST"]) {
+      for (const text of ["yes", "Yes check it", "Yego", "no", "I'm waiting"]) expect(afterViewingHolds(status, text)).toBe(false);
+      for (const text of ["1", " 2 ", "٢"]) expect(afterViewingHolds(status, text)).toBe(true);
+    }
+  });
+});
