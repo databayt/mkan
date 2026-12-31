@@ -141,7 +141,7 @@ import { envMinutes, isVisionFailure, mayStartRender, pipelineError } from './ti
 import { shortCodeFor, loadPool } from './tiktok-short-code';
 import { shortCodeOn, shortLabel } from './tiktok-short-code-pure';
 import { cardStills } from './tiktok-v2-card';
-import { CARD, CARD_V3, TAKEN, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, cardV4On, cardV5On, cardV6On, companyCardLine, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, quantile, type CardGeom, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
+import { CARD, CARD_V3, TAKEN, cardLines, cardLinesV3, cardTint, cardTintV3, cardV3On, cardV4On, cardV5On, cardV6On, companyCardLine, cleanPlan, fillProblems, glassGraph, luminance, qaProblems, quantile, salvagePlan, type CardGeom, type CleanPlan, type FillReport, type Measure } from './tiktok-v2-pure';
 import { cardStillsV3 } from './tiktok-v3-card';
 import { cardStillsV4 } from './tiktok-v4-card';
 import { cardLinesV4, graphV4 } from './tiktok-v4-pure';
@@ -1115,22 +1115,31 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   if (!src) throw new Rejected(r.source === 'TIKTOK' ? 'the broker video could not be fetched (gone, private, or a photo post)' : 'v2 needs a video (an owner photo slideshow is not in v2 yet)');
   const norm = normalizeSource(src, work);
   const m = measureVideo(norm.path, norm.w, norm.h, join(work, 'measure.json'));
-  const plan = cleanPlan(m);
+  let plan = cleanPlan(m);
   const meta: Record<string, unknown> = { format: 'v2', ref, source: src.split('/').pop(), size: [norm.w, norm.h], plan: { mode: plan.mode, keep: plan.keep, crop: plan.crop, masks: plan.masks.length, why: plan.why } };
   console.log(`  … ${ref}: v2 plan ${plan.mode} — ${plan.why.join('; ')}`);
   if (plan.taken) {
     if (!flag('preview') && !argv('id')) await markTaken(r);
     throw new Rejected('the video says the home is taken');
   }
-  if (plan.mode === 'skip') throw new Rejected(`cannot be cleaned without blur: ${plan.why.join('; ')}`);
+  // A refusal gets one more try as a plain trim (salvagePlan); without one the first reason stands.
+  const salvage = (refusal: string): CleanPlan => {
+    const alt = salvagePlan(m);
+    if (!alt) throw new Rejected(refusal);
+    console.log(`  … ${ref}: ${refusal} — ${alt.why.join('; ')}`);
+    meta.plan = { mode: alt.mode, keep: alt.keep, crop: alt.crop, masks: 0, why: alt.why };
+    meta.salvaged = refusal;
+    return alt;
+  };
+  if (plan.mode === 'skip') plan = salvage(`cannot be cleaned without blur: ${plan.why.join('; ')}`);
   let video = norm.path;
   if (plan.mode === 'fill') {
     const f = fillVideo(norm.path, plan, norm.w, norm.h, work);
     meta.fill = f.report;
     const bad = fillProblems(f.report);
     console.log(`  … ${ref}: filled ${f.report.maskedFrames} frames (real ${f.report.realPx}, held ${f.report.prevPx}, painted ${f.report.lamaPx} px; seam ${f.report.seamP95}, flicker ${f.report.flickerP95}) in ${f.report.seconds.toFixed(0)} s`);
-    if (bad.length) throw new Rejected(`the fill is not clean enough: ${bad.join('; ')}`);
-    video = f.path;
+    if (bad.length) plan = salvage(`the fill is not clean enough: ${bad.join('; ')}`);
+    else video = f.path;
   }
   const cut = cutVideo(video, norm.path, plan, work);
   // The gate: read the cleaned video again; anything added still on it skips the video.
@@ -1212,7 +1221,7 @@ async function renderV2(r: PostRow, dir: string, phone: string, work: string, sh
   meta.card = { tint, ...(v6 ? { format: 'v6' } : v5 ? { format: 'v5' } : v4 ? { format: 'v4' } : v3 ? { format: 'v3' } : {}), ...(short != null ? { short } : {}) };
   meta.seconds = Math.round((Date.now() - t0) / 1000);
   writeFileSync(join(dir, `${ref}.meta.json`), JSON.stringify(meta, null, 2));
-  const note = `v2 ${plan.mode}${plan.mode === 'fill' ? ` (${plan.masks.length} region${plan.masks.length === 1 ? '' : 's'})` : ''}; card tint ${tint}; ${voiced.note}; ${meta.seconds} s`;
+  const note = `v2 ${plan.mode}${plan.mode === 'fill' ? ` (${plan.masks.length} region${plan.masks.length === 1 ? '' : 's'})` : ''}; card tint ${tint}; ${voiced.note}; ${meta.seconds} s${meta.salvaged ? '; salvaged by trim' : ''}`;
   return { out, note };
 }
 

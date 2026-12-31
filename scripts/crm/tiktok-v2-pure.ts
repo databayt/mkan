@@ -496,6 +496,8 @@ export interface PlanOpts {
    * on a walking indoor shot could not be cleared well — parallax — so it is skipped, not tried).
    */
   maxFill?: number;
+  /** A trim must keep at least this share of the video (and never under minKeep). 0 = salvagePlan. */
+  trimShare?: number;
 }
 
 /** A static-map window's cells (base64, one byte each) as rectangles that held still while the scene moved. */
@@ -578,7 +580,7 @@ export function trackRegion(tr: Track, m: Measure): Region {
  * out with its shot — scene text is never hidden.
  */
 export function cleanPlan(m: Measure, opts: PlanOpts = {}): CleanPlan {
-  const { minKeep = 8, maxZoom = 1.35, maxFill = 0.15 } = opts;
+  const { minKeep = 8, maxZoom = 1.35, maxFill = 0.15, trimShare = 0.4 } = opts;
   const why: string[] = [];
   const tracks = trackLines(m);
   const verdicts = tracks.map((t) => ({ t, v: classifyTrack(t, m) }));
@@ -644,7 +646,7 @@ export function cleanPlan(m: Measure, opts: PlanOpts = {}): CleanPlan {
     if (secs(chain) > secs(best)) best = chain;
   }
   const dur = secs(keep);
-  if (dirty.some((d, f) => d && allowed[f]) && secs(best) >= Math.max(minKeep, 0.4 * dur)) {
+  if (dirty.some((d, f) => d && allowed[f]) && secs(best) >= Math.max(minKeep, trimShare * dur)) {
     return { ...base, mode: 'trim', keep: best, why: [...why, `kept the clean ${secs(best).toFixed(1)} s of ${dur.toFixed(1)} s`] };
   }
   const left = added.filter((r) => keep.some((s) => inSpan(r, s)));
@@ -679,6 +681,17 @@ export function cleanPlan(m: Measure, opts: PlanOpts = {}): CleanPlan {
     masks: left.map((r) => ({ f0: r.f0, f1: r.f1, rects: [r.rect] })),
     why: [...why, `clear ${left.length} region(s) in place: ${left.map((r) => r.what).slice(0, 4).join(' | ')}`],
   };
+}
+
+/**
+ * The second try for a video that would be refused (text too large to clear, or a fill that does not
+ * pass): the longest stretch with nothing added on it, however small a part of the video it is, when
+ * it is at least minKeep long. Nothing is painted, and the re-read after cleaning still applies.
+ * 12-31: 19 of 38 ready homes of the week were refused for these two reasons.
+ */
+export function salvagePlan(m: Measure): CleanPlan | null {
+  const p = cleanPlan(m, { trimShare: 0 });
+  return p.mode === 'trim' && !p.taken ? { ...p, why: [...p.why, 'salvaged: only the clean stretch is posted'] } : null;
 }
 
 /** The share of a W × H frame covered by rectangles (their union, on an 8-px grid — overlaps count once). */

@@ -119,7 +119,7 @@ describe('the sound at upload', () => {
 // ── the detector and the plan, on real measurements (digits, @handles and a brand masked) ──────
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { classifyTrack, cleanPlan, persistentStatic, qaProblems, sameBlock, trackLines, type Measure, type MeasuredLine, type Track } from '../../scripts/crm/tiktok-v2-pure';
+import { classifyTrack, cleanPlan, persistentStatic, qaProblems, salvagePlan, sameBlock, trackLines, type Measure, type MeasuredLine, type Track } from '../../scripts/crm/tiktok-v2-pure';
 
 const fixture = (name: string): Measure => JSON.parse(readFileSync(join(__dirname, 'fixtures', 'tiktok-v2', `${name}.json`), 'utf8')) as Measure;
 const covers = (rect: [number, number, number, number], x: number, y: number) => x >= rect[0] && x <= rect[0] + rect[2] && y >= rect[1] && y <= rect[1] + rect[3];
@@ -225,6 +225,27 @@ describe('the clean plan on real broker videos', () => {
     const m = fixture('trim-head');
     const taken = { ...m, lines: m.lines.map((l, i) => (i === 0 ? { ...l, text: 'Yabonetse' } : l)) };
     expect(cleanPlan(taken)).toMatchObject({ mode: 'skip', taken: true });
+  });
+
+  it('a refused video is posted as its clean stretch, when there is one of 8 s or more', () => {
+    // 45 s in one shot, a caption over a quarter of the frame for the first 30 s: too large to clear,
+    // and the clean 15 s are under 40% of the video, so the first plan refuses it.
+    const held = [{ d: 6, dir: 'next' as const, box: 0.99, ring: 0.4 }, { d: 15, dir: 'next' as const, box: 0.98, ring: 0.3 }];
+    const lines = Array.from({ length: 90 }, (_, i): MeasuredLine => ({ f: i * 10, t: i / 3, text: 'HOUSE FOR RENT', conf: 0.95, box: [20, 300, 540, 260], quad: [], angle: 0, trap: 0, ringTex: 20, votes: [], presence: held, looks: {} }));
+    const m = { w: 576, h: 1024, fps: 30, frames: 1350, ocrStep: 10, lines, motion: [], cuts: [], staticWindows: [], cell: { div: 8, w: 72, h: 128 } } as Measure;
+    expect(cleanPlan(m).mode).toBe('skip');
+    const p = salvagePlan(m)!;
+    expect(p.mode).toBe('trim');
+    expect(p.masks).toHaveLength(0);
+    expect(p.keep[0]![0]).toBeGreaterThanOrEqual(890);
+    expect(p.keep.reduce((n, [a, b]) => n + b - a + 1, 0) / m.fps).toBeGreaterThanOrEqual(8);
+  });
+
+  it('salvages nothing from captions held over the whole video, or a home that says it is taken', () => {
+    expect(salvagePlan(fixture('whole-video-captions'))).toBeNull();
+    expect(salvagePlan(fixture('block-plate'))).toBeNull();
+    const m = fixture('trim-head');
+    expect(salvagePlan({ ...m, lines: m.lines.map((l, i) => (i === 0 ? { ...l, text: 'Yabonetse' } : l)) })).toBeNull();
   });
 
   it('the gate passes a clean video and fails one with a caption left on it', () => {
