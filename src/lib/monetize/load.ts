@@ -14,7 +14,7 @@ import { loadLessons, loadSprints } from "./sprint";
 import type { LessonView, SprintsView } from "./sprint-shape";
 import { fixedCostsRwf, fixedEstimated, USD_TO_RWF } from "./costs";
 import { blockHealth, change, deltas, worst } from "./health";
-import { money, REVENUE_LINES, type MoneyView, type RevenueLineKey } from "./money";
+import { money, monthSpendUsd, REVENUE_LINES, type MoneyView, type RevenueLineKey } from "./money";
 import type { BlockKey, BlockView, Health, JobState, Kpi, SnapshotMetrics } from "./types";
 import { scorecard, type ScorecardView } from "./scorecard";
 import { buildSamples, reachOf, type ReachView } from "./score-samples";
@@ -250,6 +250,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
   // ── block 1: scrape ───────────────────────────────────────────────────
   const scrapeRows = byBlock("scrape");
   const sm = metricsOf(last("scrape")).scrape ?? {};
+  const tiktokUsd = monthSpendUsd(sm.spendUsdMonth, last("scrape")?.at, month);
   const homesTrend = deltas(series(scrapeRows, (m) => m.scrape?.savedTotal, 15));
   // Until two days of snapshots exist, the latest sweep's own count stands in.
   const homesNow = homesTrend.length ? sum(homesTrend.slice(-days)) : (sm.newHomes ?? null);
@@ -265,7 +266,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
     { key: "newBrokers", value: sm.newBrokers ?? null, unit: "count" },
     { key: "brokersTotal", value: directory?.[0] ?? null, unit: "count" },
     { key: "brokersNewWeek", value: directory?.[1] ?? null, unit: "count" },
-    { key: "spendMonth", value: sm.spendUsdMonth ?? null, unit: "usd" },
+    { key: "spendMonth", value: sm.spendUsdMonth == null ? null : tiktokUsd, unit: "usd" },
   ];
 
   // ── block 2: enhance ──────────────────────────────────────────────────
@@ -362,7 +363,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
     received,
     dealEarnedRwf,
     apiUsd,
-    tiktokUsd: sm.spendUsdMonth ?? 0,
+    tiktokUsd,
     fixedRwf: sum(Object.values(fixed)),
     chats: funnel.tasks,
     leads: homesNow ?? 0,
@@ -373,7 +374,7 @@ export async function loadMonetize(days = 7): Promise<MonetizeOverview> {
   const lines = costLines({
     fixed,
     spend: spend.map((r) => ({ lane: r.lane, usd: Number(r.usd), calls: r.calls, tokensIn: r.inputTokens, tokensOut: r.outputTokens })),
-    tiktokUsd: sm.spendUsdMonth ?? 0,
+    tiktokUsd,
     monthElapsed,
   });
 

@@ -38,6 +38,14 @@ export interface MoneyView {
   projectedNetRwf: number;
 }
 
+/**
+ * A scrape snapshot's month-to-date spend, only while it is this business month's. The Mac keys it by the
+ * UTC month and the business month is Kigali's (two hours ahead), so at the turn the last snapshot still
+ * holds the whole old month — which the run-rate then multiplied by 31.
+ */
+export const monthSpendUsd = (usd: number | undefined, snapshotAt: Date | undefined, month: string): number =>
+  snapshotAt?.toISOString().slice(0, 7) === month ? (usd ?? 0) : 0;
+
 const per = (cost: number, n: number) => (n > 0 ? Math.round(cost / n) : null);
 
 export function money(i: MoneyInput): MoneyView {
