@@ -327,11 +327,66 @@ export const ROADMAP: RoadSprint[] = [
       { title: "When to charge brokers again", block: "chat", metric: "viewingsBooked", do: "Report real viewings held in 30 days and the brokers' thumbs. The suggested signal is 20 viewings held and mostly thumbs up; tenants never pay.", doneWhen: "the numbers are in front of Abdout, with the next eight weeks written into this roadmap", gate: "decide when brokers pay again" },
     ],
   },
+  // Free for both sides since 2026-12-15 (databayt/mkan#152): no task below asks anyone for money, and a tenant never pays.
+  // Where S9 starts (2026-12-31): 37 tenants shortlisted, 28 broker asks, 8 homes available, 2 viewings, 0 paid.
+  {
+    key: "S9",
+    startsAt: "2026-12-28",
+    endsAt: "2027-01-04",
+    title: "Turn a broker's yes into a viewing",
+    goal: "Every tenant with an available home is offered a time, and the viewings booked go from 2 to 5.",
+    metric: "viewingsBooked",
+    tasks: [
+      { title: "Every yes gets a time", block: "chat", metric: "viewingsBooked", do: "Read every available broker answer of the last 7 days that has no viewing (the viewing asks on /monetize; 8 homes available against 2 viewings). For each, find where it stopped: no time asked, no time named, no answer to the time, or no real meeting place. Fix the most common stop in code, with a test.", doneWhen: "every available answer has a viewing or a named reason, and the most common reason is fixed with a test" },
+      { title: "A named time becomes one tap", block: "chat", metric: "viewingsBooked", do: "For each tenant who named a time and whose broker said yes, prepare the booking (home, chat, time, the broker's visit fee told first) as a Yes / No decision on /monetize.", doneWhen: "every agreed time shows as a decision, and none has passed unseen", gate: "tap Yes on each booking" },
+      { title: "More asks end in a yes or no", block: "chat", metric: "brokerAnswerRate", do: "Read the asks of the last 7 days that got no answer (28 asked so far) and make one change to who is asked first or what the ask says, with its before value written down.", doneWhen: "the change is on main with its before value" },
+    ],
+  },
+  {
+    key: "S10",
+    startsAt: "2027-01-04",
+    endsAt: "2027-01-11",
+    title: "Viewings that happen",
+    goal: "Five viewings really held, each with the tenant's and the broker's word on it.",
+    metric: "viewings7",
+    tasks: [
+      { title: "Nobody misses a viewing", block: "chat", metric: "viewings7", do: "Follow every booked viewing: the broker gave the exact place, both sides had the time and place before it, and both were reminded. Fix any step that did not happen, with a test.", doneWhen: "no booked viewing this week lacked a place, a time or a reminder" },
+      { title: "Know which viewings were held", block: "chat", metric: "viewingsBooked", do: "After each viewing time, read both sides' answers and record it as held or not held with the reason (a completed visit, a viewed deal). Make any answer the code misread read right, with a test. The count of booked viewings does not say a viewing happened.", doneWhen: "every past viewing is recorded as held or not held with a reason" },
+      { title: "A missed or refused home leads to the next one", block: "chat", metric: "shortlistRate", do: "A tenant whose viewing fell through or who did not like the home is offered other homes in the same area and budget, and a new time.", doneWhen: "the path is in code with a test, and every such chat of the week has a next home or an honest no" },
+    ],
+  },
+  {
+    key: "S11",
+    startsAt: "2027-01-11",
+    endsAt: "2027-01-18",
+    title: "The first signing",
+    goal: "One tenant who saw a home through Mkan says they signed it, and it is on record.",
+    metric: "signed7",
+    tasks: [
+      { title: "Walk each held viewing to a decision", block: "chat", metric: "signed7", do: "For every held viewing, record what the tenant decided and what stopped them: price, advance, deposit, water, power, place or time. Put the terms they ask about on the home before the next viewing.", doneWhen: "every held viewing has a decision or a named blocker, and the most common blocker has a fix on main" },
+      { title: "'We signed' read and recorded", block: "chat", metric: "signed7", do: "Read a signing from either side's words in all four languages and record the deal as signed, with tests for the misses found in real chats.", doneWhen: "the signing words are covered by tests and a signed home reaches the deal record" },
+      { title: "A free signing asks for nothing", block: "chat", metric: "paidDeals", do: "While Mkan is free, check that a signed deal on /monetize shows no commission or share to ask the broker for, and that no invoice is drafted anywhere.", doneWhen: "a signed deal in free mode shows no money step, with a test" },
+    ],
+  },
+  {
+    key: "S12",
+    startsAt: "2027-01-18",
+    endsAt: "2027-01-25",
+    title: "The first franc recorded",
+    goal: "The evidence is in front of Abdout, and the first franc is recorded once he decides brokers pay again or money has arrived. Until then the month stays at 0.",
+    metric: "revenueMonthRwf",
+    tasks: [
+      { title: "The evidence for his decision", block: "chat", metric: "revenueMonthRwf", do: "Report from the records: viewings held in the last 30 days (the signal to reopen is 20), signings, and the brokers' thumbs up and down. Nothing is offered or asked of anyone.", doneWhen: "the three numbers are in front of Abdout with what is still missing from the signal", gate: "decide when brokers pay again" },
+      { title: "Money that arrives is recorded once", block: "chat", metric: "revenueMonthRwf", do: "Prove with a test on a copy of the database that money received is recorded once and shows in this month's revenue and on the ladder. Fix any gap. Record nothing real unless Abdout says it arrived.", doneWhen: "a test entry shows once in the month's revenue on a copy of the database, and nothing on production changed", gate: "confirm any money that arrived" },
+      { title: "Repeat what led to the signing", block: "chat", metric: "viewingsBooked", do: "Trace the deal that got furthest (post, chat, ask, viewing) and make its weakest step work for the next tenants. Write the next four weeks into this roadmap.", doneWhen: "one fix is on main and the roadmap has three or more sprints ahead" },
+    ],
+  },
 ];
 
 export const MONTHS: RoadMonth[] = [
   { month: "2026-11", breakEvenX: 1, goal: "Money received in November covers every cost on /monetize." },
   { month: "2026-12", breakEvenX: 2, goal: "December's money covers every cost twice." },
+  { month: "2027-01", breakEvenX: 1, goal: "Viewings held and a first signed home, free for both sides; money counts only once Abdout decides brokers pay again." },
 ];
 
 const t = (d: string) => Date.parse(`${d}T00:00:00Z`);
