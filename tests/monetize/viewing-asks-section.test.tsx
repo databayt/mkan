@@ -23,4 +23,22 @@ describe("the viewing asks block", () => {
     );
     for (const text of ["K7106", "Time passed: ask the tenant for a new one", "3 days", "Asked for", "10:00", "2 asks in 2 chats, shown once", "https://wa.me/250700000012?text=Which%20day", "K6619 ×4"]) expect(html).toContain(text);
   });
+
+  it("gives a TikTok tenant's pseudo number no WhatsApp link and says where to send", () => {
+    const html = renderToStaticMarkup(
+      <DealsSection
+        deals={[]}
+        labels={en.monetize as unknown as MonetizeLabels}
+        locale="en"
+        payoutSet
+        asks={{
+          open: [{ key: "p:7504", listingId: 7504, taskId: "cmaaaaaaaaaaaaaaaaabc123", next: "pickTime", stop: "tenantSilent", time: null, timeBy: null, passed: false, since: "2026-12-01T08:00:00Z", days: 3, phone: "+999000000000012", merged: 1, chats: 1, followUp: "Which day suits you now?" }],
+          notReal: [],
+        }}
+      />,
+    );
+    expect(html).not.toContain("wa.me/999");
+    expect(html).not.toContain("+999000000000012");
+    for (const text of ["Which day suits you now?", "send this in the TikTok chat"]) expect(html).toContain(text);
+  });
 });

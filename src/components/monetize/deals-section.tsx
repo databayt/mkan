@@ -1,4 +1,5 @@
 import { viewingLabel } from "@/components/agent/deal-pure";
+import { isTtPhone } from "@/components/agent/tiktok-channel-pure";
 import type { Locale } from "@/components/internationalization/config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -169,7 +170,8 @@ function ViewingAsks({ board, labels, locale, timeOf }: { board: AskBoard; label
               <p className={cn("mt-1 text-sm font-medium", a.passed ? "text-[#C13515]" : INK)}>{L.next[a.next]}</p>
               <p className={cn("mt-1 text-xs tabular-nums", MUTED)}>
                 {a.time ? fill(a.timeBy === "tenant" ? L.time : L.offered, { time: timeOf(a.time) }) : L.noTime}
-                {a.passed ? ` · ${L.passed}` : ""} · {L.tenant}: {a.phone ?? labels.deals.none} · {fill(L.chat, { id: a.taskId.slice(-6) })}
+                {/* i18n-exempt: brand name */}
+                {a.passed ? ` · ${L.passed}` : ""} · {L.tenant}: {isTtPhone(a.phone) ? "TikTok" : (a.phone ?? labels.deals.none)} · {fill(L.chat, { id: a.taskId.slice(-6) })}
                 {a.merged > 1 || a.chats > 1 ? ` · ${fill(L.merged, { n: formatNumber(a.merged, locale), chats: formatNumber(a.chats, locale) })}` : ""}
               </p>
               <p className={cn("mt-1 text-xs", MUTED)}>{fill(L.stoppedAt, { step: L.stop[a.stop] })}</p>
@@ -177,9 +179,13 @@ function ViewingAsks({ board, labels, locale, timeOf }: { board: AskBoard; label
                 <details className="mt-2">
                   <summary className={cn("cursor-pointer text-xs underline", INK)}>{L.draft}</summary>
                   <p dir="auto" className={cn("mt-1 text-sm", INK)}>{a.followUp}</p>
-                  <a href={`https://wa.me/${a.phone.replace(/\D/g, "")}?text=${encodeURIComponent(a.followUp)}`} className="mt-1 inline-block text-xs underline" target="_blank" rel="noreferrer">
-                    {L.open}
-                  </a>
+                  {isTtPhone(a.phone) ? (
+                    <p className={cn("mt-1 text-xs", MUTED)}>{L.tiktok}</p>
+                  ) : (
+                    <a href={`https://wa.me/${a.phone.replace(/\D/g, "")}?text=${encodeURIComponent(a.followUp)}`} className="mt-1 inline-block text-xs underline" target="_blank" rel="noreferrer">
+                      {L.open}
+                    </a>
+                  )}
                 </details>
               )}
             </li>

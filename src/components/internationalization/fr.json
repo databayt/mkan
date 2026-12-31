@@ -7165,6 +7165,7 @@
         "chat": "discussion …{id}",
         "draft": "Prochain message au locataire (vous l'envoyez)",
         "open": "Ouvrir la discussion avec ce message",
+        "tiktok": "Locataire TikTok, sans numéro : envoyez-le dans la discussion TikTok.",
         "team": "Écartées, discussions de l'équipe ou de test : {n} ({homes})",
         "gone": "Écartées, discussions qui n'existent plus (essais de test) : {n} ({homes})",
         "stoppedAt": "Bloqué à : {step}",

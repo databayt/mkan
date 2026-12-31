@@ -7064,6 +7064,7 @@
         "chat": "ikiganiro …{id}",
         "draft": "Ubutumwa bukurikira ku mukiriya (ni wowe ubwohereza)",
         "open": "Fungura ikiganiro n'ubu butumwa",
+        "tiktok": "Umukiriya wo kuri TikTok, nta nimero ya telefone: bwohereze mu kiganiro cya TikTok.",
         "team": "Ntibibarwa, ibiganiro by'ikipe cyangwa igerageza: {n} ({homes})",
         "gone": "Ntibibarwa, ibiganiro bitakiriho (igerageza): {n} ({homes})",
         "stoppedAt": "Byahagaze kuri: {step}",

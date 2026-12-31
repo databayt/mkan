@@ -7165,6 +7165,7 @@
         "chat": "chat …{id}",
         "draft": "Next message to the tenant (you send it)",
         "open": "Open the chat with this message",
+        "tiktok": "TikTok tenant, no phone number: send this in the TikTok chat.",
         "team": "Left out, team or test chats: {n} ({homes})",
         "gone": "Left out, chats that no longer exist (test runs): {n} ({homes})",
         "stoppedAt": "Stopped at: {step}",
