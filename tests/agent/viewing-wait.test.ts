@@ -21,6 +21,7 @@ vi.mock("@/lib/db", () => ({
     },
     brokerRequest: { findMany: vi.fn(), findFirst: vi.fn() },
     listingBroker: { findMany: vi.fn() },
+    listing: { findUnique: vi.fn(async () => ({ title: "1-room rental in Gisozi" })) },
   },
 }));
 vi.mock("@/components/agent/whatsapp", () => ({ sendMessages: async (m: typeof sent) => void sent.push(...m), postSlackCard: async () => {} }));
@@ -53,6 +54,12 @@ describe("K6972: the broker's yes lands with two slots in the same minute", () =
     expect(sheet!.body).toContain("Tue 1 Dec, 09:00");
     expect(sheet!.body).toMatch(/Which suits you: Mon 30 Nov, 09:00 or Tue 1 Dec, 09:00\?/);
     expect(sheet!.body).not.toMatch(/day and time|When can you come/i);
+  });
+
+  it("names a home the tenant was never shown by its own title, not its number", async () => {
+    const sheet = await prepareDealSheet(task as never, 7643);
+    expect(sheet!.body).toContain("1-room rental in Gisozi");
+    expect(sheet!.body).not.toContain('"#7643"');
   });
 
   it("a bare yes takes the first slot: the ask is stored with it on the table", async () => {

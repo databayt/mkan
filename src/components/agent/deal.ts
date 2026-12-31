@@ -172,12 +172,15 @@ export async function prepareDealSheet(task: DealTask, listingId: number): Promi
   // A tenant who said STOP gets nothing more from the line (the outbox skips it too).
   if (await saidStop(to)) return null;
   const item = ((task.shortlist as ShortlistItem[] | null) ?? []).find((s) => s.id === listingId);
+  // A home checked behind the list was never on it: without its own title the sheet read "#7643", named no area,
+  // and a tenant who had asked for Remera said yes to a home in Gisozi (2026-12-30).
+  const title = item?.title ?? (await db.listing.findUnique({ where: { id: listingId }, select: { title: true } }).catch(() => null))?.title;
   // The person's language as stored (prefer-lang.ts), the chat's locale when none is, and the free-viewing line once per chat.
   const lang = await langFor({ address: to, task });
   const sent = await sentLinesFor(to, task.id);
   const sheet = dealSheetMessage(
     {
-      title: scrubTitle(item?.title) || `#${listingId}`,
+      title: scrubTitle(title) || `#${listingId}`,
       ref: `K${listingId}`,
       cost: item?.cost ?? null,
       rep: viewingRep(),
@@ -932,8 +935,16 @@ export async function recordAfterViewing(
     // The line goes on by itself: the next best homes from their brief, never one already shown or taken.
     const task = v.taskId ? await db.agentTask.findUnique({ where: { id: v.taskId }, select: { id: true, profileId: true, requirements: true, shortlist: true } }).catch(() => null) : null;
     const homes = task ? await newHomesFor(task, 2) : [];
+    const reply = afterViewingNotHomesText(lang, homes);
+    if (task && homes.length) {
+      // A time still on the table is for an earlier home: a "yes" to this offer must not book it.
+      await db.waState.deleteMany({ where: { key: askKey(phone) } }).catch(() => {});
+      // The offer goes on the chat, so the next turn knows which home a "yes" means (demand.ts appends the same way).
+      const said = JSON.stringify([{ role: "agent", kind: "answer", topic: "other", text: `${reply} (K${homes[0]!.id})`, shownIds: [homes[0]!.id], at: now.toISOString() }]);
+      await db.$executeRaw`UPDATE "AgentTask" SET "messages" = COALESCE("messages", '[]'::jsonb) || ${said}::jsonb, "updatedAt" = now() WHERE "id" = ${task.id} AND "status" <> 'RUNNING'`.catch(() => {});
+    }
     await postSlackCard(`👎 FYI — ${phone} passed on *K${v.listingId}* (${title}) after the viewing. ${homes.length ? `The line offered ${homes.length} other home${homes.length > 1 ? "s" : ""} (${homes.map((h) => `K${h.id}`).join(", ")}).` : "No other home fits their brief: the line asked what to change."}\n> ${text.slice(0, 300)}`).catch(() => {});
-    return afterViewingNotHomesText(lang, homes);
+    return reply;
   }
 
   // Neither a yes nor a no: the question again, plainly — never "someone from Mkan will answer you here"

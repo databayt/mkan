@@ -15,8 +15,12 @@ const dealUpdates: { where: { id: string }; data: Record<string, unknown> }[] = 
 const events: [string, Record<string, unknown>][] = [];
 const newHomesFor = vi.fn(async () => [] as { id: number; bedrooms: number | null; zone: string | null; rent: number | null }[]);
 
+const cleared = vi.fn(async (_a: unknown) => ({ count: 1 }));
+const appended = vi.fn(async (..._a: unknown[]) => 1);
 vi.mock("@/lib/db", () => ({
   db: {
+    waState: { deleteMany: (a: unknown) => cleared(a) },
+    $executeRaw: (...a: unknown[]) => appended(...a),
     listingVisit: { update: vi.fn(async () => ({})) },
     deal: {
       update: vi.fn(async (a: { where: { id: string }; data: Record<string, unknown> }) => void dealUpdates.push(a)),
@@ -57,6 +61,8 @@ beforeEach(() => {
   dealUpdates.length = 0;
   events.length = 0;
   newHomesFor.mockClear();
+  cleared.mockClear();
+  appended.mockClear();
   newHomesFor.mockResolvedValue([]);
   delete process.env.MKAN_REP_WHATSAPP;
 });
@@ -108,12 +114,16 @@ describe("not for me", () => {
     expect(dealUpdates[0]).toMatchObject({ data: { status: "LOST" } });
     expect(events.map((e) => e[0])).toEqual(["LOST"]);
     expect(cards[0]).toMatch(/passed on \*K7\*.*The line offered 1 other home \(K6711\)/);
+    // The older time on the table goes, and the offer is on the chat for the next "yes".
+    expect(cleared).toHaveBeenCalledWith({ where: { key: `viewing-ask:${PHONE.replace(/\D/g, "")}` } });
+    expect(String(appended.mock.calls[0]?.[1])).toContain('"shownIds":[6711]');
   });
 
   it("with nothing new to show asks what to change", async () => {
     const reply = await recordAfterViewing(visit("VIEWED"), "not", "no", PHONE, "en", now);
     expect(reply).toMatch(/What should change/);
     expect(cards[0]).toMatch(/asked what to change/);
+    expect(cleared).not.toHaveBeenCalled();
   });
 });
 
