@@ -46,6 +46,8 @@ export interface PostRow {
    * Null = loaded, and no such answer exists.
    */
   confirmedAt?: string | null;
+  /** Whether the home's page is live (Listing.isPublished): what lets a broker video through with few photos. */
+  published?: boolean;
   rentedAt?: string | null;
   /**
    * Scam/bait score 0-100 (src/lib/pricing/risk-pure.ts, stored by `pnpm pricing:risk --apply` in WaState
@@ -85,6 +87,14 @@ export interface LedgerEntry {
 export type Ledger = Record<string, LedgerEntry>;
 
 export const MIN_PHOTOS = 4;
+
+/**
+ * Whether a home has enough pictures to go on the page. A broker lead's post IS the broker's video, so its photos are
+ * only what its page shows: one is enough when that page is published (the caption's code has to open). 2027-01-01:
+ * 18 ads under three days old were held for "under 4 photos" while no fresh ad was postable at all.
+ */
+export const enoughPhotos = (r: Pick<PostRow, 'source' | 'photoUrls' | 'published'>): boolean =>
+  r.photoUrls.length >= MIN_PHOTOS || (r.source === 'TIKTOK' && r.published === true && r.photoUrls.length >= 1);
 export const MAX_SLIDES = 6;
 const DAY = 86_400_000;
 /** A posted home rests this long before it can go out again. */
@@ -153,7 +163,7 @@ export function ineligibleReason(r: PostRow, consented: ReadonlySet<string>, now
   if (brokerSaidTaken(r)) return 'a broker said it is taken';
   if (!r.priceMonth || r.priceMonth < 50_000) return 'no monthly price';
   if (r.priceMonth > MAX_MONTHLY_RENT) return 'price looks like a sale';
-  if (r.photoUrls.length < MIN_PHOTOS) return `under ${MIN_PHOTOS} photos`;
+  if (!enoughPhotos(r)) return `under ${MIN_PHOTOS} photos`;
   if (!r.district && !r.area) return 'no area';
   const posted = sourcePostedAt(r);
   if (posted === null) return 'no source post date';

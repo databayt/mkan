@@ -1108,3 +1108,22 @@ describe('the 24 h cap (CADENCE)', () => {
     });
   });
 });
+
+describe('a broker video home with few photos', () => {
+  const now = Date.parse('2027-01-01T10:00:00Z');
+  const video = (photos: number, published: boolean | undefined, over: Partial<PostRow> = {}): PostRow =>
+    row({ source: 'TIKTOK', hostSourceId: 'tiktok:made.up', photoUrls: Array.from({ length: photos }, (_, i) => `https://cdn.example/uploads/tiktok/${(BigInt(Math.floor(now / 1000) - 3600) << BigInt(32)).toString()}/${i}.jpg`), published, ...over });
+  const consented = new Set(['made.up']);
+
+  it('is posted with one photo when its page is live: the post is the video', () => {
+    expect(ineligibleReason(video(1, true), consented, now)).toBeNull();
+  });
+  it('waits when its page is not published, or nothing says it is', () => {
+    expect(ineligibleReason(video(1, false), consented, now)).toBe('under 4 photos');
+    expect(ineligibleReason(video(1, undefined), consented, now)).toBe('under 4 photos');
+  });
+  it('waits with no photo at all, and a photo-built home still needs four', () => {
+    expect(ineligibleReason(video(0, true), consented, now)).toBe('under 4 photos');
+    expect(ineligibleReason(video(3, true, { source: 'MANUAL', hostSourceId: null }), consented, now)).toBe('under 4 photos');
+  });
+});

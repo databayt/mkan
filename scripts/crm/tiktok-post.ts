@@ -26,7 +26,7 @@
  * Slack card. Every real pick writes a TikTokPost row per home: PICKED →
  * CLEAN | REJECTED (render) → POSTED | FAILED (tt:upload) → views (tt:stats).
  *
- * Who is on the page: monthly homes with ≥4 photos and a price, whose source
+ * Who is on the page: monthly homes with ≥4 photos (a broker's own video: ≥1 on a published page) and a price, whose source
  * post is at most 14 days old and not taken (Listing.lostAt) — owners' and
  * field-agent homes (MANUAL), Airbnb hosts who took a monthly price, and a
  * broker's TikTok lead only once that broker said YES (Twenty host
@@ -198,7 +198,7 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
   const rows = await db.listing.findMany({
     where: { rentPeriod: 'MONTHLY', location: { country: 'Rwanda' }, ...where },
     select: {
-      id: true, code: true, source: true, priceMonth: true, bedrooms: true, bathrooms: true, propertyType: true, photoUrls: true, amenities: true,
+      id: true, code: true, source: true, priceMonth: true, bedrooms: true, bathrooms: true, propertyType: true, photoUrls: true, amenities: true, isPublished: true,
       ...(cardV5On() ? { furnished: true } : {}),
       ...(cardV6On() ? { title: true, description: true } : {}),
       postedDate: true, createdAt: true, lostAt: true,
@@ -215,6 +215,7 @@ async function loadRows(where: Record<string, unknown>): Promise<PostRow[]> {
     bathrooms: r.bathrooms,
     propertyType: r.propertyType,
     photoUrls: r.photoUrls,
+    published: r.isPublished,
     kitchen: r.amenities.includes('Kitchen'),
     // Card v5 names a furnished home; the column is read only under v5, so v4's rows (and queue.json) stay as they were.
     ...(cardV5On() ? { furnished: (r as { furnished?: boolean | null }).furnished ?? null } : {}),
