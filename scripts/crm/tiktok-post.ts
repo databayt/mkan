@@ -5,6 +5,7 @@
  *   pnpm tt:pick [--n=fresh|<n>] [--dry]   choose today's homes → .data/tiktok-post/<date>/queue.json (a second pick adds to it)
  *   pnpm tt:render [--slot|--ahead] [--id=5771] [--slideshow]   one 9:16 video per queued home (--slot: this upload slot's share; --ahead: the next slots'; --id: one listing, for a look)
  *   pnpm tt:card                    show each video + its caption in Slack #mkan (tt:upload posts them)
+ *   pnpm tt:reask [--send --max=<brokers>]  ask brokers whether homes held for a fresh yes are still free (Abdout's yes sends; tiktok-reask.ts)
  *   pnpm tt:posted <ref> <url>      the poster's receipt: the home rests 30 days
  *   pnpm tt:stats [--notify]        views / likes of our posts, read back by yt-dlp
  *   pnpm tt:ask [--mark=a,b --as=ASKED|YES|NO --apply]   broker repost consent
@@ -2264,6 +2265,11 @@ async function main(): Promise<void> {
     case 'web':
       await web();
       break;
+    case 'reask': {
+      const [rows, consented] = await Promise.all([loadRows({}), consentedHandles()]);
+      await (await import('./tiktok-reask')).reask(needsReask(rows, consented), { send: flag('send'), max: Number(argv('max', '5')) });
+      break;
+    }
     default:
       console.log(readFileSync(__filename, 'utf8').split('*/')[0]);
   }
@@ -2271,7 +2277,7 @@ async function main(): Promise<void> {
 
 main()
   .then(async () => {
-    if (['pick', 'render', 'run', 'ask', 'consent', 'stats', 'cadence', 'buffer', 'reconcile', 'web'].includes(cmd)) await (await import('../../src/lib/db')).db.$disconnect();
+    if (['pick', 'render', 'run', 'ask', 'consent', 'stats', 'cadence', 'buffer', 'reconcile', 'web', 'reask'].includes(cmd)) await (await import('../../src/lib/db')).db.$disconnect();
   })
   .catch((e) => {
     console.error(`\n❌ ${errorText(e)}\n`);

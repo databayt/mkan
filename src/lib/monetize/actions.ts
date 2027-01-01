@@ -54,6 +54,8 @@ export const ACTIONS = {
     .strict(),
   /** pnpm wa:brokers gated — broker asks on, for WhatsApp tenants who picked a home. */
   "brokers.gated": z.object({}).strict(),
+  /** pnpm tt:reask — ask up to `brokers` brokers whether homes held from the TikTok page are still free. `held` and `homes` are what the card says. */
+  "tiktok.reask": z.object({ brokers: z.number().int().min(1).max(10), homes: z.number().int().min(1).max(30), held: z.number().int().min(1).max(5000) }).strict(),
 } as const;
 
 export type ActionKind = keyof typeof ACTIONS;
@@ -97,6 +99,8 @@ export function actionArgv(kind: ActionKind, p: ActionParams): string[] {
       return ["deal:status", `--deal=${p.deal}`, `--status=${p.status}`, ...flag("share", p.share), ...flag("note", p.note)];
     case "brokers.gated":
       return ["wa:brokers", "gated"];
+    case "tiktok.reask":
+      return ["tt:reask", "--send", `--max=${p.brokers}`];
   }
 }
 
@@ -123,6 +127,8 @@ export function actionEffect(kind: ActionKind, p: ActionParams): string {
       return `Mark deal …${String(p.deal).slice(-6)} ${String(p.status).toUpperCase()}${p.status === "paid" && p.share != null ? ` and record Mkan's share, ${rwf(p.share)}` : ""}${p.note ? ` (${p.note})` : ""}.`;
     case "brokers.gated":
       return "Turn broker asks on for WhatsApp tenants who pick a home.";
+    case "tiktok.reask":
+      return `WhatsApp up to ${p.brokers} brokers (about ${p.homes} of the ${p.held} homes held from TikTok) asking if they are still free, the most asked-for first. No tenant picked these homes; opt-outs, rests, quiet hours and caps still apply. Needs main deployed.`;
   }
 }
 

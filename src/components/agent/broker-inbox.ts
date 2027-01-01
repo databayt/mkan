@@ -26,7 +26,7 @@ import { db } from "@/lib/db";
 import { askLinkFor } from "./home-path";
 import { appendTaskEvent, applyAnswer, brokerAnswers } from "./broker";
 import { createBrokerHome, keepOtherHome, type AskForHome } from "./broker-home";
-import { aboutMeMessage, availableAckMessage, clarifyMessage, hasNoneMessage, noBudgetYetLine, visitFeeMessage, needLines, needReplyMessage, needSummary, offersReplyMenu, otherHomeKeptMessage, priceNotedMessage, priceQuestionMessage, questionReplyMessage, reAskMessage, resendMessage, takenAckMessage, takenOtherAckMessage, tenantStatedBudget, timeAckMessage } from "./broker-message";
+import { aboutMeMessage, availableAckMessage, clarifyMessage, hasNoneMessage, noBudgetYetLine, visitFeeMessage, needLines, needReplyMessage, needSummary, offersReplyMenu, otherHomeKeptMessage, priceNotedMessage, priceQuestionMessage, questionReplyMessage, reAskMessage, reaskYesMessage, resendMessage, takenAckMessage, takenOtherAckMessage, tenantStatedBudget, timeAckMessage } from "./broker-message";
 import { needsClassifier, storedLang, type BrokerRead } from "./broker-read-pure";
 import { readBrokerMessage } from "./broker-read";
 import { detectLang } from "./language";
@@ -127,7 +127,9 @@ async function askedHomes(requestIds: string[]) {
   const task = taskId ? await db.agentTask.findUnique({ where: { id: taskId }, select: { messages: true } }).catch(() => null) : null;
   const stated = tenantStatedBudget(task?.messages, wanted.maxPrice);
   const told = stated ? wanted : { ...wanted, maxPrice: null };
-  return { home, isNews: open.length === 1, many: all.length > 1, need: needSummary(told), wanted: told, messages: task?.messages ?? [] };
+  // An ask with no tenant behind it (tiktok-reask.ts): a yes must not say one is being told.
+  const noTenant = requests.length > 0 && requests.every((q) => !q.taskId && (q.need as { reask?: boolean } | null)?.reask === true);
+  return { noTenant, home, isNews: open.length === 1, many: all.length > 1, need: needSummary(told), wanted: told, messages: task?.messages ?? [] };
 }
 
 /**
@@ -509,7 +511,7 @@ async function answerAvailabilityAsk(read: Read, phone: string, text: string, ha
     // "Budget?" next to the yes gets its answer in the same message; "when do you want to visit?" waits for the tenant.
     const aboutTenant = r.question && !/visit|view|come|see/i.test(text);
     const needText = needLines(read.wanted)[lang] || need.they;
-    const ack = answer === "RENTED" ? takenAckMessage(seed, lang) : availableAckMessage(seed, lang);
+    const ack = answer === "RENTED" ? takenAckMessage(seed, lang) : read.noTenant ? reaskYesMessage(seed, lang) : availableAckMessage(seed, lang);
     return { kind: "availability", listingId: home, answer, applied: isNews, reply: await say("auto-ack", aboutTenant && answer === "AVAILABLE" ? `${ack} ${needText}` : ack) };
   }
 

@@ -28,7 +28,7 @@ import { askedOnLabel, viewingLabel } from "./deal-pure";
 import { ALERT_LABEL, inSendWindow, phoneKey, REST_DAYS, brokerRest, startOfKigaliDay } from "../../../scripts/wa/outbox-pure";
 import { answerStats, dueForNext, isCooling, MAX_BROKERS_PER_HOME, nudgeDue, rankBrokers, SILENT_LOOKBACK_DAYS, type BrokerSignal } from "./broker-rank";
 import { tenantNotice } from "./notice";
-import { availabilityMessage, brokerAnswerMessage, brokerNumber, needLines, needSummary, nudgeMessage, takenNextMessage, tenantStatedBudget, viewingRep, type BrokerHomeLine, type BrokerVoice } from "./broker-message";
+import { availabilityMessage, brokerAnswerMessage, brokerNumber, needLines, needSummary, nudgeMessage, reaskMessage, takenNextMessage, tenantStatedBudget, viewingRep, type BrokerHomeLine, type BrokerVoice } from "./broker-message";
 import { storedLang } from "./broker-read-pure";
 import { detectLang } from "./language";
 import { askLinkFor } from "./home-path";
@@ -189,6 +189,11 @@ export async function askBodyNow(seed: string, requestIds: string[], to?: string
   // Their language: what they last wrote in (stored when they reply), else the language their ad is written in.
   const ad = open.map((q) => `${q.listing.title ?? ""} ${q.listing.description ?? ""}`).join(" ").slice(0, 600);
   const lang = broker?.preferredLanguage ?? (() => { const d = detectLang(ad); return d.neutral ? null : storedLang(d.lang); })();
+  // Asked for the TikTok page, not for a tenant (tiktok-reask.ts): no client, no need, no times.
+  if (open.every((q) => (q.need as { reask?: boolean } | null)?.reask === true)) {
+    const photo = open.map((q) => q.listing.photoUrls?.[0]).find((u): u is string => !!u && /^https?:\/\//.test(u)) ?? null;
+    return { body: reaskMessage(homes, { introduce: intro, name: broker?.contactName, lang }), intro, photoUrl: photo, carried: null };
+  }
   const [slots, previous] = await Promise.all([
     import("./viewing-loop")
       .then(({ offerSlots }) => offerSlots())
@@ -861,6 +866,8 @@ export async function expireRequests(now = new Date()): Promise<number> {
 
   for (const listingId of listingIds) {
     if (pendingNow.has(listingId)) continue; // someone else is still being asked
+    // No search behind any of them (tiktok-reask.ts): nobody to hand on to, and no tenant to tell.
+    if (stale.every((r) => r.listingId !== listingId || !r.taskId)) continue;
     // Only the searches of real tenants still writing to us carry the question on.
     const mine = live.filter((r) => r.listingId === listingId);
     const asked = mine.length ? await askNext(listingId, mine[0]!.listing.title, mine, now, "expired") : false;

@@ -160,6 +160,7 @@
     "tt:cadence": "tsx scripts/crm/tiktok-post.ts cadence",
     "tt:ask": "tsx scripts/crm/tiktok-post.ts ask",
     "tt:consent": "tsx scripts/crm/tiktok-post.ts consent",
+    "tt:reask": "tsx --require ./scripts/agent/no-server-only.js scripts/crm/tiktok-post.ts reask",
     "tt:upload": "tsx scripts/crm/tiktok-upload.ts",
     "tt:inbox": "tsx scripts/crm/tiktok-inbox.ts",
     "tt:login": "tsx scripts/crm/tiktok-login.ts",

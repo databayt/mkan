@@ -271,6 +271,31 @@ export function availabilityMessage(homes: BrokerHomeLine[], seed: string, voice
   return pickAsk(lang, seed, voice.previous ?? []).text(ctx);
 }
 
+/**
+ * "Is it still free?" with no client behind it: the homes Mkan wants to show on its TikTok page (scripts/crm/
+ * tiktok-reask.ts, sent on Abdout's yes). It never says a tenant is waiting.
+ */
+export function reaskMessage(homes: BrokerHomeLine[], voice: Pick<BrokerVoice, "introduce" | "name" | "lang">): string {
+  const lang = langOf(voice.lang);
+  const links = [...new Set(homes.map((h) => h.link))];
+  const many = links.length > 1;
+  const name = greetName(voice.name);
+  const hi = `${lang === "FR" ? "Bonjour" : lang === "RW" ? "Muraho" : "Hi"}${name ? ` ${name}` : ""}`;
+  const list = links.join("\n");
+  if (lang === "FR") return `${hi}, ${voice.introduce ? "je suis de Mkan. " : ""}${many ? "Ces maisons sont-elles toujours libres" : "Cette maison est-elle toujours libre"} ? Si oui, nous la montrerons aux locataires sur notre page TikTok.${voice.introduce ? " Dites stop et je n'écris plus." : ""}\n${list}`;
+  if (lang === "RW") return `${hi}, ${voice.introduce ? "ndi uwa Mkan. " : ""}${many ? "Izi nzu ziracyahari" : "Iyi nzu iracyahari"}? Niba ihari, tuzayereka abakiriya kuri TikTok yacu.${voice.introduce ? " Mwambwire stop ntimwongere kubandikira." : ""}\n${list}`;
+  return `${hi}, ${voice.introduce ? "I'm from Mkan. " : ""}${many ? "Are these homes still free" : "Is this home still free"}? If yes, we'll show ${many ? "them" : "it"} to tenants on our TikTok page.${voice.introduce ? " Say stop and I won't write again." : ""}\n${list}`;
+}
+
+/** The thanks for a yes to reaskMessage: no tenant is being told anything. */
+export function reaskYesMessage(seed: string, lang?: string | null): string {
+  return say(lang, seed, {
+    EN: ["Great, thank you. We'll show it to tenants.", "Thanks! We'll show it to tenants."],
+    FR: ["Parfait, merci. Nous allons la montrer aux locataires."],
+    RW: ["Murakoze cyane. Tuzayereka abakiriya."],
+  });
+}
+
 /** "Is it free? Could we view it A or B?" — the second half of the ask, in the broker's language; empty without slots. */
 export function viewingSlotLine(lang: Lang, many: boolean, slots: BrokerVoice["slots"]): string {
   const list = (slots ?? []).slice(0, 2);
