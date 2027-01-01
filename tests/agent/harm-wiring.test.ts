@@ -102,7 +102,7 @@ describe("a home taken after a viewing was booked", () => {
     await applyAnswer(7409, "RENTED", "+250720000011", "typed");
     expect(visit).toHaveBeenCalledWith({ where: { id: 39 }, data: { outcome: "Cancelled" } });
     expect(deal).toHaveBeenCalledWith(expect.objectContaining({ where: { visitId: 39, status: "VIEWING_BOOKED" } }));
-    expect(queued).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: "QUEUED", label: { startsWith: "tenant-reminder-", endsWith: ":v39" } }) }));
+    expect(queued).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ status: "QUEUED", OR: ["tenant-reminder-", "auto-viewing-remind-"].map((p) => ({ label: { startsWith: p, endsWith: ":v39" } })) }) }));
     expect(tasks.mock.calls[0]![0].where.OR).toContainEqual({ id: { in: ["t-old"] } });
   });
 });

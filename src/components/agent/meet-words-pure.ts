@@ -62,6 +62,18 @@ export function askPlaceMessage(v: { lang?: string | null; title: string; when: 
   return v.now ? `The tenant is on the way to ${v.title} and can't find the house. Could you call them, or send your live location here on WhatsApp?` : `For the viewing of ${v.title} (${v.when}): could you send the house's location here on WhatsApp, and a known place near it? Thank you!`;
 }
 
+/** The broker's reminder 24 h and 2 h before, one message: the time, who comes, and the place (asked for when unknown). */
+export function viewingReminderBrokerMessage(v: { lang?: string | null; title: string; when: string; place: string | null; tenant?: string | null }): string {
+  const l = (v.lang ?? "").toUpperCase();
+  if (l === "FR") {
+    return `Rappel : visite de ${v.title}, ${v.when}.${v.tenant ? ` Le locataire : ${v.tenant}.` : ""} ${v.place ? `Rendez-vous : ${v.place}.` : "Envoyez ici la position de la maison sur WhatsApp, et un lieu connu à côté, s'il vous plaît."} Si l'heure ne convient plus ou si le logement est pris, dites-le ici. Merci !`;
+  }
+  if (l === "RW") {
+    return `Turabibutsa: gusura ${v.title} ni ${v.when}.${v.tenant ? ` Umukiriya: ${v.tenant}.` : ""} ${v.place ? `Muzahurira: ${v.place}.` : "Mwatwoherereza hano location y'inzu kuri WhatsApp, n'ikintu kizwi kiri hafi yayo."} Niba igihe kitagikunze cyangwa inzu yarafashwe, mutubwire hano. Murakoze!`;
+  }
+  return `Reminder: viewing of ${v.title}, ${v.when}.${v.tenant ? ` The tenant: ${v.tenant}.` : ""} ${v.place ? `Meeting at: ${v.place}.` : "Please send the house's location here on WhatsApp, and a known place near it."} If the time no longer works or the home is taken, tell us here. Thank you!`;
+}
+
 /** The answer to "I can't find the house": the place when it is known, and the broker's number. Never a distance or a time. */
 export function lostReply(lang: Lang, v: { place: string | null; broker: string | null }): string {
   const who = v.broker;

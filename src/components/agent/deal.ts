@@ -26,7 +26,7 @@ import { tenantNotice, sentLinesFor } from "./notice";
 import { langFor } from "./prefer-lang";
 import { freeBookingConfirmed, tookItAsk, tookItThanks, withFreeViewing } from "./phrasebook-pure";
 import { homeSpot, isExact } from "./home-spot";
-import { askPlaceMessage, lostReply, noPlaceYetReminder, saysLost, visitFeeLine, waitForPlaceLine } from "./meet-words-pure";
+import { askPlaceMessage, lostReply, noPlaceYetReminder, saysLost, viewingReminderBrokerMessage, visitFeeLine, waitForPlaceLine } from "./meet-words-pure";
 import { freeThreshold, viewingFallbackCard, viewingMode } from "./viewing-loop-pure";
 import { newHomesFor } from "./follow-homes";
 import { dealEvent } from "./deal-event";
@@ -74,7 +74,7 @@ import { postSlackCard, sendMessages } from "./whatsapp";
 import { scrubTitle } from "@/lib/redact";
 import { chatLink } from "./demand";
 import { readState, writeState } from "./wa-state";
-import { ALERT_LABEL, afterViewingAt, inSendWindow, phoneKey, reminderLabel } from "../../../scripts/wa/outbox-pure";
+import { ALERT_LABEL, BROKER_REMINDER_PREFIX, afterViewingAt, brokerReminderLabel, inSendWindow, phoneKey, reminderLabel } from "../../../scripts/wa/outbox-pure";
 
 /** The number said STOP on WhatsApp (wa-tenant.ts keeps the list). */
 async function saidStop(phone: string): Promise<boolean> {
@@ -435,7 +435,7 @@ export async function bookViewing(input: {
     visit = await db.listingVisit.update({ where: { id: open.visitId }, data: { ...visitData, outcome: "Scheduled", reminders: [] }, select: { id: true } });
     // ...and a reminder still queued for the old time must not go out.
     await db.outboundMessage.updateMany({
-      where: { status: "QUEUED", label: { startsWith: "tenant-reminder-", endsWith: `:v${open.visitId}` } },
+      where: { status: "QUEUED", OR: ["tenant-reminder-", BROKER_REMINDER_PREFIX].map((p) => ({ label: { startsWith: p, endsWith: `:v${open.visitId}` } })) },
       data: { status: "SKIPPED", error: "viewing re-booked" },
     });
     deal = await db.deal.update({ where: { id: open.id }, data: { ...dealData, status: "VIEWING_BOOKED" }, select: { id: true } });
@@ -503,7 +503,7 @@ export async function bookViewing(input: {
 }
 
 /**
- * Hourly: the tenant is reminded 24 h and 2 h before (the person from Mkan hears in #mkan), and asked
+ * Hourly: the tenant and the broker are reminded 24 h and 2 h before (the person from Mkan hears in #mkan); the tenant is asked
  * how it went 3 h after — or at 08:00 the next morning when that falls in quiet hours (outbox-pure
  * afterViewingAt). A queued reminder is marked `<mark>:queued`; the outbox marks `<mark>` when it
  * actually goes out and `<mark>:dropped` when it cannot (2026-11-07: a late viewing's "how did it go?"
@@ -529,8 +529,8 @@ export async function viewingReminders(now = new Date()): Promise<number> {
     if (!mark || v.reminders.some((r) => r === mark || r.startsWith(`${mark}:`))) continue;
     // The tenant was already told it is taken (K7409, 2026-12-14: reminded 25 minutes later, then asked how it went).
     if (takenBeforeViewing(v.listing.lostAt, v.createdAt, v.scheduledFor)) continue;
-    // "Your viewing is in 2 h" queued in quiet hours could only arrive late: a pass in the window sends it.
-    if (mark === "2h" && !inSendWindow(now)) continue;
+    // A 24 h or 2 h reminder queued in quiet hours is over its 3 h by 08:00: no mark, and a pass in the window sends it.
+    if (mark !== "after" && !inSendWindow(now)) continue;
     const task = v.taskId ? await db.agentTask.findUnique({ where: { id: v.taskId }, select: { locale: true } }) : null;
     const lang = v.contactPhone ? await langFor({ address: v.contactPhone, task: { locale: task?.locale ?? "en" } }) : langOf(task?.locale ?? "en");
     const title = v.listing.title?.trim() || `#${v.id}`;
@@ -544,14 +544,18 @@ export async function viewingReminders(now = new Date()): Promise<number> {
       const body = mark === "2h" ? repReminderMessage({ listingId: v.listingId, title, at: v.scheduledFor, meetingPoint: v.meetingPoint, tenantPhone: v.contactPhone }) : repAfterMessage(ref);
       await sendMessages([{ kind: "TENANT_ALERT", to: `+${repNumber}`, body, label: `rep-${mark === "2h" ? "reminder-2h" : "after"}:v${v.id}` }], `Viewing ${mark} → ${rep}`).catch(() => {});
     }
+    // The broker too, unless the booking's own message (time, tenant, "where is it?") is still fresh.
+    if (mark !== "after" && now.getTime() - v.createdAt.getTime() > 3 * 3_600_000) {
+      await remindBroker(mark, { id: v.id, listingId: v.listingId, at: v.scheduledFor, title, brokerId: v.brokerId, meetingPoint: v.meetingPoint, tenant: v.contactPhone, rep }).catch((err) => {
+        console.warn(`[deal] broker reminder v${v.id}: ${(err as Error).message}`);
+      });
+    }
     if (v.contactPhone) {
       if (await saidStop(v.contactPhone)) note = `${mark}:stopped`;
       else {
         const day = kigaliDayWord(v.scheduledFor, now);
         // No exact place yet: the broker is asked for it (once a viewing) and the tenant is told not to leave before it comes.
         const placeless = mark !== "after" && viewingMode() === "free" && !isExact(await homeSpot(v.listingId, v.meetingPoint, lang));
-        // The booking's own message asked already: no second ask while that one is fresh.
-        if (placeless && now.getTime() - v.createdAt.getTime() > 3 * 3_600_000) await askForPlace({ id: v.id, listingId: v.listingId, title, when: viewingLabel(v.scheduledFor, "en"), brokerId: v.brokerId }, `auto-ask-place:remind:v${v.id}`).catch(() => {});
         // The reminder is written for this chat (voice.ts, phrasebook fallback): the time in the person's language, never the same line twice.
         const line =
           mark === "after"
@@ -575,6 +579,26 @@ export async function viewingReminders(now = new Date()): Promise<number> {
     return 0;
   });
   return sent;
+}
+
+/** The broker is reminded of a booked viewing, and asked where the house is while we do not know. Once per mark and time. */
+async function remindBroker(mark: "24h" | "2h", v: { id: number; listingId: number; at: Date; title: string; brokerId: string | null; meetingPoint: string | null; tenant: string | null; rep: string }): Promise<void> {
+  const phone = await viewingBrokerPhone(v.id, v.listingId, v.brokerId);
+  if (!phone) return;
+  const label = brokerReminderLabel(mark, v.id, v.at);
+  if ((await db.outboundMessage.count({ where: { label } })) > 0) return;
+  const broker = v.brokerId ? await db.broker.findUnique({ where: { id: v.brokerId }, select: { preferredLanguage: true, optOut: true } }) : null;
+  if (broker?.optOut) return;
+  const spot = await homeSpot(v.listingId, v.meetingPoint, "en");
+  // The broker has the tenant's number only where they meet them alone (free mode).
+  const body = viewingReminderBrokerMessage({
+    lang: broker?.preferredLanguage,
+    title: `${v.title} (K${v.listingId})`,
+    when: viewingLabel(v.at, "en"),
+    place: isExact(spot) ? spot!.text : null,
+    tenant: viewingMode() === "free" ? v.tenant : null,
+  });
+  await sendMessages([{ kind: "BROKER_REQUEST", to: phone, body, label, brokerId: v.brokerId, listingId: v.listingId }], `Viewing ${mark} → broker (K${v.listingId})`);
 }
 
 /** The broker of a viewing is asked where the house is; `now`: the tenant is on the way and lost. One message per label. */

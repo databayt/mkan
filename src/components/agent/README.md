@@ -348,6 +348,8 @@ steps: PICKED · BROKER_ASKED (availability.ts) · BROKER_YES / LOST taken (brok
        point, tenant, broker, terms to confirm, Mkan's 10% share, a Google Calendar link, three questions to ask
        the tenant and the close words; an empty day still gets a line; Sunday 20:00 adds the week's numbers.
        2 h before: a reminder; 3 h after: "How did K5811 go?" (deal.ts viewingReminders).
+       Tenant and broker are each reminded 24 h and 2 h before (deal.ts); the broker's asks for the exact place while it is
+       missing. Both stay under the send cap's exemption while fresh, and neither is queued in quiet hours.
 his words (rep-word*.ts, from MKAN_REP_WHATSAPP, en + ar): signed / paid / viewed / lost K… · deals ·
        take K… / back K… (pause / resume the bot on that tenant's chat, the 12 h human hold) · note K… ·
        cost K… 3000 (Deal.tripCost) · off 2026-11-20 | tomorrow · numbers (loop-numbers*.ts: each figure with

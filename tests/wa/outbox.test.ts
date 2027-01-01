@@ -14,6 +14,7 @@ import {
   kigaliDay,
   messageText,
   reminderLabel,
+  brokerReminderLabel,
   planOutbox,
   randomGapMs,
   recipientKey,
@@ -506,5 +507,27 @@ describe('a booked viewing is told even when the day cap is full', () => {
   it('does not push out a confirmation that is already hours late', () => {
     const late = tenant(ALERT_LABEL.viewingConfirmed, '2026-10-21T08:00:00');
     expect(base([late], { sentToday: 40, now: kigali('2026-10-21T11:30:00') }).send).toEqual([]);
+  });
+});
+
+describe("a booked viewing's broker reminder and place question", () => {
+  const broker = (label: string, createdAt = '2026-10-21T09:30:00', over: Partial<OutboxRow> = {}) => row({ kind: 'BROKER_REQUEST', label, createdAt: kigali(createdAt), ...over });
+  const remind = () => brokerReminderLabel('2h', 7, kigali('2026-10-21T12:00:00'));
+
+  it('goes past a full cap and two unanswered messages, ahead of older asks', () => {
+    const owed = [broker(remind()), broker('auto-ask-place:remind:v7')];
+    const unansweredToday = new Map(owed.map((r) => [r.to.replace('+', ''), 2]));
+    expect(base(owed, { sentToday: 43, unansweredToday }).send).toEqual(owed);
+    const older = broker('auto-connected:7571', '2026-10-21T08:00:00');
+    expect(base([older, owed[0]!]).send).toEqual([owed[0], older]);
+  });
+
+  it('is dropped three hours on, never "in 2 h" after the viewing', () => {
+    const late = broker(remind(), '2026-10-21T08:00:00');
+    expect(base([late], { now: kigali('2026-10-21T11:30:00') }).skip).toEqual([{ row: late, reason: 'stale' }]);
+  });
+
+  it('is skipped like every broker row while broker sends are off', () => {
+    expect(base([broker(remind())], { brokerSendsOff: true }).skip.map((s) => s.reason)).toEqual(['sends-off']);
   });
 });

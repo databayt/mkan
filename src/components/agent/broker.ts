@@ -632,7 +632,7 @@ export async function applyAnswer(listingId: number, answer: Answer, brokerPhone
     for (const v of ahead) {
       await db.listingVisit.update({ where: { id: v.id }, data: { outcome: "Cancelled" } }).catch(() => {});
       await db.deal.updateMany({ where: { visitId: v.id, status: "VIEWING_BOOKED" }, data: { status: "LOST", notes: "the broker said the home was taken after the viewing was booked" } }).catch(() => {});
-      await db.outboundMessage.updateMany({ where: { status: "QUEUED", label: { startsWith: "tenant-reminder-", endsWith: `:v${v.id}` } }, data: { status: "SKIPPED", error: "the home was taken" } }).catch(() => {});
+      await db.outboundMessage.updateMany({ where: { status: "QUEUED", OR: ["tenant-reminder-", "auto-viewing-remind-"].map((p) => ({ label: { startsWith: p, endsWith: `:v${v.id}` } })) }, data: { status: "SKIPPED", error: "the home was taken" } }).catch(() => {});
     }
     const { withdrawPickDecision } = await import("./pick-time");
     await Promise.all(found.map((t) => withdrawPickDecision(t.id, listingId, "the broker said the home is taken").catch(() => false)));

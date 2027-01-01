@@ -133,7 +133,12 @@ export const isKigaliSunday = (d: Date): boolean => new Date(d.getTime() + KIGAL
 export const isOurIdea = (row: Pick<OutboxRow, 'kind' | 'label'>): boolean =>
   row.kind !== 'TENANT_ALERT' && (row.kind === 'BROKER_ASK' || /^(?:auto-nudge|auto-viewing-chase|auto-intro-fu|auto-signing|auto-connect-check|brief:|digest)/.test(row.label ?? ''));
 /** A booking, a place, a number they asked for: the broker needs it today whatever else they were sent. */
-const isNeeded = (label: string | null | undefined) => /^auto-(?:connected|viewing-(?:booked|cancel|moved|taken|tenant)|answer|terms|intro$)/.test(label ?? '');
+const isNeeded = (label: string | null | undefined) => /^auto-(?:connected|viewing-(?:booked|cancel|moved|taken|tenant)|answer|terms|intro$)/.test(label ?? '') || isViewingPlaceLine(label);
+/** The broker's reminder of a booked viewing, and the question where the house is: a tenant sets off on the answer. */
+export const BROKER_REMINDER_PREFIX = 'auto-viewing-remind-';
+const isViewingPlaceLine = (label: string | null | undefined) => !!label && (label.startsWith(BROKER_REMINDER_PREFIX) || label.startsWith('auto-ask-place:'));
+/** One per viewing time: a re-booked viewing is reminded again. Ends with the visit, like the tenant's. */
+export const brokerReminderLabel = (mark: '24h' | '2h', visitId: number, at: Date) => `${BROKER_REMINDER_PREFIX}${mark}:${Math.round(at.getTime() / 60_000)}:v${visitId}`;
 /** A tenant asked to talk to this broker (connect.ts): like a pick, the rest does not hold it. */
 export const isConnectAsk = (label: string | null | undefined) => /^(?:auto-)?connect-ask:/.test(label ?? '');
 /** A tenant is waiting for this answer: held to the next morning, it still goes. Dropped, they would hear "we couldn't reach them" about a broker nobody asked. */
@@ -158,14 +163,17 @@ export const isReminder = (label: string | null | undefined) => !!label && label
 export const isTimedReminder = (label: string | null | undefined) => !!label && /^tenant-reminder-(?:24h|2h)(?::|$)/.test(label);
 
 /**
- * What a booked viewing still owes: the tenant's confirmation and reminders, and the broker's "it is booked". The daily cap
+ * What a booked viewing still owes: the tenant's confirmation and reminders, and the broker's "it is booked", their
+ * reminder and the question where the house is. The daily cap
  * never holds these while they are fresh: on 2026-12-30 both booked viewings' confirmations waited behind a full cap
  * (40 of 40) until the viewing time had passed. They count toward the cap, and there are only a few per booked viewing.
  * A row already REMINDER_STALE_HOURS late is not exempt, so "Viewing booked" never arrives after the viewing because of this.
  */
 export function isOwedViewing(row: Pick<OutboxRow, 'kind' | 'label' | 'createdAt'>, now: Date): boolean {
   const owed =
-    row.kind === 'TENANT_ALERT' ? row.label === ALERT_LABEL.viewingConfirmed || isReminder(row.label) : !!row.label?.startsWith('auto-viewing-booked:');
+    row.kind === 'TENANT_ALERT'
+      ? row.label === ALERT_LABEL.viewingConfirmed || isReminder(row.label)
+      : !!row.label?.startsWith('auto-viewing-booked:') || isViewingPlaceLine(row.label);
   return owed && now.getTime() - firstSendableAt(row, row.createdAt).getTime() < REMINDER_STALE_HOURS * 3_600_000;
 }
 
@@ -328,7 +336,8 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
     }
     // What waited out a Sunday is not late for it.
     const waited = now.getTime() - row.createdAt.getTime() - (isOurIdea(row) ? sundayMsBetween(row.createdAt, now) : 0);
-    if (!isAlert && waited > (isTenantWaiting(row.label) ? WAITING_STALE_HOURS : STALE_HOURS) * 3_600_000) {
+    const staleHours = row.label?.startsWith(BROKER_REMINDER_PREFIX) ? REMINDER_STALE_HOURS : isTenantWaiting(row.label) ? WAITING_STALE_HOURS : STALE_HOURS;
+    if (!isAlert && waited > staleHours * 3_600_000) {
       plan.skip.push({ row, reason: 'stale' });
       continue;
     }
@@ -375,6 +384,8 @@ export function planOutbox<R extends OutboxRow>(input: PlanInput<R>): Plan<R> {
     if (!isAlert && !reply) takenToday.add(key);
     if (!isAlert) unansweredToday.set(phoneKey(row.to), unanswered + 1);
   }
+  // A pass sends one broker message: a booked viewing's goes before the older asks.
+  plan.send.sort((a, b) => Number(isOwedViewing(b, now)) - Number(isOwedViewing(a, now)));
   return plan;
 }
 
