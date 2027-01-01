@@ -50,4 +50,10 @@ describe("a Saturday typed by hand", () => {
   it("does not take a Saturday that was turned down", () => {
     expect(readViewingTime("مش السبت، 10 صباحا", new Date(MON))).toEqual({ at: new Date("2027-01-05T08:00:00Z") });
   });
+  it.each(["siwezi Jumamosi saa nne", "Jumamosi siwezi, saa nne", "si Jumamosi, saa nne", "sinzaboneka ku wa gatandatu saa yine", "ما بقدر السبت 10 صباحا", "لا أستطيع السبت 10 صباحا", "السبت ما بقدر، 10 صباحا"])("no booking from %s", (said) => {
+    expect(readViewingTime(said, new Date(MON))).toBeNull();
+  });
+  it("takes the other day named beside a refused one", () => {
+    expect(readViewingTime("siwezi Jumamosi, Jumatatu saa nne", new Date("2027-01-05T08:00:00Z"))).toEqual({ at: new Date("2027-01-11T08:00:00Z") });
+  });
 });

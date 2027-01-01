@@ -274,6 +274,11 @@ const SAA: Record<string, number> = { imwe: 1, moja: 1, kabiri: 2, mbili: 2, gat
 
 export type ViewingTime = { at: Date } | { day: Date; needTime: true };
 
+// The same for the Swahili, Kinyarwanda and Arabic day names, which the two lists above don't hold and `\b` can't bound.
+const OTHER_DAY = "(?:jumamosi|jumapili|jumatatu|jumanne|jumatano|alhamisi|ijumaa|ku ?wa (?:mbere|kabiri|gatatu|kane|gatanu|gatandatu)|ku cyumweru|الأحد|الاحد|الاثنين|الإثنين|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة|السبت)";
+const OTHER_REFUSED = "(?:siwezi|sitaweza|sinzaboneka|sinshobora|(?<![a-z])si(?= jumamosi| jumapili| jumatatu| jumanne| jumatano| alhamisi| ijumaa)|(?:ما|لا|لن) ?(?:ب|ح)?(?:أقدر|اقدر|قدر|أستطيع|استطيع|يمكن(?:ني)?)|مشغول)";
+const OTHER_REFUSED_DAY = new RegExp(`${OTHER_REFUSED}[^,.;!?،\\n]{0,25}?${OTHER_DAY}|${OTHER_DAY}[^,.;!?،\\n\\d]{0,14}${OTHER_REFUSED}`, "gi");
+
 /**
  * A viewing time in a tenant's words — "tomorrow 10am", "Tuesday at 3",
  * "today after 4pm", "ejo saa yine", "غداً 10 صباحاً" — as a Kigali time
@@ -287,9 +292,9 @@ const REFUSED_DAY = new RegExp(`(?<!why )\\b${REFUSED}\\b[^,.;!?\\n]{0,25}?\\b${
 
 export function readViewingTime(said: string, now: Date): ViewingTime | null {
   const plain = said.replace(/[’`´]/g, "'");
-  const text = plain.replace(REFUSED_DAY, " ; ");
+  const text = plain.replace(REFUSED_DAY, " ; ").replace(OTHER_REFUSED_DAY, " ; ");
   // Only the refused day was named: the hour beside it belongs to nothing.
-  if (text !== plain && !new RegExp(`\\b${DAY_WORD}\\b`, "i").test(text) && !MONTH_RE.test(text)) return null;
+  if (text !== plain && !new RegExp(`\\b${DAY_WORD}\\b`, "i").test(text) && !WEEKDAYS.some(([re]) => re.test(text)) && !MONTH_RE.test(text)) return null;
   // "Tuesday 9:00 would work but preferably tonight", "today at 5pm or tomorrow at 9": each half is read alone and the
   // first that names its own day and hour wins — a word of one half never moves the hour of the other (2026-12-07).
   const parts = text.split(/\b(?:or|but|otherwise|preferably|cyangwa|ou bien|ou|lakini)\b|[;\n]|\sأو\s/i).filter((s) => s.trim());
