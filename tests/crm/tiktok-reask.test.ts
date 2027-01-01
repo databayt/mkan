@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { demandFor, groupAsks, HOMES_PER_ASK, rankHeld, wantOf, type HeldHome, type Want } from '../../scripts/crm/tiktok-reask-pure';
-import { reaskMessage } from '@/components/agent/broker-message';
+import { reaskAboutMessage, reaskMessage } from '@/components/agent/broker-message';
 import { actionArgv, actionEffect, parseAction } from '@/lib/monetize/actions';
 
 const home = (id: number, over: Partial<HeldHome> = {}): HeldHome => ({ id, bedrooms: 2, priceMonth: 400_000, area: 'Kabeza, Kigali', district: 'Kicukiro', postedAt: id, ...over });
@@ -30,10 +30,10 @@ describe('the order of the re-ask', () => {
 
 describe('the batch', () => {
   const ask = (id: number, user: string, phone: string) => ({ home: home(id), brokerUserId: user, phone });
-  it('sends one message a broker, capped in brokers and in homes', () => {
+  it('sends one message a broker about one home, so a plain yes says which', () => {
     const groups = groupAsks([ask(1, 'a', '+250700000001'), ask(2, 'b', '+250700000002'), ask(3, 'a', '+250700000001'), ask(4, 'c', '+250700000003'), ask(5, 'a', '250700000001'), ask(6, 'a', '+250700000001')], 2);
-    expect(groups.map((g) => g.homes.map((h) => h.id))).toEqual([[1, 3, 5], [2]]);
-    expect(groups[0]!.homes).toHaveLength(HOMES_PER_ASK);
+    expect(groups.map((g) => g.homes.map((h) => h.id))).toEqual([[1], [2]]);
+    expect(HOMES_PER_ASK).toBe(1);
   });
 });
 
@@ -51,5 +51,10 @@ describe('what the broker and Abdout read', () => {
     expect(actionArgv(a.kind, a.params)).toEqual(['tt:reask', '--send', '--max=5']);
     expect(actionEffect(a.kind, a.params)).toMatch(/62 homes held/);
     expect(parseAction('tiktok.reask', { brokers: 50, homes: 9, held: 62 }).ok).toBe(false);
+  });
+});
+describe('a question back on a re-ask', () => {
+  it('says no one has picked the home, in every language', () => {
+    for (const lang of ['EN', 'FR', 'RW']) expect(reaskAboutMessage('seed', lang)).not.toMatch(/client|tenant|locataire|umukiriya/i);
   });
 });

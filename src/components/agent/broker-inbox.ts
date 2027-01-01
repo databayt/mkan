@@ -26,7 +26,7 @@ import { db } from "@/lib/db";
 import { askLinkFor } from "./home-path";
 import { appendTaskEvent, applyAnswer, brokerAnswers } from "./broker";
 import { createBrokerHome, keepOtherHome, type AskForHome } from "./broker-home";
-import { aboutMeMessage, availableAckMessage, clarifyMessage, hasNoneMessage, noBudgetYetLine, visitFeeMessage, needLines, needReplyMessage, needSummary, offersReplyMenu, otherHomeKeptMessage, priceNotedMessage, priceQuestionMessage, questionReplyMessage, reAskMessage, reaskYesMessage, resendMessage, takenAckMessage, takenOtherAckMessage, tenantStatedBudget, timeAckMessage } from "./broker-message";
+import { aboutMeMessage, availableAckMessage, clarifyMessage, hasNoneMessage, noBudgetYetLine, visitFeeMessage, needLines, needReplyMessage, needSummary, offersReplyMenu, otherHomeKeptMessage, priceNotedMessage, priceQuestionMessage, questionReplyMessage, reAskMessage, reaskAboutMessage, reaskYesMessage, resendMessage, takenAckMessage, takenOtherAckMessage, tenantStatedBudget, timeAckMessage } from "./broker-message";
 import { needsClassifier, storedLang, type BrokerRead } from "./broker-read-pure";
 import { readBrokerMessage } from "./broker-read";
 import { detectLang } from "./language";
@@ -494,7 +494,7 @@ async function answerAvailabilityAsk(read: Read, phone: string, text: string, ha
     const intro = answer === "AVAILABLE" && isNews ? await introReplyFor(phone, home).catch(() => null) : null;
     // A yes that carries a time ("yes, Thursday 10am works" to an ask that proposed two): kept on the chats that
     // asked and handed to the viewing loop, so the viewing is offered at that time instead of a blank "when can you come?".
-    if (answer === "AVAILABLE") {
+    if (answer === "AVAILABLE" && !read.noTenant) {
       let when = time;
       if (!when && isNews) {
         const rule = readViewingTime(text, new Date());
@@ -512,11 +512,15 @@ async function answerAvailabilityAsk(read: Read, phone: string, text: string, ha
     const aboutTenant = r.question && !/visit|view|come|see/i.test(text);
     const needText = needLines(read.wanted)[lang] || need.they;
     const ack = answer === "RENTED" ? takenAckMessage(seed, lang) : read.noTenant ? reaskYesMessage(seed, lang) : availableAckMessage(seed, lang);
-    return { kind: "availability", listingId: home, answer, applied: isNews, reply: await say("auto-ack", aboutTenant && answer === "AVAILABLE" ? `${ack} ${needText}` : ack) };
+    return { kind: "availability", listingId: home, answer, applied: isNews, reply: await say("auto-ack", aboutTenant && answer === "AVAILABLE" && !read.noTenant ? `${ack} ${needText}` : ack) };
   }
 
   // The classifier read a question or a price with no answer in it, or the rules found a question.
   const asked = smart?.answer === "question" || (!smart && r.question);
+  if (asked && read.noTenant) {
+    const reply = await say("auto-about", reaskAboutMessage(seed, lang));
+    return reply ? { kind: "reply", ...reply, why: "about-me", read: fyi } : { kind: "none" };
+  }
   if (asked) {
     const stated = tenantStatedBudget(read.messages, read.wanted.maxPrice);
     const told = stated ? read.wanted : { ...read.wanted, maxPrice: null };

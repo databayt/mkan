@@ -1,7 +1,7 @@
 /**
  * Which held homes to ask their brokers about first (pure). A home held for want of a fresh broker yes is
- * ordered by how many real tenants asked for something like it, then by how new its ad is, and grouped so a
- * broker gets one message.
+ * ordered by how many real tenants asked for something like it, then by how new its ad is; a broker gets
+ * one message.
  */
 
 /** What one real tenant asked for, reduced to what a held home can be checked against. */
@@ -61,8 +61,8 @@ export function rankHeld<T extends HeldHome>(homes: readonly T[], wants: readonl
     .map((x) => x.h);
 }
 
-/** The most homes one message asks about. */
-export const HOMES_PER_ASK = 3;
+/** One home a message: a bare "yes" to several homes says nothing about which (broker-inbox.ts askedHomes), so none would be confirmed. */
+export const HOMES_PER_ASK = 1;
 
 export interface Askable<T> {
   home: T;
@@ -70,7 +70,7 @@ export interface Askable<T> {
   phone: string;
 }
 
-/** At most `maxBrokers` messages, brokers in the order of their best home, each with up to HOMES_PER_ASK homes. One person under two accounts gets one. */
+/** At most `maxBrokers` messages, brokers in the order of their best home, each about its best home (HOMES_PER_ASK). One person under two accounts gets one. */
 export function groupAsks<T>(askable: readonly Askable<T>[], maxBrokers: number): { brokerUserId: string; phone: string; homes: T[] }[] {
   const out = new Map<string, { brokerUserId: string; phone: string; homes: T[] }>();
   for (const a of askable) {

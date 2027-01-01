@@ -131,7 +131,7 @@ export async function readyNew(now = Date.now()): Promise<Pick<NonNullable<Snaps
   const rows = await db.listing.findMany({
     where: { location: { country: 'Rwanda' }, createdAt: { gte: new Date(now - 7 * 86_400_000) } },
     select: {
-      id: true, code: true, source: true, priceMonth: true, bedrooms: true, bathrooms: true, propertyType: true, photoUrls: true,
+      id: true, code: true, source: true, priceMonth: true, bedrooms: true, bathrooms: true, propertyType: true, photoUrls: true, isPublished: true,
       postedDate: true, createdAt: true, lostAt: true, rentPeriod: true,
       location: { select: { address: true, state: true } },
       host: { select: { sourceHostId: true } },
@@ -147,7 +147,7 @@ export async function readyNew(now = Date.now()): Promise<Pick<NonNullable<Snaps
   for (const r of rows) {
     const p: PostRow = {
       id: r.id, code: r.code, source: r.source, priceMonth: r.priceMonth, bedrooms: r.bedrooms, bathrooms: r.bathrooms,
-      propertyType: r.propertyType, photoUrls: r.photoUrls, area: r.location?.address ?? null, district: r.location?.state || null,
+      propertyType: r.propertyType, photoUrls: r.photoUrls, published: r.isPublished, area: r.location?.address ?? null, district: r.location?.state || null,
       hostSourceId: r.host?.sourceHostId ?? null, postedAt: (r.postedDate ?? r.createdAt).toISOString(), lostAt: r.lostAt?.toISOString() ?? null,
     };
     // Judged as of a day after it was saved — "ready within a day", not "ready by now".

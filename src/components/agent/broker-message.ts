@@ -287,6 +287,15 @@ export function reaskMessage(homes: BrokerHomeLine[], voice: Pick<BrokerVoice, "
   return `${hi}, ${voice.introduce ? "I'm from Mkan. " : ""}${many ? "Are these homes still free" : "Is this home still free"}? If yes, we'll show ${many ? "them" : "it"} to tenants on our TikTok page.${voice.introduce ? " Say stop and I won't write again." : ""}\n${list}`;
 }
 
+/** A question back on a reaskMessage: there is no tenant to describe. */
+export function reaskAboutMessage(seed: string, lang?: string | null): string {
+  return say(lang, seed, {
+    EN: ["No one has picked it yet: we want to show it on our TikTok page. Is it still free?"],
+    FR: ["Personne ne l'a encore choisie : nous voulons la montrer sur notre page TikTok. Est-elle toujours libre ?"],
+    RW: ["Nta muntu urayihitamo: turashaka kuyereka abantu kuri TikTok yacu. Iracyahari?"],
+  });
+}
+
 /** The thanks for a yes to reaskMessage: no tenant is being told anything. */
 export function reaskYesMessage(seed: string, lang?: string | null): string {
   return say(lang, seed, {
