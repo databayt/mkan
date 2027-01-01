@@ -85,6 +85,15 @@ describe("the broker's reminder", () => {
   });
 });
 
+describe("the tenant's reminder", () => {
+  it("names the place 24 h and 2 h before, once it is known", async () => {
+    spot = { kind: "place", text: "Simba Gisozi" };
+    await viewingReminders(hoursBefore(24));
+    await viewingReminders(hoursBefore(2));
+    expect(sent.filter((m) => m.to === "+250720000019").map((m) => m.body)).toEqual(["reminderDay\nMeeting place: Simba Gisozi", "reminder2h\nMeeting place: Simba Gisozi"]);
+  });
+});
+
 describe("quiet hours", () => {
   it("queues no 24 h reminder at night and marks nothing, so the morning pass sends it", async () => {
     await viewingReminders(new Date("2027-01-01T20:00:00Z")); // 22:00 in Kigali, 12 h before

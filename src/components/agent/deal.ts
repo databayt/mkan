@@ -26,7 +26,7 @@ import { tenantNotice, sentLinesFor } from "./notice";
 import { langFor } from "./prefer-lang";
 import { freeBookingConfirmed, tookItAsk, tookItThanks, withFreeViewing } from "./phrasebook-pure";
 import { homeSpot, isExact } from "./home-spot";
-import { askPlaceMessage, lostReply, noPlaceYetReminder, saysLost, viewingReminderBrokerMessage, visitFeeLine, waitForPlaceLine } from "./meet-words-pure";
+import { askPlaceMessage, lostReply, meetAtLine, noPlaceYetReminder, saysLost, viewingReminderBrokerMessage, visitFeeLine, waitForPlaceLine } from "./meet-words-pure";
 import { freeThreshold, viewingFallbackCard, viewingMode } from "./viewing-loop-pure";
 import { newHomesFor } from "./follow-homes";
 import { dealEvent } from "./deal-event";
@@ -555,13 +555,14 @@ export async function viewingReminders(now = new Date()): Promise<number> {
       else {
         const day = kigaliDayWord(v.scheduledFor, now);
         // No exact place yet: the broker is asked for it (once a viewing) and the tenant is told not to leave before it comes.
-        const placeless = mark !== "after" && viewingMode() === "free" && !isExact(await homeSpot(v.listingId, v.meetingPoint, lang));
+        const spot = mark === "after" ? null : await homeSpot(v.listingId, v.meetingPoint, lang);
+        const placeless = mark !== "after" && viewingMode() === "free" && !isExact(spot);
         // The reminder is written for this chat (voice.ts, phrasebook fallback): the time in the person's language, never the same line twice.
         const line =
           mark === "after"
             ? afterViewingMessage(dealLang(lang), title)
             : await tenantNotice(mark === "2h" ? "reminder2h" : "reminderDay", { home: title, when: viewingLabel(v.scheduledFor, lang), day, extra: { rep } }, { phone: v.contactPhone, taskId: v.taskId, lang });
-        const body = !placeless ? line : mark === "2h" ? noPlaceYetReminder(lang, { title, label: viewingLabel(v.scheduledFor, lang), broker: await viewingBrokerPhone(v.id, v.listingId, v.brokerId).catch(() => null) }) : `${line}\n${waitForPlaceLine(lang)}`;
+        const body = !placeless ? (isExact(spot) ? `${line}\n${meetAtLine(lang, spot!.text)}` : line) : mark === "2h" ? noPlaceYetReminder(lang, { title, label: viewingLabel(v.scheduledFor, lang), broker: await viewingBrokerPhone(v.id, v.listingId, v.brokerId).catch(() => null) }) : `${line}\n${waitForPlaceLine(lang)}`;
         if (placeless && mark === "2h") await postSlackCard(`📍 K${v.listingId}: a viewing is in 2 h and the broker has not sent the exact place. The tenant was told not to set off yet.`).catch(() => {});
         // Labelled with the visit: the outbox marks it when it goes out (wa-outbox.ts drain).
         const channel = await sendMessages([{ kind: "TENANT_ALERT", to: v.contactPhone, body, label: reminderLabel(mark, v.id) }], `Viewing ${mark} → tenant`);

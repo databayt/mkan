@@ -22,6 +22,12 @@ export function waitForPlaceLine(lang: Lang): string {
   }
 }
 
+/** Said with a 24 h or 2 h reminder once the place is known, so the tenant has it the day they go. */
+export function meetAtLine(lang: Lang, place: string): string {
+  const head = { ar: "مكان اللقاء", rw: "Aho muhurira", fr: "Rendez-vous", sw: "Mahali pa kukutana", en: "Meeting place" }[lang];
+  return `${head}: ${place}`;
+}
+
 /** Two hours before, and still no exact place: said instead of the reminder, with the broker's number. Never a cheerful "see you soon". */
 export function noPlaceYetReminder(lang: Lang, v: { title: string; label: string; broker: string | null }): string {
   switch (lang) {
