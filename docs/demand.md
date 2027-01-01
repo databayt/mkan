@@ -381,3 +381,24 @@ The "viewing time named" stage was stamped by any `viewing_proposed` event, and 
   - **Keep** if one real tenant arrived through either button.
   - **Kill** after two Sundays with no `wa_tap` and no `home-top` visit.
 - **Deploy state:** on main, **not deployed**.
+
+### E4 · A weekend time as the second offer (built 2027-01-01, issue #203)
+
+- **Why this one:** the largest stop between a broker's yes and a booked viewing is still a tenant who was offered
+  two times and picked neither. Both times were usually the next two weekdays, and one tenant wrote that weekdays are
+  work days.
+- **What:** the first time stays the nearest free one (a bare "yes" takes it). The second is now a Saturday from
+  10:00, when the first is a weekday and a Saturday is within 7 days. On a month's last Saturday it is from 12:00,
+  after Umuganda. Sunday is offered only if `MKAN_VIEWING_DAYS` includes it. Brokers are asked about the same two
+  times. A typed weekday is now read in French, Swahili, Arabic and "ku wa …" too: before, "السبت 10 صباحا" was read
+  as tomorrow.
+- **Baseline** (the 14 days to 2027-01-01, `scripts/agent/yes-steps.ts`, production `65564b4`): 19 broker yeses,
+  **3 booked**, 10 tenant silent after an offer, 5 with no time, 1 time passed. No agreed time was waiting on a
+  Yes / No.
+- **Counted as:** yeses that end booked, and tenant silent, over yeses from the deploy on; and how many bookings are
+  for the Saturday time.
+- **Guess:** 1 more booking in 10 yeses. The numbers are small, so read the chats, not just the rate.
+- **Judge:** the second Sunday after the deploy.
+  - **Keep** if any tenant books or names the Saturday time.
+  - **Undo** if booked per yes falls and nobody takes a Saturday.
+- **Deploy state:** on main, **not deployed**.

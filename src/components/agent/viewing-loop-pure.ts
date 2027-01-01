@@ -172,16 +172,41 @@ export function nextSlot(from: Date, askableAt: Date, busy: readonly Date[], hou
   return null;
 }
 
+/** Saturday viewings are offered from 10:00; on a month's last Saturday from noon, after Umuganda (08:00–11:00). */
+const WEEKEND_FROM_HOUR = 10;
+const UMUGANDA_CLEAR_HOUR = 12;
+/** A weekend further off than this is not worth the wait: the next free day is offered instead. */
+const WEEKEND_WITHIN_MS = 7 * 24 * HOUR_MS;
+
+const isWeekend = (at: Date) => [0, 6].includes(new Date(at.getTime() + KIGALI_OFFSET_MS).getUTCDay());
+
+/** The first free weekend time from `from`, on the weekend days the viewing hours include; null when there is none. */
+function weekendSlot(from: Date, askableAt: Date, busy: readonly Date[], hours: RepHours, opts: SlotOpts): Date | null {
+  const weekend = { ...hours, start: Math.max(hours.start, WEEKEND_FROM_HOUR), days: hours.days.filter((d) => d === 0 || d === 6) };
+  if (weekend.days.length === 0) return null;
+  const at = nextSlot(from, askableAt, busy, weekend, opts);
+  if (!at) return null;
+  const k = new Date(at.getTime() + KIGALI_OFFSET_MS);
+  const lastSaturday = k.getUTCDay() === 6 && new Date(k.getTime() + 7 * 24 * HOUR_MS).getUTCMonth() !== k.getUTCMonth();
+  if (!lastSaturday || k.getUTCHours() >= UMUGANDA_CLEAR_HOUR) return at;
+  const noon = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate(), UMUGANDA_CLEAR_HOUR) - KIGALI_OFFSET_MS);
+  return weekendSlot(noon, askableAt, busy, hours, opts);
+}
+
 /**
- * Up to `n` times to offer, on different days when the diary allows: the nearest free slot, then the next one
- * at least 20 h later. `askableAt` is when the line could first write to a broker (08:00–20:00 Kigali).
+ * Up to `n` times to offer, on different days when the diary allows: the nearest free slot, then one at least
+ * 20 h later. The second is a weekend time when the first is a weekday and a weekend is near (docs/demand.md E4:
+ * a tenant said weekdays are work days, and both times offered were weekdays). `askableAt` is when the line could
+ * first write to a broker (08:00–20:00 Kigali).
  */
 export function pickSlots(now: Date, busy: readonly Date[], opts: SlotOpts = {}, n = 2, hours: RepHours = repHours()): Date[] {
   const askableAt = firstSendableAt({ kind: "BROKER_REQUEST", label: null }, now);
   const out: Date[] = [];
   let from = now;
   for (let i = 0; i < n; i++) {
-    const at = nextSlot(from, askableAt, [...busy, ...out], hours, opts);
+    const taken = [...busy, ...out];
+    const weekend = i === 1 && !isWeekend(out[0]!) ? weekendSlot(from, askableAt, taken, hours, opts) : null;
+    const at = weekend && weekend.getTime() - out[0]!.getTime() <= WEEKEND_WITHIN_MS ? weekend : nextSlot(from, askableAt, taken, hours, opts);
     if (!at) break;
     out.push(at);
     from = new Date(at.getTime() + 20 * HOUR_MS);

@@ -85,7 +85,7 @@ describe("two times Mkan's person can be there", () => {
   const sat = new Date("2026-11-21T14:00:00Z");
   it("offers the next working morning, then a different day", () => {
     const slots = pickSlots(sat, [], {}, 2, hours);
-    expect(slots.map((s) => viewingLabel(s, "en"))).toEqual(["Mon 23 Nov, 09:00", "Tue 24 Nov, 09:00"]);
+    expect(slots.map((s) => viewingLabel(s, "en"))).toEqual(["Mon 23 Nov, 09:00", "Sat 28 Nov, 12:00"]);
   });
   it("stays inside the hours and clear of another viewing and a day off", () => {
     const busy = [new Date("2026-11-23T07:00:00Z")];
@@ -93,7 +93,7 @@ describe("two times Mkan's person can be there", () => {
     const slots = pickSlots(sat, busy, { gapMs: 90 * 60_000, off }, 2, hours);
     const labels = slots.map((s) => viewingLabel(s, "en"));
     expect(labels[0]).toBe("Mon 23 Nov, 10:30");
-    expect(labels[1]).toBe("Wed 25 Nov, 09:00");
+    expect(labels[1]).toBe("Sat 28 Nov, 12:00");
     for (const s of slots) {
       const k = new Date(s.getTime() + 2 * 3_600_000);
       expect(k.getUTCHours()).toBeGreaterThanOrEqual(9);

@@ -254,14 +254,19 @@ export function askedOnLabel(lastTenantAt: Date | null | undefined, now: Date, l
   return `${k.d} ${MONTH_NAMES[lang][k.m]}`;
 }
 
+/**
+ * A weekday in the languages tenants write. `\b` only works beside Latin letters, so the Arabic names are matched
+ * without it (2027-01-01: "السبت 10 صباحا" read as tomorrow at 10). A day right after مش / ليس / غير / لا is turned down.
+ */
+const weekdayRe = (latin: string, arabic: string) => new RegExp(`\\b(?:${latin})\\b|(?<!(?:مش|ليس|غير|لا)\\s(?:يوم\\s)?)(?:${arabic})(?![\\u0621-\\u064A])`, "i");
 const WEEKDAYS: [RegExp, number][] = [
-  [/\b(?:sun(?:day)?|ku cyumweru|الأحد|الاحد)\b/i, 0],
-  [/\b(?:mon(?:day)?|kuwa mbere|الاثنين|الإثنين)\b/i, 1],
-  [/\b(?:tue(?:s|sday)?|kuwa kabiri|الثلاثاء)\b/i, 2],
-  [/\b(?:wed(?:nesday)?|kuwa gatatu|الأربعاء|الاربعاء)\b/i, 3],
-  [/\b(?:thu(?:rs|rsday)?|kuwa kane|الخميس)\b/i, 4],
-  [/\b(?:fri(?:day)?|kuwa gatanu|الجمعة)\b/i, 5],
-  [/\b(?:sat(?:urday)?|kuwa gatandatu|السبت)\b/i, 6],
+  [weekdayRe("sun(?:day)?|ku cyumweru|dimanche|jumapili", "الأحد|الاحد"), 0],
+  [weekdayRe("mon(?:day)?|ku ?wa mbere|lundi|jumatatu", "الاثنين|الإثنين"), 1],
+  [weekdayRe("tue(?:s|sday)?|ku ?wa kabiri|mardi|jumanne", "الثلاثاء"), 2],
+  [weekdayRe("wed(?:nesday)?|ku ?wa gatatu|mercredi|jumatano", "الأربعاء|الاربعاء"), 3],
+  [weekdayRe("thu(?:rs|rsday)?|ku ?wa kane|jeudi|alhamisi", "الخميس"), 4],
+  [weekdayRe("fri(?:day)?|ku ?wa gatanu|vendredi|ijumaa", "الجمعة"), 5],
+  [weekdayRe("sat(?:urday)?|ku ?wa gatandatu|samedi|jumamosi", "السبت"), 6],
 ];
 
 /** Kinyarwanda / Swahili count the hours from 06:00: "saa yine" (4) is 10:00. */
